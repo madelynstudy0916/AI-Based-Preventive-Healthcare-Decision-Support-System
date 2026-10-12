@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -29,7 +31,9 @@ class HealthReportController extends Controller
      *     records: Collection,
      *     startDate: ?string,
      *     endDate: ?string,
-     *     hasDateRange: bool
+     *     hasDateRange: bool,
+     *     generatedAt: Carbon,
+     *     isDemoAccount: bool
      * }
      */
     private function reportData(Request $request, bool $requireDateRange): array
@@ -76,6 +80,8 @@ class HealthReportController extends Controller
             'startDate' => $startDate,
             'endDate' => $endDate,
             'hasDateRange' => $hasDateRange,
+            'generatedAt' => now('Asia/Kuala_Lumpur'),
+            'isDemoAccount' => $request->user()->email === User::DEMO_ACCOUNT_EMAIL,
         ];
     }
 }

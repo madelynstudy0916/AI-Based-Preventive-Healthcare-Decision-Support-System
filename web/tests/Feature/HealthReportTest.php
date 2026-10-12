@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
@@ -40,6 +41,12 @@ class HealthReportTest extends TestCase
             ->assertSee('Random Forest')
             ->assertSee('72.0%')
             ->assertSee('31.0%')
+            ->assertSee('Estimated probability of dataset outcome class 1')
+            ->assertSee('not medically validated personal risk percentages')
+            ->assertSee('Blood pressure (mm Hg; type not specified)')
+            ->assertSee('Skin thickness (mm; site not specified)')
+            ->assertSee('BMI (unit not specified by input form)')
+            ->assertSee('Diabetes pedigree function (unit not specified)')
             ->assertSee('Prototype disclaimer')
             ->assertSee('window.print()', false)
             ->assertSee(route('health-reports.pdf', [
@@ -157,11 +164,56 @@ class HealthReportTest extends TestCase
             ->assertSessionHasErrors('end_date');
     }
 
+    public function test_report_generated_timestamp_uses_malaysia_time(): void
+    {
+        $user = User::factory()->create();
+        Carbon::setTestNow(Carbon::parse('2026-06-12 08:00:00', 'UTC'));
+
+        try {
+            $this->actingAs($user)
+                ->get(route('health-reports.index', [
+                    'start_date' => '2026-06-01',
+                    'end_date' => '2026-06-30',
+                ]))
+                ->assertOk()
+                ->assertSee('Report generated: 12 Jun 2026, 4:00 PM MYT');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_seeded_demo_account_and_test_model_results_are_marked(): void
+    {
+        $user = User::factory()->create([
+            'email' => User::DEMO_ACCOUNT_EMAIL,
+        ]);
+        $this->createAssessment($user, '2026-06-12 14:30:00', 142, [
+            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.73],
+            ['model' => 'random_forest', 'outcome' => 0, 'probability' => 0.24],
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('health-reports.index', [
+                'start_date' => '2026-06-01',
+                'end_date' => '2026-06-30',
+            ]))
+            ->assertOk()
+            ->assertSee('Test/demo record')
+            ->assertSee('seeded demo account')
+            ->assertSee('Test/demo result')
+            ->assertSee('test-model-1');
+    }
+
     /**
      * @param  list<array{model: string, outcome: int, probability: float}>  $results
      */
-    private function createAssessment(User $user, string $assessmentDate, float $glucose, array $results): object
-    {
+    private function createAssessment(
+        User $user,
+        string $assessmentDate,
+        float $glucose,
+        array $results,
+        string $modelVersion = 'test-model-1',
+    ): object {
         $record = $user->healthRecords()->create([
             'assessment_date' => $assessmentDate,
             'measured_at' => $assessmentDate,
@@ -180,7 +232,7 @@ class HealthReportTest extends TestCase
                 'health_record_id' => $record->id,
                 'assessment_date' => $assessmentDate,
                 'model_name' => $result['model'],
-                'model_version' => 'test-model-1',
+                'model_version' => $modelVersion,
                 'predicted_outcome' => $result['outcome'],
                 'probability_of_outcome_1' => $result['probability'],
             ]);

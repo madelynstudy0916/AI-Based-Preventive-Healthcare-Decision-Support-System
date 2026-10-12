@@ -1,0 +1,79 @@
+{
+  "experiment": {
+    "dataset": "pima-indians-diabetes.csv",
+    "rows": 768,
+    "cross_validation": {
+      "folds": 5,
+      "random_seed": 42
+    },
+    "preprocessing": "median imputation and scaling are fitted within each training fold",
+    "candidate_definitions": {
+      "mlp": "MLPClassifier(hidden_layer_sizes=(32, 16), random_state=42); fixed settings, no tuning.",
+      "majority_vote_ensemble": "Three models vote; at least two positive votes predicts class 1."
+    },
+    "positive_class": 1,
+    "confusion_matrix_layout": "[[true_negative, false_positive], [false_negative, true_positive]]"
+  },
+  "models": {
+    "logistic_regression": {
+      "metrics_across_folds": {
+        "accuracy": {"mean": 0.81, "std": 0.01},
+        "balanced_accuracy": {"mean": 0.71, "std": 0.02},
+        "sensitivity_recall": {"mean": 0.61, "std": 0.03},
+        "specificity": {"mean": 0.80, "std": 0.02},
+        "precision": {"mean": 0.70, "std": 0.04},
+        "f1": {"mean": 0.65, "std": 0.02},
+        "roc_auc": {"mean": 0.84, "std": 0.01}
+      },
+      "summed_confusion_matrix": [[440, 60], [115, 153]]
+    },
+    "random_forest": {
+      "metrics_across_folds": {
+        "accuracy": {"mean": 0.78, "std": 0.02},
+        "balanced_accuracy": {"mean": 0.72, "std": 0.02},
+        "sensitivity_recall": {"mean": 0.62, "std": 0.03},
+        "specificity": {"mean": 0.81, "std": 0.02},
+        "precision": {"mean": 0.71, "std": 0.04},
+        "f1": {"mean": 0.66, "std": 0.02},
+        "roc_auc": {"mean": 0.82, "std": 0.02}
+      },
+      "summed_confusion_matrix": [[424, 76], [110, 158]]
+    },
+    "mlp": {
+      "metrics_across_folds": {
+        "accuracy": {"mean": 0.72, "std": 0.02},
+        "balanced_accuracy": {"mean": 0.69, "std": 0.02},
+        "sensitivity_recall": {"mean": 0.63, "std": 0.02},
+        "specificity": {"mean": 0.75, "std": 0.03},
+        "precision": {"mean": 0.59, "std": 0.04},
+        "f1": {"mean": 0.60, "std": 0.02},
+        "roc_auc": {"mean": 0.77, "std": 0.03}
+      },
+      "summed_confusion_matrix": [[387, 113], [107, 161]]
+    },
+    "majority_class_baseline": {
+      "metrics_across_folds": {
+        "accuracy": {"mean": 0.65, "std": 0.00},
+        "balanced_accuracy": {"mean": 0.50, "std": 0.00},
+        "sensitivity_recall": {"mean": 0.00, "std": 0.00},
+        "specificity": {"mean": 1.00, "std": 0.00},
+        "precision": {"mean": 0.00, "std": 0.00},
+        "f1": {"mean": 0.00, "std": 0.00},
+        "roc_auc": {"mean": 0.50, "std": 0.00}
+      },
+      "summed_confusion_matrix": [[500, 0], [268, 0]]
+    },
+    "majority_vote_ensemble": {
+      "metrics_across_folds": {
+        "accuracy": {"mean": 0.79, "std": 0.01},
+        "balanced_accuracy": {"mean": 0.73, "std": 0.01},
+        "sensitivity_recall": {"mean": 0.64, "std": 0.03},
+        "specificity": {"mean": 0.82, "std": 0.02},
+        "precision": {"mean": 0.72, "std": 0.03},
+        "f1": {"mean": 0.67, "std": 0.02},
+        "roc_auc": {"mean": 0.78, "std": 0.02}
+      },
+      "summed_confusion_matrix": [[428, 72], [109, 159]]
+    }
+  }
+}

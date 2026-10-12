@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HealthReportController;
+use App\Http\Controllers\ModelEvaluationController;
 use App\Http\Controllers\PredictionController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -53,6 +54,10 @@ Route::middleware('auth')->group(function () {
         return view('admin.dashboard');
     })->middleware(EnsureUserIsAdmin::class)
         ->name('admin.dashboard');
+
+    Route::get('/admin/model-evaluation', [ModelEvaluationController::class, 'index'])
+        ->middleware(EnsureUserIsAdmin::class)
+        ->name('admin.model-evaluation');
 
     Route::prefix('admin/articles')
         ->name('admin.articles.')

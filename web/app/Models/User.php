@@ -15,6 +15,8 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    public const DEMO_ACCOUNT_EMAIL = 'test@example.com';
+
     public const FOOD_PATTERNS = [
         'no_preference' => 'No preference',
         'plant_forward' => 'Plant-forward',
