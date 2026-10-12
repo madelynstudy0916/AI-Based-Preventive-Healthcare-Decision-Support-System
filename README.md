@@ -34,6 +34,8 @@ The Health Risk Prediction and Monitoring System will manage health assessment d
 
 The Personalized Health Recommendation and Education System will manage its assigned authentication, personalised recommendation and health-education functions. The two subsystems will use agreed shared user identifiers and exchange the minimum data needed for integration. Detailed diet and exercise plans and education-content management will remain within the recommendation and education subsystem.
 
+Signed-in users can view, print, and download a PDF health report for a chosen assessment-date range. The report includes only the signed-in user's saved measurements and existing prediction results, displays Logistic Regression and Random Forest separately, and retains the prototype limitations. It does not change prediction results or provide follow-up medical advice.
+
 ### Scope and Safety
 
 The system is an undergraduate preventive-health decision-support prototype. It will present outputs as estimated risk information, not as a medical diagnosis or a replacement for professional healthcare advice. Prediction results will depend on the selected dataset, its features, input accuracy and model evaluation.

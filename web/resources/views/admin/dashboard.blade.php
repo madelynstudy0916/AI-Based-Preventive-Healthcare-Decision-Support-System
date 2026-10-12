@@ -29,7 +29,9 @@
         <span class="badge">Administrator</span>
         <h1>Admin dashboard</h1>
         <p>Signed in as {{ auth()->user()->name }} ({{ auth()->user()->email }}).</p>
-        <p>This is the initial administrator access foundation. Administrative tools can be added here and protected by the same role authorization.</p>
+        <p>Manage general educational content for signed-in users. Keep articles educational and avoid diagnoses or personal medical treatment advice.</p>
+        <p><a href="{{ route('admin.articles.index') }}">Manage health education articles</a></p>
+        <p><a href="{{ route('education.index') }}">View published education articles</a></p>
     </section>
 </main>
 </body>

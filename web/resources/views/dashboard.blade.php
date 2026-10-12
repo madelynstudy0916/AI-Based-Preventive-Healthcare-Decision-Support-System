@@ -79,6 +79,16 @@
             <a href="{{ route('prediction.create') }}">New estimate</a>
             <span aria-hidden="true"> · </span>
             <a href="{{ route('health-records.index') }}">Health records</a>
+            <span aria-hidden="true"> · </span>
+            <a href="{{ route('health-reports.index') }}">Printable report</a>
+            <span aria-hidden="true"> · </span>
+            <a href="{{ route('education.index') }}">Health education</a>
+            <span aria-hidden="true"> · </span>
+            <a href="{{ route('profile.preferences.edit') }}">My preferences</a>
+            @if ($user->role === 'admin')
+                <span aria-hidden="true"> · </span>
+                <a href="{{ route('admin.dashboard') }}">Admin</a>
+            @endif
         </div>
         <form method="POST" action="{{ route('logout') }}">
             @csrf

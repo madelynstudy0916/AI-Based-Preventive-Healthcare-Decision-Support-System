@@ -28,6 +28,10 @@
             <a href="{{ route('dashboard') }}">Dashboard</a>
             <span aria-hidden="true"> · </span>
             <a href="{{ route('prediction.create') }}">New estimate</a>
+            <span aria-hidden="true"> · </span>
+            <a href="{{ route('health-reports.index') }}">Printable report</a>
+            <span aria-hidden="true"> · </span>
+            <a href="{{ route('education.index') }}">Health education</a>
         </div>
     </header>
 

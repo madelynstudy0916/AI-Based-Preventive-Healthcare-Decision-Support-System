@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\HealthRecordController;
+use App\Http\Controllers\HealthReportController;
 use App\Http\Controllers\PredictionController;
+use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -33,9 +36,35 @@ Route::middleware('auth')->group(function () {
         ->name('prediction.store');
     Route::get('/health-records', [HealthRecordController::class, 'index'])
         ->name('health-records.index');
+    Route::get('/health-reports/pdf', [HealthReportController::class, 'download'])
+        ->name('health-reports.pdf');
+    Route::get('/health-reports', [HealthReportController::class, 'index'])
+        ->name('health-reports.index');
+    Route::get('/profile/preferences', [ProfilePreferenceController::class, 'edit'])
+        ->name('profile.preferences.edit');
+    Route::put('/profile/preferences', [ProfilePreferenceController::class, 'update'])
+        ->name('profile.preferences.update');
+    Route::get('/health-education', [EducationalArticleController::class, 'index'])
+        ->name('education.index');
+    Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])
+        ->name('education.show');
 
     Route::get('/admin', function () {
         return view('admin.dashboard');
     })->middleware(EnsureUserIsAdmin::class)
         ->name('admin.dashboard');
+
+    Route::prefix('admin/articles')
+        ->name('admin.articles.')
+        ->middleware(EnsureUserIsAdmin::class)
+        ->controller(EducationalArticleController::class)
+        ->group(function () {
+            Route::get('/', 'manage')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{article}/edit', 'edit')->name('edit');
+            Route::put('/{article}', 'update')->name('update');
+            Route::patch('/{article}/publish', 'publish')->name('publish');
+            Route::patch('/{article}/unpublish', 'unpublish')->name('unpublish');
+        });
 });

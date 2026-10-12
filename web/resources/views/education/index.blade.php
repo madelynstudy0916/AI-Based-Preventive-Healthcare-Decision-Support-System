@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Health education | {{ config('app.name', 'Laravel') }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #f2f7f4; color: #18332d; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+        main { width: min(100% - 32px, 960px); margin: 0 auto; padding: 34px 0 64px; }
+        header, nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+        nav { margin-bottom: 36px; }
+        a { color: #18704f; font-weight: 700; text-decoration: none; }
+        h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -.04em; }
+        h2 { margin: 0 0 8px; font-size: 1.2rem; }
+        p { line-height: 1.55; }
+        .eyebrow { color: #28745d; font-size: .76rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+        .muted { color: #62766e; }
+        .article, .notice, .empty, .match-section { margin-top: 18px; border: 1px solid #dce9e2; border-radius: 15px; background: #fff; padding: 22px; }
+        .article p { margin: 8px 0; }
+        .matched-article { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e6eee9; }
+        .matched-article h3 { margin: 0 0 6px; font-size: 1.05rem; }
+        .matched-article p { margin: 6px 0; }
+        .notice { border-left: 4px solid #52846d; border-radius: 8px; background: #e9f3ed; color: #40564f; font-size: .9rem; }
+        @media (max-width: 600px) { main { padding-top: 24px; } .article, .notice, .empty, .match-section { padding: 17px; } }
+    </style>
+</head>
+<body>
+<main>
+    <nav aria-label="Account navigation">
+        <div>
+            <a href="{{ route('dashboard') }}">Dashboard</a>
+            <span aria-hidden="true"> · </span>
+            <a href="{{ route('health-records.index') }}">Health records</a>
+        </div>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit">Sign out</button>
+        </form>
+    </nav>
+
+    <header>
+        <div>
+            <div class="eyebrow">Learn and explore</div>
+            <h1>Health education</h1>
+            <p class="muted">General information to support everyday learning about health.</p>
+        </div>
+    </header>
+
+    <aside class="notice">Articles are for general educational purposes only. They do not provide a diagnosis or personal medical treatment. For personal health questions, consult a qualified health professional.</aside>
+
+    <section class="match-section" aria-labelledby="diet-matches-heading">
+        <h2 id="diet-matches-heading">Diet education for your preference: {{ $foodPatternLabel }}</h2>
+        @forelse ($dietArticles as $article)
+            <article class="matched-article" data-matched-education-card="diet">
+                <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
+                <p class="muted">{{ $article->summary }}</p>
+                <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
+            </article>
+        @empty
+            <p class="muted">There are no published diet education cards matching this preference yet.</p>
+        @endforelse
+    </section>
+
+    <section class="match-section" aria-labelledby="activity-matches-heading">
+        <h2 id="activity-matches-heading">Activity education for your preference: {{ $movementInterestLabel }}</h2>
+        @forelse ($activityArticles as $article)
+            <article class="matched-article" data-matched-education-card="activity">
+                <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
+                <p class="muted">{{ $article->summary }}</p>
+                <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
+            </article>
+        @empty
+            <p class="muted">There are no published activity education cards matching this preference yet.</p>
+        @endforelse
+    </section>
+
+    <h2 style="margin-top: 30px;">All published education</h2>
+    @forelse ($articles as $article)
+        <article class="article">
+            <h2><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h2>
+            <p class="muted">{{ $article->summary }}</p>
+            <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
+        </article>
+    @empty
+        <p class="empty">There are no published education articles yet.</p>
+    @endforelse
+
+    {{ $articles->links() }}
+</main>
+</body>
+</html>

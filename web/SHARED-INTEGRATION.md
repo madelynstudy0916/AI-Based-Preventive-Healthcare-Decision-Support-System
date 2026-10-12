@@ -12,6 +12,12 @@ One assessment creates one `health_records` row and two related `prediction_resu
 
 The current API does not select a winner or return a combined estimate. Integrating modules must consume the two model-specific results as separate estimates; do not average them or silently treat either one as a clinically agreed risk score. Any future canonical/consensus outcome requires an explicit project decision and a versioned contract change.
 
+## Provisional user preferences
+
+The Laravel user account may store two optional, user-editable prototype preferences: `food_pattern` (`no_preference`, `plant_forward`, `vegetarian`, `vegan`, `pescatarian`) and `movement_interest` (`no_preference`, `walking`, `cycling`, `swimming`, `dancing`, `gardening`). These are provisional values pending review with the Personalized Health Recommendation and Education System lead and tutor. They belong to the authenticated existing user and are not health measurements. Until recommendation rules and approved predefined content are agreed, they must not affect either prediction model or drive recommendations or risk categories.
+
+Published education cards may be categorized as `diet` or `activity` and optionally target one value from the matching preference list. An untargeted card (`target_preference` is null) is general to all values within its category. The signed-in user's exact preference, defaulting to `no_preference` when unset, is used only to select published education cards for display. Publishing remains admin-controlled; only reviewed, approved general educational content should be published. This matching is content filtering only, not a recommendation rule, medical advice, or risk mapping.
+
 ## Health information and limitations
 
 The associated health record contains the exact submitted measurements: `pregnancies`, `glucose`, `blood_pressure`, `skin_thickness`, `insulin`, `bmi`, `diabetes_pedigree_function`, and `age`, plus `measured_at` for the actual measurement date and time. `assessment_date` remains the prediction assessment timestamp. Existing health records are preserved and have `measured_at` backfilled from `created_at` (or `assessment_date` if `created_at` is missing). These are sensitive health information. Other modules should receive only the minimum fields required for their purpose, through an authenticated server-side integration scoped to the same `user_id`.
