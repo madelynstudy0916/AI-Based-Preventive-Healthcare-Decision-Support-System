@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin dashboard | {{ config('app.name', 'Laravel') }}</title>
+    <style>
+        body { margin: 0; background: #f2f7f4; color: #18332d; font-family: system-ui, sans-serif; }
+        main { width: min(100% - 32px, 900px); margin: 48px auto; }
+        nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+        a { color: #18704f; font-weight: 700; }
+        button { border: 0; background: transparent; color: #18704f; font: inherit; font-weight: 700; cursor: pointer; }
+        section { margin-top: 28px; padding: 26px; border: 1px solid #dce9e2; border-radius: 16px; background: #fff; }
+        h1 { margin: 0 0 10px; }
+        p { color: #62766e; line-height: 1.6; }
+        .badge { display: inline-block; padding: 4px 10px; border: 1px solid #b8d8c9; border-radius: 99px; color: #285d49; font-size: .85rem; font-weight: 700; }
+    </style>
+</head>
+<body>
+<main>
+    <nav aria-label="Admin navigation">
+        <a href="{{ route('dashboard') }}">Return to user dashboard</a>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit">Sign out</button>
+        </form>
+    </nav>
+    <section>
+        <span class="badge">Administrator</span>
+        <h1>Admin dashboard</h1>
+        <p>Signed in as {{ auth()->user()->name }} ({{ auth()->user()->email }}).</p>
+        <p>This is the initial administrator access foundation. Administrative tools can be added here and protected by the same role authorization.</p>
+    </section>
+</main>
+</body>
+</html>

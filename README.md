@@ -38,6 +38,8 @@ The Personalized Health Recommendation and Education System will manage its assi
 
 The system is an undergraduate preventive-health decision-support prototype. It will present outputs as estimated risk information, not as a medical diagnosis or a replacement for professional healthcare advice. Prediction results will depend on the selected dataset, its features, input accuracy and model evaluation.
 
+The current diabetes prototype uses the Pima Indians Diabetes dataset, whose participants are Pima Indian women aged 21 and older. Its training population is limited to that cohort, and the model's applicability to other populations has not been established. The model output is experimental and must not be presented as a medically validated risk or diagnosis.
+
 The disease target and corresponding assessment features must be confirmed before the prediction form, database fields and model are finalised. The current report uses broad lifestyle-related-disease wording, while the moderator’s feedback suggests focusing on a specific health condition. The selected target must be consistent across the report, dataset, application and model.
 
 ### Development Approach

@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'ml_api' => [
+        'url' => env('ML_API_URL', 'http://127.0.0.1:5001'),
+        'model_version' => env('ML_MODEL_VERSION', '1.0.0'),
+    ],
+
 ];

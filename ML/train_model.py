@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
@@ -17,7 +18,10 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 
-# This CSV has no header row, so we supply the standard Pima column names.
+BASE_DIR = Path(__file__).resolve().parent
+DATA_PATH = BASE_DIR / "data" / "pima-indians-diabetes.csv"
+MODEL_DIR = BASE_DIR / "models"
+
 COLUMNS = [
     "Pregnancies",
     "Glucose",
@@ -30,72 +34,75 @@ COLUMNS = [
     "Outcome",
 ]
 
-DATA_PATH = Path(__file__).parent / "data" / "pima-indians-diabetes.csv"
-
-data = pd.read_csv(DATA_PATH, header=None, names=COLUMNS)
-
-if data.shape[1] != 9:
-    raise ValueError(f"Expected 9 columns, but found {data.shape[1]}.")
-
-if not data["Outcome"].isin([0, 1]).all():
-    raise ValueError("The Outcome column should contain only 0 and 1.")
-
-X = data.drop(columns="Outcome").copy()
-y = data["Outcome"]
-
-# In this dataset, zero is commonly treated as missing for these measurements.
-zero_means_missing = [
+ZERO_MEANS_MISSING = [
     "Glucose",
     "BloodPressure",
     "SkinThickness",
     "Insulin",
     "BMI",
 ]
-X[zero_means_missing] = X[zero_means_missing].replace(0, np.nan)
+
+if not DATA_PATH.exists():
+    raise FileNotFoundError(f"Dataset not found: {DATA_PATH}")
+
+data = pd.read_csv(DATA_PATH, header=None, names=COLUMNS)
+X = data.drop(columns="Outcome")
+y = data["Outcome"]
+
+# In this dataset, zero in these fields represents a missing measurement.
+X[ZERO_MEANS_MISSING] = X[ZERO_MEANS_MISSING].replace(0, np.nan)
 
 models = {
-    "Logistic Regression": Pipeline([
-        ("fill_missing", SimpleImputer(strategy="median")),
-        ("scale", StandardScaler()),
-        ("model", LogisticRegression(
-            class_weight="balanced",
-            max_iter=2000,
-        )),
-    ]),
-    "Random Forest": Pipeline([
-        ("fill_missing", SimpleImputer(strategy="median")),
-        ("model", RandomForestClassifier(
-            n_estimators=300,
-            class_weight="balanced",
-            random_state=42,
-        )),
-    ]),
+    "logistic_regression": Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+            ("model", LogisticRegression(max_iter=1000)),
+        ]
+    ),
+    "random_forest": Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+            ("model", RandomForestClassifier(random_state=42)),
+        ]
+    ),
 }
 
 cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
 print(f"Rows loaded: {len(data)}")
 print("Outcome counts:")
-print(y.value_counts().sort_index().rename(index={0: "0 (negative)", 1: "1 (positive)"}))
+print(y.value_counts().sort_index())
+
+MODEL_DIR.mkdir(parents=True, exist_ok=True)
 
 for name, model in models.items():
-    # Each record is predicted by a model that did not train on that record.
     probabilities = cross_val_predict(
-        model,
-        X,
-        y,
-        cv=cv,
-        method="predict_proba",
+        model, X, y, cv=cv, method="predict_proba"
     )[:, 1]
-
     predictions = (probabilities >= 0.5).astype(int)
-    tn, fp, fn, tp = confusion_matrix(y, predictions, labels=[0, 1]).ravel()
 
+    tn, fp, fn, tp = confusion_matrix(
+        y, predictions, labels=[0, 1]
+    ).ravel()
+
+    precision = precision_score(y, predictions, zero_division=0)
+    recall = recall_score(y, predictions, zero_division=0)
     specificity = tn / (tn + fp) if (tn + fp) else 0
+    f1 = f1_score(y, predictions, zero_division=0)
+    auc = roc_auc_score(y, probabilities)
 
-    print(f"\n{name}")
-    print(f"  Precision:   {precision_score(y, predictions, zero_division=0):.3f}")
-    print(f"  Recall:      {recall_score(y, predictions, zero_division=0):.3f}")
+    print(f"\n{name.replace('_', ' ').title()}")
+    print(f"  Precision:   {precision:.3f}")
+    print(f"  Recall:      {recall:.3f}")
     print(f"  Specificity: {specificity:.3f}")
-    print(f"  F1 score:    {f1_score(y, predictions, zero_division=0):.3f}")
-    print(f"  ROC-AUC:     {roc_auc_score(y, probabilities):.3f}")
+    print(f"  F1 score:    {f1:.3f}")
+    print(f"  ROC-AUC:     {auc:.3f}")
+
+    # Fit on all available rows and save for the API.
+    model.fit(X, y)
+    model_path = MODEL_DIR / f"{name}.joblib"
+    joblib.dump(model, model_path)
+    print(f"  Saved model: {model_path}")
+
+    
