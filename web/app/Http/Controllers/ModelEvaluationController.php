@@ -25,6 +25,37 @@ class ModelEvaluationController extends Controller
         'roc_auc' => 'ROC-AUC',
     ];
 
+    private const METRIC_EXPLANATIONS = [
+        'accuracy' => [
+            'meaning' => 'The proportion of all predictions that are correct.',
+            'limitation' => 'It can look high when one class is much more common and does not show which class is missed.',
+        ],
+        'balanced_accuracy' => [
+            'meaning' => 'The average of sensitivity and specificity, giving both classes equal weight.',
+            'limitation' => 'It does not show the individual class rates or the practical cost of each type of error.',
+        ],
+        'sensitivity_recall' => [
+            'meaning' => 'The proportion of actual positive cases correctly identified.',
+            'limitation' => 'It does not account for negative cases incorrectly labelled positive.',
+        ],
+        'specificity' => [
+            'meaning' => 'The proportion of actual negative cases correctly identified.',
+            'limitation' => 'It does not show how many actual positive cases were missed.',
+        ],
+        'precision' => [
+            'meaning' => 'Among predictions labelled positive, the proportion that are actually positive.',
+            'limitation' => 'It does not show how many actual positive cases were missed and can vary with class prevalence.',
+        ],
+        'f1' => [
+            'meaning' => 'The harmonic mean of precision and sensitivity, summarizing their balance.',
+            'limitation' => 'It ignores true negatives and can hide a poor value in either component.',
+        ],
+        'roc_auc' => [
+            'meaning' => 'How well scores rank positive cases above negative cases across thresholds.',
+            'limitation' => 'It does not show calibration, performance at a selected threshold, or clinical usefulness.',
+        ],
+    ];
+
     public function index(): View
     {
         $path = config('model_evaluation.results_path');
@@ -45,13 +76,14 @@ class ModelEvaluationController extends Controller
         }
 
         $leaders = [];
+        $candidateModels = array_diff_key(self::MODELS, ['majority_class_baseline' => true]);
         foreach (self::METRICS as $metric => $label) {
             $highestMean = max(array_map(
                 fn (string $model): float => (float) $results['models'][$model]['metrics_across_folds'][$metric]['mean'],
-                array_keys(self::MODELS),
+                array_keys($candidateModels),
             ));
             $leaders[$metric] = array_keys(array_filter(
-                self::MODELS,
+                $candidateModels,
                 fn (string $model, string $key): bool => (float) $results['models'][$key]['metrics_across_folds'][$metric]['mean'] === $highestMean,
                 ARRAY_FILTER_USE_BOTH,
             ));
@@ -61,6 +93,7 @@ class ModelEvaluationController extends Controller
             'results' => $results,
             'modelLabels' => self::MODELS,
             'metricLabels' => self::METRICS,
+            'metricExplanations' => self::METRIC_EXPLANATIONS,
             'leaders' => $leaders,
         ]);
     }

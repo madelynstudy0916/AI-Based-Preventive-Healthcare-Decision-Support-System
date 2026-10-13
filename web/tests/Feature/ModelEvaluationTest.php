@@ -23,7 +23,7 @@ class ModelEvaluationTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAs($admin)
+        $response = $this->actingAs($admin)
             ->get(route('admin.model-evaluation'))
             ->assertOk()
             ->assertSee('Logistic Regression')
@@ -31,10 +31,24 @@ class ModelEvaluationTest extends TestCase
             ->assertSee('MLP')
             ->assertSee('Majority-class baseline')
             ->assertSee('Majority-vote ensemble')
-            ->assertSee('0.810 &plusmn; 0.010', false)
-            ->assertSeeInOrder(['0.840 &plusmn; 0.010', 'Metric leader'], false)
+            ->assertSee('0.772 &plusmn; 0.019', false)
+            ->assertSee('0.764 &plusmn; 0.011', false)
+            ->assertSee('0.637 &plusmn; 0.022', false)
+            ->assertSee('0.636 &plusmn; 0.024', false)
+            ->assertSee('0.001', false)
+            ->assertSee('highest mean accuracy in this experiment')
+            ->assertSee('did not beat Logistic Regression on accuracy')
+            ->assertSee('very small observed difference, not proof that the ensemble is superior')
+            ->assertSee('MLP has the highest mean sensitivity among the candidate models.')
+            ->assertSee('Reference baseline only')
+            ->assertSee('0.000 sensitivity')
             ->assertSee('Metric leader')
-            ->assertSee('[[true_negative, false_positive], [false_negative, true_positive]]')
+            ->assertSee('Metric leader')
+            ->assertSee('Each model has its own confusion matrix.')
+            ->assertSee('held-out predictions across the five cross-validation folds')
+            ->assertSee('not built by combining the metric leaders from different columns')
+            ->assertSee('[[true negatives, false positives], [false negatives, true positives]]')
+            ->assertSee('class 1 is the positive class')
             ->assertSee('Pima dataset')
             ->assertSee('768 rows')
             ->assertSee('5-fold stratified cross-validation')
@@ -44,7 +58,19 @@ class ModelEvaluationTest extends TestCase
             ->assertSee('does not combine model input features')
             ->assertSee('not clinical validation')
             ->assertSee('does not establish statistical significance')
-            ->assertSee('vote fractions, which are not probabilities');
+            ->assertSee('vote fractions, which are not probabilities')
+            ->assertSee('The proportion of all predictions that are correct.')
+            ->assertSee('It can look high when one class is much more common')
+            ->assertSee('The average of sensitivity and specificity')
+            ->assertSee('Among predictions labelled positive')
+            ->assertSee('How well scores rank positive cases above negative cases')
+            ->assertSee('The three-model majority-vote ensemble achieved higher mean accuracy than the MLP alone, but lower mean accuracy than Logistic Regression. Therefore, under the experiment’s primary criterion of mean accuracy, Logistic Regression was the leading candidate. This conclusion applies to the models and evaluation method tested; it does not show that all possible ensembles perform worse.');
+
+        self::assertSame(7, substr_count($response->getContent(), '<span class="leader">Metric leader</span>'));
+        $content = $response->getContent();
+        $noticePosition = strpos($content, 'The three-model majority-vote ensemble achieved higher mean accuracy');
+        self::assertNotFalse($noticePosition);
+        self::assertLessThan($noticePosition, strrpos($content, '</section>'));
     }
 
     public function test_regular_user_is_forbidden_from_model_evaluation(): void
@@ -71,7 +97,7 @@ class ModelEvaluationTest extends TestCase
             ->get(route('admin.model-evaluation'))
             ->assertOk()
             ->assertSee('Evaluation results unavailable')
-            ->assertDontSee('0.810');
+            ->assertDontSee('0.772');
 
         $invalidPath = tempnam(sys_get_temp_dir(), 'model-evaluation-');
         $this->assertNotFalse($invalidPath);
@@ -82,13 +108,13 @@ class ModelEvaluationTest extends TestCase
             $this->get(route('admin.model-evaluation'))
                 ->assertOk()
                 ->assertSee('Evaluation results unavailable')
-                ->assertDontSee('0.810');
+                ->assertDontSee('0.772');
 
             file_put_contents($invalidPath, json_encode(['experiment' => []]));
             $this->get(route('admin.model-evaluation'))
                 ->assertOk()
                 ->assertSee('Evaluation results unavailable')
-                ->assertDontSee('0.810');
+                ->assertDontSee('0.772');
         } finally {
             unlink($invalidPath);
         }

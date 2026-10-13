@@ -21,20 +21,45 @@ class AdminAccessTest extends TestCase
             ->assertSee('Administrator')
             ->assertSee($admin->name)
             ->assertSee($admin->email);
+
+        $this->get(route('admin.model-evaluation'))
+            ->assertOk()
+            ->assertSee('Model evaluation');
     }
 
-    public function test_signed_in_regular_user_is_forbidden_from_admin_dashboard(): void
+    public function test_regular_user_can_access_user_pages_but_not_admin_pages(): void
     {
         $user = User::factory()->create(['role' => 'user']);
 
         $this->actingAs($user)
-            ->get(route('admin.dashboard'))
+            ->get(route('dashboard'))
+            ->assertOk();
+
+        $this->get(route('prediction.create'))
+            ->assertOk();
+
+        $this->get(route('profile.preferences.edit'))
+            ->assertOk();
+
+        $this->get(route('education.index'))
+            ->assertOk();
+
+        $this->get(route('admin.dashboard'))
+            ->assertForbidden();
+
+        $this->get(route('admin.model-evaluation'))
+            ->assertForbidden();
+
+        $this->get(route('admin.articles.index'))
             ->assertForbidden();
     }
 
     public function test_guest_is_redirected_to_existing_login_for_admin_dashboard(): void
     {
         $this->get(route('admin.dashboard'))
+            ->assertRedirect(route('login'));
+
+        $this->get(route('admin.model-evaluation'))
             ->assertRedirect(route('login'));
     }
 }

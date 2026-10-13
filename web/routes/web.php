@@ -50,18 +50,18 @@ Route::middleware('auth')->group(function () {
     Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])
         ->name('education.show');
 
+});
+
+Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::get('/admin', function () {
         return view('admin.dashboard');
-    })->middleware(EnsureUserIsAdmin::class)
-        ->name('admin.dashboard');
+    })->name('admin.dashboard');
 
     Route::get('/admin/model-evaluation', [ModelEvaluationController::class, 'index'])
-        ->middleware(EnsureUserIsAdmin::class)
         ->name('admin.model-evaluation');
 
     Route::prefix('admin/articles')
         ->name('admin.articles.')
-        ->middleware(EnsureUserIsAdmin::class)
         ->controller(EducationalArticleController::class)
         ->group(function () {
             Route::get('/', 'manage')->name('index');

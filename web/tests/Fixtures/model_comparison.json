@@ -17,61 +17,61 @@
   "models": {
     "logistic_regression": {
       "metrics_across_folds": {
-        "accuracy": {"mean": 0.81, "std": 0.01},
-        "balanced_accuracy": {"mean": 0.71, "std": 0.02},
-        "sensitivity_recall": {"mean": 0.61, "std": 0.03},
-        "specificity": {"mean": 0.80, "std": 0.02},
-        "precision": {"mean": 0.70, "std": 0.04},
-        "f1": {"mean": 0.65, "std": 0.02},
-        "roc_auc": {"mean": 0.84, "std": 0.01}
+        "accuracy": {"mean": 0.772, "std": 0.019},
+        "balanced_accuracy": {"mean": 0.726, "std": 0.016},
+        "sensitivity_recall": {"mean": 0.571, "std": 0.053},
+        "specificity": {"mean": 0.880, "std": 0.047},
+        "precision": {"mean": 0.726, "std": 0.069},
+        "f1": {"mean": 0.636, "std": 0.024},
+        "roc_auc": {"mean": 0.837, "std": 0.023}
       },
       "summed_confusion_matrix": [[440, 60], [115, 153]]
     },
     "random_forest": {
       "metrics_across_folds": {
-        "accuracy": {"mean": 0.78, "std": 0.02},
-        "balanced_accuracy": {"mean": 0.72, "std": 0.02},
-        "sensitivity_recall": {"mean": 0.62, "std": 0.03},
-        "specificity": {"mean": 0.81, "std": 0.02},
-        "precision": {"mean": 0.71, "std": 0.04},
-        "f1": {"mean": 0.66, "std": 0.02},
-        "roc_auc": {"mean": 0.82, "std": 0.02}
+        "accuracy": {"mean": 0.758, "std": 0.025},
+        "balanced_accuracy": {"mean": 0.719, "std": 0.026},
+        "sensitivity_recall": {"mean": 0.589, "std": 0.036},
+        "specificity": {"mean": 0.848, "std": 0.032},
+        "precision": {"mean": 0.677, "std": 0.050},
+        "f1": {"mean": 0.629, "std": 0.036},
+        "roc_auc": {"mean": 0.821, "std": 0.019}
       },
       "summed_confusion_matrix": [[424, 76], [110, 158]]
     },
     "mlp": {
       "metrics_across_folds": {
-        "accuracy": {"mean": 0.72, "std": 0.02},
-        "balanced_accuracy": {"mean": 0.69, "std": 0.02},
-        "sensitivity_recall": {"mean": 0.63, "std": 0.02},
-        "specificity": {"mean": 0.75, "std": 0.03},
-        "precision": {"mean": 0.59, "std": 0.04},
-        "f1": {"mean": 0.60, "std": 0.02},
-        "roc_auc": {"mean": 0.77, "std": 0.03}
+        "accuracy": {"mean": 0.714, "std": 0.025},
+        "balanced_accuracy": {"mean": 0.687, "std": 0.018},
+        "sensitivity_recall": {"mean": 0.601, "std": 0.020},
+        "specificity": {"mean": 0.774, "std": 0.043},
+        "precision": {"mean": 0.590, "std": 0.043},
+        "f1": {"mean": 0.595, "std": 0.021},
+        "roc_auc": {"mean": 0.769, "std": 0.029}
       },
       "summed_confusion_matrix": [[387, 113], [107, 161]]
     },
     "majority_class_baseline": {
       "metrics_across_folds": {
-        "accuracy": {"mean": 0.65, "std": 0.00},
-        "balanced_accuracy": {"mean": 0.50, "std": 0.00},
+        "accuracy": {"mean": 0.651, "std": 0.002},
+        "balanced_accuracy": {"mean": 0.500, "std": 0.000},
         "sensitivity_recall": {"mean": 0.00, "std": 0.00},
-        "specificity": {"mean": 1.00, "std": 0.00},
+        "specificity": {"mean": 1.000, "std": 0.000},
         "precision": {"mean": 0.00, "std": 0.00},
         "f1": {"mean": 0.00, "std": 0.00},
-        "roc_auc": {"mean": 0.50, "std": 0.00}
+        "roc_auc": {"mean": 0.500, "std": 0.000}
       },
       "summed_confusion_matrix": [[500, 0], [268, 0]]
     },
     "majority_vote_ensemble": {
       "metrics_across_folds": {
-        "accuracy": {"mean": 0.79, "std": 0.01},
-        "balanced_accuracy": {"mean": 0.73, "std": 0.01},
-        "sensitivity_recall": {"mean": 0.64, "std": 0.03},
-        "specificity": {"mean": 0.82, "std": 0.02},
-        "precision": {"mean": 0.72, "std": 0.03},
-        "f1": {"mean": 0.67, "std": 0.02},
-        "roc_auc": {"mean": 0.78, "std": 0.02}
+        "accuracy": {"mean": 0.764, "std": 0.011},
+        "balanced_accuracy": {"mean": 0.725, "std": 0.015},
+        "sensitivity_recall": {"mean": 0.593, "std": 0.039},
+        "specificity": {"mean": 0.856, "std": 0.023},
+        "precision": {"mean": 0.690, "std": 0.030},
+        "f1": {"mean": 0.637, "std": 0.022},
+        "roc_auc": {"mean": 0.776, "std": 0.019}
       },
       "summed_confusion_matrix": [[428, 72], [109, 159]]
     }

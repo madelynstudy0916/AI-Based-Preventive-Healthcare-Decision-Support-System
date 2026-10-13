@@ -18,11 +18,15 @@
         .eyebrow { color: #28745d; font-size: .76rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
         section, .notice { margin-top: 20px; padding: 22px; border: 1px solid #dce9e2; border-radius: 14px; background: #fff; }
         .notice { border-color: #e8d8a8; background: #fffaf0; color: #604e21; }
+        .conclusion { border-color: #b42318; background: #fef3f2; color: #7a271a; }
+        .summary { border-color: #b8d8c9; background: #f7fbf8; }
+        .summary li, .explanation-list li { margin: 9px 0; line-height: 1.55; }
         .table-wrap { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; text-align: left; }
         th, td { padding: 12px 10px; border-bottom: 1px solid #e7eee9; white-space: nowrap; }
         th { color: #52685e; font-size: .86rem; }
         .leader { display: inline-block; margin-top: 5px; padding: 3px 7px; border-radius: 99px; background: #e4f3e9; color: #285d49; font-size: .74rem; font-weight: 800; }
+        .reference { display: inline-block; margin-top: 5px; color: #62766e; font-size: .74rem; font-weight: 700; }
         .matrix-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
         .matrix-card { padding: 16px; border: 1px solid #e7eee9; border-radius: 10px; }
         .matrix-card h3 { margin: 0 0 10px; font-size: 1rem; }
@@ -66,9 +70,30 @@
             This experiment does not establish statistical significance or performance on an independent external dataset.
         </div>
 
+        @php
+            $logisticAccuracy = $results['models']['logistic_regression']['metrics_across_folds']['accuracy'];
+            $ensembleAccuracy = $results['models']['majority_vote_ensemble']['metrics_across_folds']['accuracy'];
+            $logisticF1 = $results['models']['logistic_regression']['metrics_across_folds']['f1'];
+            $ensembleF1 = $results['models']['majority_vote_ensemble']['metrics_across_folds']['f1'];
+            $accuracyLeader = $leaders['accuracy'][0];
+            $accuracyLeaderValues = $results['models'][$accuracyLeader]['metrics_across_folds']['accuracy'];
+            $sensitivityLeader = $leaders['sensitivity_recall'][0];
+            $f1MeanDifference = abs((float) $ensembleF1['mean'] - (float) $logisticF1['mean']);
+        @endphp
+        <section class="summary" aria-labelledby="summary-heading">
+            <h2 id="summary-heading">Results summary</h2>
+            <p><strong>Primary selection criterion:</strong> mean accuracy across the five cross-validation folds. {{ $modelLabels[$accuracyLeader] }} has the highest mean accuracy in this experiment ({{ number_format((float) $accuracyLeaderValues['mean'], 3) }} &plusmn; {{ number_format((float) $accuracyLeaderValues['std'], 3) }}); this does not make it a universally best model.</p>
+            <ul>
+                <li>The majority-vote ensemble's mean accuracy is {{ number_format((float) $ensembleAccuracy['mean'], 3) }} &plusmn; {{ number_format((float) $ensembleAccuracy['std'], 3) }}; it did not beat Logistic Regression on accuracy.</li>
+                <li>Ensemble F1 is {{ number_format((float) $ensembleF1['mean'], 3) }} &plusmn; {{ number_format((float) $ensembleF1['std'], 3) }}, versus Logistic Regression at {{ number_format((float) $logisticF1['mean'], 3) }} &plusmn; {{ number_format((float) $logisticF1['std'], 3) }} (displayed mean difference: {{ number_format($f1MeanDifference, 3) }}). This is a very small observed difference, not proof that the ensemble is superior.</li>
+                <li>{{ $modelLabels[$sensitivityLeader] }} has the highest mean sensitivity among the candidate models.</li>
+                <li>The majority-class baseline is a reference only, not a candidate winner. Its 1.000 specificity occurs alongside 0.000 sensitivity because it predicts no positive cases.</li>
+            </ul>
+        </section>
+
         <section aria-labelledby="comparison-heading">
             <h2 id="comparison-heading">Cross-validation metric comparison</h2>
-            <p class="muted">Values show mean &plusmn; sample standard deviation across folds. Each metric is shown independently; “Metric leader” means the highest mean for that metric, not a universally best model.</p>
+            <p class="muted">Values show mean &plusmn; sample standard deviation across folds. Higher is generally better for a given metric, but each metric captures a different aspect of performance. Leaders are candidate-model comparisons for that metric only; they are not combined into one winner. The majority-class baseline is shown for reference and is excluded from candidate leaders.</p>
             <div class="table-wrap">
                 <table>
                     <thead>
@@ -82,7 +107,12 @@
                     <tbody>
                     @foreach ($modelLabels as $model => $modelLabel)
                         <tr>
-                            <th scope="row">{{ $modelLabel }}</th>
+                            <th scope="row">
+                                {{ $modelLabel }}
+                                @if ($model === 'majority_class_baseline')
+                                    <br><span class="reference">Reference baseline only</span>
+                                @endif
+                            </th>
                             @foreach ($metricLabels as $metric => $label)
                                 @php($metricValues = $results['models'][$model]['metrics_across_folds'][$metric])
                                 <td>
@@ -101,7 +131,7 @@
 
         <section aria-labelledby="confusion-heading">
             <h2 id="confusion-heading">Summed confusion matrices</h2>
-            <p class="muted">Layout: <code>{{ $results['experiment']['confusion_matrix_layout'] }}</code>. Rows are actual classes and columns are predicted classes. Positive class: {{ $results['experiment']['positive_class'] }}.</p>
+            <p class="muted">Each model has its own confusion matrix. Each summed matrix combines that model's held-out predictions across the five cross-validation folds; it is not built by combining the metric leaders from different columns. Order: [[true negatives, false positives], [false negatives, true positives]]. Rows are actual classes and columns are predicted classes; class {{ $results['experiment']['positive_class'] }} is the positive class.</p>
             <div class="matrix-grid">
                 @foreach ($modelLabels as $model => $modelLabel)
                     @php($matrix = $results['models'][$model]['summed_confusion_matrix'])
@@ -113,13 +143,23 @@
                             <tr><th scope="col">Actual \ Predicted</th><th scope="col">0</th><th scope="col">1</th></tr>
                             </thead>
                             <tbody>
-                            <tr><th scope="row">0</th><td>{{ $matrix[0][0] }}</td><td>{{ $matrix[0][1] }}</td></tr>
-                            <tr><th scope="row">1</th><td>{{ $matrix[1][0] }}</td><td>{{ $matrix[1][1] }}</td></tr>
+                            <tr><th scope="row">Actual 0</th><td><abbr title="True negatives">TN</abbr>: {{ $matrix[0][0] }}</td><td><abbr title="False positives">FP</abbr>: {{ $matrix[0][1] }}</td></tr>
+                            <tr><th scope="row">Actual 1</th><td><abbr title="False negatives">FN</abbr>: {{ $matrix[1][0] }}</td><td><abbr title="True positives">TP</abbr>: {{ $matrix[1][1] }}</td></tr>
                             </tbody>
                         </table>
                     </article>
                 @endforeach
             </div>
+        </section>
+
+        <section aria-labelledby="metric-guide-heading">
+            <h2 id="metric-guide-heading">What the metrics mean and their limitations</h2>
+            <p class="muted">A higher value is generally preferable for each metric, but no one metric establishes a universally best model. Each measure has limitations when considered alone.</p>
+            <ul class="explanation-list">
+                @foreach ($metricLabels as $metric => $label)
+                    <li><strong>{{ $label }}:</strong> {{ $metricExplanations[$metric]['meaning'] }} <span class="muted">Limitation: {{ $metricExplanations[$metric]['limitation'] }}</span></li>
+                @endforeach
+            </ul>
         </section>
 
         <section aria-labelledby="methodology-heading">
@@ -134,6 +174,10 @@
                 <li>Individual-model ROC-AUC values use predicted class-1 probabilities. Ensemble ROC-AUC uses vote fractions, which are not probabilities.</li>
             </ul>
         </section>
+
+        <div class="notice conclusion" role="note">
+            <p>The three-model majority-vote ensemble achieved higher mean accuracy than the MLP alone, but lower mean accuracy than Logistic Regression. Therefore, under the experiment’s primary criterion of mean accuracy, Logistic Regression was the leading candidate. This conclusion applies to the models and evaluation method tested; it does not show that all possible ensembles perform worse.</p>
+        </div>
     @endif
 </main>
 </body>
