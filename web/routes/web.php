@@ -9,6 +9,7 @@ use App\Http\Controllers\ModelEvaluationController;
 use App\Http\Controllers\PredictionController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnsureUserIsNotAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -29,6 +30,9 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
+});
+
+Route::middleware(['auth', EnsureUserIsNotAdmin::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
     Route::get('/prediction', [PredictionController::class, 'create'])
@@ -49,7 +53,6 @@ Route::middleware('auth')->group(function () {
         ->name('education.index');
     Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])
         ->name('education.show');
-
 });
 
 Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {

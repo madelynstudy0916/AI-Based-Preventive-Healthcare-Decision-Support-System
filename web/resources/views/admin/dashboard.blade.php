@@ -25,6 +25,11 @@
             <button type="submit">Sign out</button>
         </form>
     </nav>
+    @if (session('status'))
+        <p role="status" style="margin-top: 18px; padding: 12px 15px; border-radius: 8px; background: #e9f3ed; color: #285d49;">
+            {{ session('status') }}
+        </p>
+    @endif
     <section>
         <span class="badge">Administrator</span>
         <h1>Admin dashboard</h1>

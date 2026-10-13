@@ -19,6 +19,7 @@
     .inline-control input { width: auto; }
     .inline-control label { margin: 0; }
     .form-button { margin-top: 20px; border: 0; border-radius: 8px; padding: 11px 16px; background: #18704f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .form-button:disabled { cursor: wait; opacity: .7; }
     .secondary-button { border: 1px solid #b9d1c4; border-radius: 8px; padding: 9px 12px; color: #18704f; background: #e9f3ed; font: inherit; font-weight: 700; cursor: pointer; }
     @media (max-width: 600px) { form { padding: 18px !important; } }
 </style>
@@ -27,6 +28,16 @@
     @csrf
     @if ($method !== 'POST')
         @method($method)
+    @endif
+    @if ($errors->any())
+        <div class="error" role="alert" aria-labelledby="form-errors-heading">
+            <strong id="form-errors-heading">The article was not saved. Fix the following and submit again:</strong>
+            <ul>
+                @foreach ($errors->all() as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+            </ul>
+        </div>
     @endif
 
     <label for="title">Title</label>
@@ -151,10 +162,28 @@
         @endfor
     </div>
 
-    <button class="form-button" type="submit">Save article</button>
+    <button id="article-save-button" class="form-button" type="submit">Save article</button>
+    <p id="article-saving-status" class="hint" role="status" aria-live="polite" hidden>Saving article and uploaded images…</p>
 </form>
 
 <script>
+    const articleForm = document.querySelector('form[enctype="multipart/form-data"]');
+    const saveButton = document.getElementById('article-save-button');
+    const savingStatus = document.getElementById('article-saving-status');
+    let articleFormSubmitting = false;
+
+    articleForm.addEventListener('submit', (event) => {
+        if (articleFormSubmitting) {
+            event.preventDefault();
+            return;
+        }
+
+        articleFormSubmitting = true;
+        saveButton.disabled = true;
+        saveButton.textContent = 'Saving…';
+        savingStatus.hidden = false;
+    });
+
     const categoryField = document.getElementById('category');
     const preferenceField = document.getElementById('target_preference');
 

@@ -27,6 +27,72 @@ class AdminAccessTest extends TestCase
             ->assertSee('Model evaluation');
     }
 
+    public function test_admin_login_redirects_to_admin_dashboard(): void
+    {
+        $admin = User::factory()->create([
+            'email' => 'admin@example.test',
+            'role' => 'admin',
+        ]);
+
+        $this->post(route('login.store'), [
+            'email' => $admin->email,
+            'password' => 'password',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_regular_user_login_redirects_to_user_dashboard(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'user@example.test',
+            'role' => 'user',
+        ]);
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_admin_is_redirected_from_user_only_pages_with_a_message_but_can_log_out(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin);
+
+        $userOnlyUrls = [
+            route('dashboard'),
+            route('prediction.create'),
+            route('health-records.index'),
+            route('health-reports.index'),
+            route('health-reports.pdf'),
+            route('profile.preferences.edit'),
+            route('education.index'),
+        ];
+
+        foreach ($userOnlyUrls as $url) {
+            $this->get($url)
+                ->assertRedirect(route('admin.dashboard'))
+                ->assertSessionHas('status', 'That page is available to regular user accounts only.');
+        }
+
+        $this->post(route('prediction.store'))->assertRedirect(route('admin.dashboard'));
+        $this->put(route('profile.preferences.update'), [])->assertRedirect(route('admin.dashboard'));
+
+        $this->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('That page is available to regular user accounts only.');
+        $this->get(route('admin.model-evaluation'))->assertOk();
+        $this->get(route('admin.articles.index'))->assertOk();
+
+        $this->post(route('logout'))
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
+    }
+
     public function test_regular_user_can_access_user_pages_but_not_admin_pages(): void
     {
         $user = User::factory()->create(['role' => 'user']);

@@ -23,6 +23,7 @@
         .matched-article { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e6eee9; }
         .matched-article h3 { margin: 0 0 6px; font-size: 1.05rem; }
         .matched-article p { margin: 6px 0; }
+        .matched-cover { display: block; width: 100%; max-height: 240px; margin-bottom: 12px; border-radius: 10px; object-fit: cover; }
         .notice { border-left: 4px solid #52846d; border-radius: 8px; background: #e9f3ed; color: #40564f; font-size: .9rem; }
         @media (max-width: 600px) { main { padding-top: 24px; } .article, .notice, .empty, .match-section { padding: 17px; } }
     </style>
@@ -57,6 +58,11 @@
         <h3 id="diet-matches-heading">Diet education for your preference: {{ $foodPatternLabel }}</h3>
         @forelse ($dietArticles as $article)
             <article class="matched-article" data-matched-education-card="diet">
+                @if ($article->cover_image_path)
+                    <a href="{{ route('education.show', $article) }}" aria-label="Read {{ $article->title }}">
+                        <img class="matched-cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}" loading="lazy">
+                    </a>
+                @endif
                 <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
                 <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
@@ -75,6 +81,11 @@
         <h3 id="activity-matches-heading">Activity education for your preference: {{ $movementInterestLabel }}</h3>
         @forelse ($activityArticles as $article)
             <article class="matched-article" data-matched-education-card="activity">
+                @if ($article->cover_image_path)
+                    <a href="{{ route('education.show', $article) }}" aria-label="Read {{ $article->title }}">
+                        <img class="matched-cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}" loading="lazy">
+                    </a>
+                @endif
                 <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
                 <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
@@ -95,7 +106,7 @@
     @forelse ($articles as $article)
         <article class="article">
             @if ($article->cover_image_path)
-                <img class="article-cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}">
+                <img class="article-cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}" loading="lazy">
             @endif
             <h2><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h2>
             <p class="muted">{{ $article->summary }}</p>

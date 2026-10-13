@@ -18,6 +18,11 @@
         .hint, .error { color: #62766e; font-size: .88rem; line-height: 1.5; }
         .error { color: #a33f3f; }
         button { margin-top: 20px; border: 0; border-radius: 8px; padding: 11px 16px; background: #18704f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+        .flash { margin: 14px 0; padding: 12px 15px; border-radius: 8px; background: #e9f3ed; color: #285d49; }
+        .publish-form { margin: 14px 0 22px; padding: 14px 18px; border: 1px solid #dce9e2; border-radius: 12px; background: #fff; }
+        .publish-form p { color: #62766e; line-height: 1.5; }
+        .publish-form button { margin-top: 0; }
+        button:disabled { cursor: wait; opacity: .7; }
     </style>
 </head>
 <body>
@@ -25,7 +30,34 @@
     <nav><a href="{{ route('admin.articles.index') }}">← Back to articles</a></nav>
     <h1>Edit education article</h1>
     <p class="hint">Keep the content general and educational, without diagnoses or personal medical treatment instructions.</p>
+    @if (session('status'))
+        <p class="flash" role="status">{{ session('status') }}</p>
+    @endif
+    @if (! $article->isPublished())
+        <form class="publish-form" method="POST" action="{{ route('admin.articles.publish', $article) }}" data-publish-form>
+            @csrf
+            @method('PATCH')
+            <p>This article is a draft. Saving changes does not publish it. Publishing requires a source name, source URL, and review date.</p>
+            <button type="submit">Publish article</button>
+        </form>
+    @else
+        <p class="flash" role="status">This article is currently published. Saving edits will return it to draft status; choose Publish again when the changes are ready.</p>
+    @endif
     @include('admin.articles.form', ['action' => route('admin.articles.update', $article), 'method' => 'PUT'])
 </main>
+<script>
+    document.querySelectorAll('[data-publish-form]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            const button = form.querySelector('button[type="submit"]');
+            if (button.disabled) {
+                event.preventDefault();
+                return;
+            }
+
+            button.disabled = true;
+            button.textContent = 'Publishing…';
+        });
+    });
+</script>
 </body>
 </html>

@@ -6,6 +6,7 @@ use App\Models\EducationalArticle;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -21,7 +22,7 @@ class EducationalArticleTest extends TestCase
         $this->get(route('admin.articles.index'))->assertOk();
         $this->get(route('admin.articles.create'))->assertOk();
 
-        $this->post(route('admin.articles.store'), [
+        $createResponse = $this->post(route('admin.articles.store'), [
             'title' => 'Everyday movement',
             'summary' => 'A general overview of regular movement.',
             'body' => 'Regular movement can support general wellbeing.',
@@ -33,9 +34,12 @@ class EducationalArticleTest extends TestCase
             'source_url' => 'https://example.org/education',
             'reviewed_at' => '2026-10-12',
             'youtube_urls' => ['https://www.youtube.com/watch?v=abcdefghijk'],
-        ])->assertRedirect(route('admin.articles.index'));
+        ]);
 
         $article = EducationalArticle::firstOrFail();
+        $createResponse
+            ->assertRedirect(route('admin.articles.edit', $article))
+            ->assertSessionHas('status', 'Draft saved. Review the article and choose Publish only when it is ready.');
         $this->assertNull($article->published_at);
         $this->assertSame('activity', $article->category);
         $this->assertSame('walking', $article->target_preference);
@@ -56,11 +60,18 @@ class EducationalArticleTest extends TestCase
             'takeaways' => ['Updated takeaway'],
             'practical_example' => 'Updated everyday example.',
             'youtube_urls' => ['https://youtu.be/abcdefghijk'],
-        ])->assertRedirect(route('admin.articles.index'));
+        ])->assertRedirect(route('admin.articles.edit', $article));
         $this->assertNull($article->fresh()->target_preference);
         $this->assertSame(['Updated takeaway'], $article->fresh()->takeaways);
         $this->assertSame('Updated everyday example.', $article->fresh()->practical_example);
         $this->assertSame(['https://youtu.be/abcdefghijk'], $article->fresh()->youtube_urls);
+
+        $this->get(route('admin.articles.edit', $article))
+            ->assertOk()
+            ->assertSee('This article is a draft. Saving changes does not publish it.')
+            ->assertSee('Publish article')
+            ->assertSee('Save article');
+        $this->assertNull($article->fresh()->published_at);
 
         $this->patch(route('admin.articles.publish', $article))
             ->assertRedirect(route('admin.articles.index'));
@@ -100,6 +111,40 @@ class EducationalArticleTest extends TestCase
         ])->assertForbidden();
         $this->patch(route('admin.articles.publish', $article))->assertForbidden();
         $this->patch(route('admin.articles.unpublish', $article))->assertForbidden();
+    }
+
+    public function test_saving_edits_to_a_published_article_returns_it_to_draft_until_explicitly_published(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $article = EducationalArticle::create([
+            'title' => 'Published education',
+            'summary' => 'A short educational summary.',
+            'body' => 'General educational content.',
+            'category' => 'diet',
+            'source_name' => 'Education source',
+            'source_url' => 'https://example.org/source',
+            'reviewed_at' => '2026-10-12',
+            'published_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.articles.update', $article), [
+                'title' => 'Updated education',
+                'summary' => 'An updated educational summary.',
+                'body' => 'Updated general educational content.',
+                'category' => 'diet',
+                'source_name' => 'Education source',
+                'source_url' => 'https://example.org/source',
+                'reviewed_at' => '2026-10-13',
+            ])
+            ->assertRedirect(route('admin.articles.edit', $article))
+            ->assertSessionHas('status', 'Draft saved. Choose Publish only when the article is ready.');
+
+        $this->assertNull($article->fresh()->published_at);
+        $this->get(route('admin.articles.edit', $article))
+            ->assertOk()
+            ->assertSee('This article is a draft. Saving changes does not publish it.')
+            ->assertSee('Publish article');
     }
 
     public function test_regular_user_can_only_view_published_articles(): void
@@ -178,9 +223,10 @@ class EducationalArticleTest extends TestCase
 
     public function test_admin_can_upload_edit_and_remove_images_and_public_readers_see_article_media(): void
     {
+        config(['filesystems.default' => 'local']);
         Storage::fake('public');
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->actingAs($admin)
+        $saveResponse = $this->actingAs($admin)
             ->post(route('admin.articles.store'), [
                 'title' => 'Image-supported education',
                 'summary' => 'A short content summary.',
@@ -195,40 +241,83 @@ class EducationalArticleTest extends TestCase
                 'cover_image_alt' => 'Descriptive cover image',
                 'supporting_images' => [
                     0 => UploadedFile::fake()->image('supporting.png'),
+                    1 => UploadedFile::fake()->image('supporting-two.png'),
                 ],
                 'supporting_image_alts' => [
                     0 => 'Descriptive supporting image',
+                    1 => 'Second descriptive supporting image',
                 ],
-                'youtube_urls' => ['https://www.youtube.com/watch?v=abcdefghijk'],
-            ])
-            ->assertRedirect(route('admin.articles.index'));
+                'youtube_urls' => [
+                    'https://www.youtube.com/watch?v=abcdefghijk',
+                    'https://youtu.be/lmnopqrstuv',
+                ],
+            ]);
 
         $article = EducationalArticle::firstOrFail();
+        $saveResponse->assertRedirect(route('admin.articles.edit', $article));
         $this->assertNotNull($article->cover_image_path);
+        $this->assertStringStartsWith("educational-articles/{$article->id}/cover/", $article->cover_image_path);
         $this->assertSame('Descriptive cover image', $article->cover_image_alt);
-        $this->assertCount(1, $article->supporting_images);
+        $this->assertCount(2, $article->supporting_images);
+        $this->assertStringStartsWith("educational-articles/{$article->id}/supporting/", $article->supporting_images[0]['path']);
+        $this->assertStringStartsWith("educational-articles/{$article->id}/supporting/", $article->supporting_images[1]['path']);
         $this->assertTrue(Storage::disk('public')->exists($article->cover_image_path));
         $this->assertTrue(Storage::disk('public')->exists($article->supporting_images[0]['path']));
+        $this->assertTrue(Storage::disk('public')->exists($article->supporting_images[1]['path']));
 
         $this->actingAs($admin)
             ->patch(route('admin.articles.publish', $article))
             ->assertRedirect(route('admin.articles.index'));
 
-        $this->actingAs(User::factory()->create())
-            ->get(route('education.show', $article))
+        $coverUrl = $article->coverImageUrl();
+        $supportingImageUrl = $article->supportingImageUrl($article->supporting_images[0]['path']);
+        $secondSupportingImageUrl = $article->supportingImageUrl($article->supporting_images[1]['path']);
+        $this->assertSame(
+            Storage::disk('public')->url($article->cover_image_path),
+            $coverUrl,
+        );
+        $this->assertSame(
+            Storage::disk('public')->url($article->supporting_images[0]['path']),
+            $supportingImageUrl,
+        );
+
+        $indexResponse = $this->actingAs(User::factory()->create())
+            ->get(route('education.index'))
+            ->assertOk()
+            ->assertSee('src="'.$coverUrl.'"', false)
+            ->assertSee('alt="Descriptive cover image"', false);
+        $this->assertSame(2, substr_count($indexResponse->getContent(), 'alt="Descriptive cover image"'));
+
+        $detailResponse = $this->get(route('education.show', $article))
             ->assertOk()
             ->assertSee('First takeaway')
             ->assertSee('An everyday example provided by the author.')
             ->assertSee('Reviewed source')
             ->assertSee('Last reviewed:')
-            ->assertSee('Descriptive cover image')
-            ->assertSee('Descriptive supporting image')
+            ->assertSee('src="'.$coverUrl.'"', false)
+            ->assertSee('alt="Descriptive cover image"', false)
+            ->assertSee('src="'.$supportingImageUrl.'"', false)
+            ->assertSee('alt="Descriptive supporting image"', false)
+            ->assertSee('src="'.$secondSupportingImageUrl.'"', false)
+            ->assertSee('alt="Second descriptive supporting image"', false)
+            ->assertSee('src="https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"', false)
+            ->assertSee('src="https://i.ytimg.com/vi/lmnopqrstuv/hqdefault.jpg"', false)
             ->assertSee('Play video 1')
+            ->assertSee('Play video 2')
             ->assertSee('youtube-nocookie.com/embed/abcdefghijk')
             ->assertSee('min read')
             ->assertSee('id="video-dialog"', false)
             ->assertSee('id="close-video-dialog"', false)
+            ->assertSee('aria-label="Play related video 1 for Image-supported education"', false)
+            ->assertDontSee('src="https://www.youtube-nocookie.com/embed/', false)
             ->assertDontSee('autoplay', false);
+
+        $html = $detailResponse->getContent();
+        $coverPosition = strpos($html, 'alt="Descriptive cover image"');
+        $titlePosition = strpos($html, '<h1>Image-supported education</h1>');
+        $this->assertNotFalse($coverPosition);
+        $this->assertNotFalse($titlePosition);
+        $this->assertLessThan($titlePosition, $coverPosition);
 
         $oldCoverPath = $article->cover_image_path;
         $oldSupportingPath = $article->supporting_images[0]['path'];
@@ -242,16 +331,107 @@ class EducationalArticleTest extends TestCase
                 'source_url' => $article->source_url,
                 'reviewed_at' => $article->reviewed_at->format('Y-m-d'),
                 'remove_cover_image' => '1',
-                'remove_supporting_images' => ['0'],
+                'remove_supporting_images' => ['0', '1'],
             ])
-            ->assertRedirect(route('admin.articles.index'));
+            ->assertRedirect(route('admin.articles.edit', $article));
 
         $this->assertNull($article->fresh()->cover_image_path);
         $this->assertSame([], $article->fresh()->supporting_images);
         Storage::disk('public')->assertMissing($oldCoverPath);
         Storage::disk('public')->assertMissing($oldSupportingPath);
         $this->assertSame(['First takeaway', 'Second takeaway'], $article->fresh()->takeaways);
-        $this->assertSame(['https://www.youtube.com/watch?v=abcdefghijk'], $article->fresh()->youtube_urls);
+        $this->assertSame([
+            'https://www.youtube.com/watch?v=abcdefghijk',
+            'https://youtu.be/lmnopqrstuv',
+        ], $article->fresh()->youtube_urls);
+    }
+
+    public function test_images_saved_to_a_local_disk_survive_edit_and_render_on_the_published_page(): void
+    {
+        $diskRoot = storage_path('framework/testing/article-media-'.uniqid('', true));
+        config([
+            'filesystems.disks.public.root' => $diskRoot,
+            'filesystems.disks.public.url' => 'http://localhost:8000/storage',
+            'filesystems.disks.public.throw' => true,
+        ]);
+        Storage::forgetDisk('public');
+
+        try {
+            $admin = User::factory()->create(['role' => 'admin']);
+            $saveResponse = $this->actingAs($admin)
+                ->post(route('admin.articles.store'), [
+                    'title' => 'Local disk image verification',
+                    'summary' => 'A summary used to verify local image persistence.',
+                    'body' => 'General educational text.',
+                    'category' => 'diet',
+                    'source_name' => 'Verification source',
+                    'source_url' => 'https://example.org/verification',
+                    'reviewed_at' => '2026-10-13',
+                    'cover_image' => UploadedFile::fake()->image('cover.png'),
+                    'cover_image_alt' => 'Local disk cover image',
+                    'supporting_images' => [
+                        0 => UploadedFile::fake()->image('supporting.png'),
+                    ],
+                    'supporting_image_alts' => [
+                        0 => 'Local disk supporting image',
+                    ],
+                ]);
+
+            $article = EducationalArticle::query()
+                ->where('title', 'Local disk image verification')
+                ->firstOrFail();
+            $saveResponse
+                ->assertRedirect(route('admin.articles.edit', $article))
+                ->assertSessionHas('status', 'Draft saved. Review the article and choose Publish only when it is ready.');
+            $this->assertDatabaseCount('educational_articles', 1);
+            $coverPath = $article->cover_image_path;
+            $supportingPath = $article->supporting_images[0]['path'];
+
+            $this->assertTrue(Storage::disk('public')->exists($coverPath));
+            $this->assertTrue(Storage::disk('public')->exists($supportingPath));
+
+            $editResponse = $this->get(route('admin.articles.edit', $article))
+                ->assertOk()
+                ->assertSee('Local disk cover image')
+                ->assertSee('Local disk supporting image')
+                ->assertSee(Storage::disk('public')->url($coverPath), false)
+                ->assertSee(Storage::disk('public')->url($supportingPath), false);
+
+            $article = $article->fresh();
+            $this->assertNotNull($article->cover_image_path);
+            $this->assertCount(1, $article->supporting_images);
+            $this->assertStringContainsString('Local disk image verification', $editResponse->getContent());
+
+            $this->patch(route('admin.articles.publish', $article))
+                ->assertRedirect(route('admin.articles.index'));
+
+            $this->actingAs(User::factory()->create(['role' => 'user']))
+                ->get(route('education.show', $article))
+                ->assertOk()
+                ->assertSee(Storage::disk('public')->url($coverPath), false)
+                ->assertSee(Storage::disk('public')->url($supportingPath), false)
+                ->assertSee('alt="Local disk cover image"', false)
+                ->assertSee('alt="Local disk supporting image"', false);
+        } finally {
+            Storage::forgetDisk('public');
+
+            if (File::isDirectory($diskRoot)) {
+                File::deleteDirectory($diskRoot);
+            }
+        }
+    }
+
+    public function test_article_form_prevents_repeat_submit_and_keeps_save_separate_from_publish(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->get(route('admin.articles.create'))
+            ->assertOk()
+            ->assertSee('id="article-save-button"', false)
+            ->assertSee('articleFormSubmitting = true', false)
+            ->assertSee('saveButton.disabled = true', false)
+            ->assertSee('Saving article and uploaded images', false)
+            ->assertDontSee('data-publish-form', false);
     }
 
     public function test_admin_cannot_exceed_takeaway_video_or_supporting_image_limits_or_upload_video_files(): void
@@ -314,6 +494,33 @@ class EducationalArticleTest extends TestCase
         ])->assertSessionHasErrors('cover_image');
 
         $this->assertDatabaseCount('educational_articles', 0);
+    }
+
+    public function test_article_upload_accepts_one_cover_and_ten_supporting_images_at_the_five_megabyte_limit(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.articles.store'), [
+                'title' => 'Article media limits',
+                'summary' => 'A summary for media limit verification.',
+                'body' => 'General educational content.',
+                'category' => 'diet',
+                'cover_image' => UploadedFile::fake()->image('cover.png')->size(5120),
+                'cover_image_alt' => 'Article cover',
+                'supporting_images' => array_fill(0, 10, UploadedFile::fake()->image('support.png')),
+                'supporting_image_alts' => array_fill(0, 10, 'Supporting image'),
+            ])
+            ->assertRedirect(route('admin.articles.edit', EducationalArticle::firstOrFail()));
+
+        $article = EducationalArticle::firstOrFail();
+        $this->assertNotNull($article->cover_image_path);
+        $this->assertCount(10, $article->supporting_images);
+        $this->assertTrue(Storage::disk('public')->exists($article->cover_image_path));
+        foreach ($article->supporting_images as $image) {
+            $this->assertTrue(Storage::disk('public')->exists($image['path']));
+        }
     }
 
     public function test_editing_a_published_article_cannot_remove_required_source_or_review_date(): void

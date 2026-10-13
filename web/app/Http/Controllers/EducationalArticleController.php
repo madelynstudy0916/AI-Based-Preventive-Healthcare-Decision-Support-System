@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -14,6 +15,10 @@ use Illuminate\View\View;
 
 class EducationalArticleController extends Controller
 {
+    private const MAX_ARTICLE_IMAGE_SIZE_KILOBYTES = 5120;
+
+    private const MAX_SUPPORTING_IMAGES = 10;
+
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -65,12 +70,16 @@ class EducationalArticleController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $article = EducationalArticle::create($this->validatedArticle($request));
-        $this->syncMedia($request, $article);
+        $article = DB::transaction(function () use ($request): EducationalArticle {
+            $article = EducationalArticle::create($this->validatedArticle($request));
+            $this->syncMedia($request, $article);
+
+            return $article;
+        });
 
         return redirect()
-            ->route('admin.articles.index')
-            ->with('status', 'Article saved as a draft.');
+            ->route('admin.articles.edit', $article)
+            ->with('status', 'Draft saved. Review the article and choose Publish only when it is ready.');
     }
 
     public function edit(EducationalArticle $article): View
@@ -83,12 +92,15 @@ class EducationalArticleController extends Controller
 
     public function update(Request $request, EducationalArticle $article): RedirectResponse
     {
-        $article->update($this->validatedArticle($request, $article));
-        $this->syncMedia($request, $article);
+        DB::transaction(function () use ($request, $article): void {
+            $article->update($this->validatedArticle($request, $article));
+            $this->syncMedia($request, $article);
+            $article->forceFill(['published_at' => null])->save();
+        });
 
         return redirect()
-            ->route('admin.articles.index')
-            ->with('status', 'Article updated.');
+            ->route('admin.articles.edit', $article)
+            ->with('status', 'Draft saved. Choose Publish only when the article is ready.');
     }
 
     public function publish(EducationalArticle $article): RedirectResponse
@@ -135,16 +147,26 @@ class EducationalArticleController extends Controller
             'source_name' => [$publishingRequirements ? 'required' : 'nullable', 'string', 'max:180'],
             'source_url' => [$publishingRequirements ? 'required' : 'nullable', 'url:http,https', 'max:2048'],
             'reviewed_at' => [$publishingRequirements ? 'required' : 'nullable', 'date'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'cover_image' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:'.self::MAX_ARTICLE_IMAGE_SIZE_KILOBYTES,
+            ],
             'cover_image_alt' => ['nullable', 'string', 'max:250'],
             'remove_cover_image' => ['nullable', 'boolean'],
-            'supporting_images' => ['nullable', 'array', 'max:10'],
-            'supporting_images.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'supporting_image_alts' => ['nullable', 'array', 'max:10'],
+            'supporting_images' => ['nullable', 'array', 'max:'.self::MAX_SUPPORTING_IMAGES],
+            'supporting_images.*' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:'.self::MAX_ARTICLE_IMAGE_SIZE_KILOBYTES,
+            ],
+            'supporting_image_alts' => ['nullable', 'array', 'max:'.self::MAX_SUPPORTING_IMAGES],
             'supporting_image_alts.*' => ['nullable', 'string', 'max:250'],
-            'existing_supporting_image_alts' => ['nullable', 'array', 'max:10'],
+            'existing_supporting_image_alts' => ['nullable', 'array', 'max:'.self::MAX_SUPPORTING_IMAGES],
             'existing_supporting_image_alts.*' => ['nullable', 'string', 'max:250'],
-            'remove_supporting_images' => ['nullable', 'array', 'max:10'],
+            'remove_supporting_images' => ['nullable', 'array', 'max:'.self::MAX_SUPPORTING_IMAGES],
             'remove_supporting_images.*' => ['integer', 'min:0'],
             'youtube_urls' => ['nullable', 'array', 'max:3'],
             'youtube_urls.*' => ['nullable', 'string', 'url:http,https', 'max:2048'],
@@ -244,7 +266,7 @@ class EducationalArticleController extends Controller
         $remainingCount = count(array_diff(array_keys($existing), $removed));
         $newCount = count($this->supportingUploads($request));
 
-        if ($remainingCount + $newCount > 10) {
+        if ($remainingCount + $newCount > self::MAX_SUPPORTING_IMAGES) {
             throw ValidationException::withMessages([
                 'supporting_images' => 'An article can have no more than 10 supporting images.',
             ]);
@@ -312,20 +334,13 @@ class EducationalArticleController extends Controller
 
             $coverPath = null;
             $coverAlt = null;
-
-            if ($newCover !== null) {
-                $coverPath = $newCover->store("educational-articles/{$article->id}/cover", 'public');
-                if (! is_string($coverPath)) {
-                    throw new \RuntimeException('The cover image could not be stored.');
-                }
-                $coverAlt = trim((string) $request->input('cover_image_alt'));
-            }
         } elseif ($coverPath !== null && $request->has('cover_image_alt')) {
             $coverAlt = trim((string) $request->input('cover_image_alt'));
         }
 
         $images = $article->supporting_images ?? [];
         $updatedImages = [];
+        $newPaths = [];
         $removed = array_map('intval', $request->input('remove_supporting_images', []));
         $updatedAlts = $request->input('existing_supporting_image_alts', []);
 
@@ -342,15 +357,38 @@ class EducationalArticleController extends Controller
             $updatedImages[] = $image;
         }
 
-        foreach ($this->supportingUploads($request) as $index => $file) {
-            $path = $file->store("educational-articles/{$article->id}/supporting", 'public');
-            if (! is_string($path)) {
-                throw new \RuntimeException('A supporting image could not be stored.');
+        try {
+            if ($newCover !== null) {
+                $coverPath = $this->storeArticleImage(
+                    $newCover,
+                    "educational-articles/{$article->id}/cover",
+                    'cover_image',
+                );
+                $newPaths[] = $coverPath;
+                $coverAlt = trim((string) $request->input('cover_image_alt'));
             }
-            $updatedImages[] = [
-                'path' => $path,
-                'alt' => trim((string) $request->input("supporting_image_alts.{$index}")),
-            ];
+
+            foreach ($this->supportingUploads($request) as $index => $file) {
+                $path = $this->storeArticleImage(
+                    $file,
+                    "educational-articles/{$article->id}/supporting",
+                    "supporting_images.{$index}",
+                );
+                $newPaths[] = $path;
+                $updatedImages[] = [
+                    'path' => $path,
+                    'alt' => trim((string) $request->input("supporting_image_alts.{$index}")),
+                ];
+            }
+        } catch (\Throwable $exception) {
+            if ($newPaths !== [] && ! $disk->delete($newPaths)) {
+                throw new \RuntimeException(
+                    'An image upload failed and temporary uploaded files could not be cleaned up.',
+                    previous: $exception,
+                );
+            }
+
+            throw $exception;
         }
 
         $article->forceFill([
@@ -364,6 +402,22 @@ class EducationalArticleController extends Controller
                 throw new \RuntimeException('One or more article images could not be removed from storage.');
             }
         }
+    }
+
+    private function storeArticleImage(
+        UploadedFile $file,
+        string $directory,
+        string $field,
+    ): string {
+        $path = $file->store($directory, 'public');
+
+        if (! is_string($path)) {
+            throw ValidationException::withMessages([
+                $field => 'The image could not be saved. Check the server upload directory and try again.',
+            ]);
+        }
+
+        return $path;
     }
 
     /**
