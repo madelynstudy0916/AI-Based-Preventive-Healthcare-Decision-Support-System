@@ -41,8 +41,11 @@ class EducationalArticle extends Model
         return $query
             ->where('category', $category)
             ->where(function (Builder $query) use ($preference): void {
-                $query->whereNull('target_preference')
-                    ->orWhere('target_preference', $preference ?? 'no_preference');
+                $query->whereNull('target_preference');
+
+                if ($preference !== null) {
+                    $query->orWhere('target_preference', $preference);
+                }
             });
     }
 

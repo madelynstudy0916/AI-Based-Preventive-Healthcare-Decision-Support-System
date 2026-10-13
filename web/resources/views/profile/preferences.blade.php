@@ -30,7 +30,7 @@
     <h1>My preferences</h1>
     <p class="muted">These optional preferences belong to your signed-in account. They are collected for the prototype only and do not affect predictions or create a risk category.</p>
 
-    <aside class="notice">Recommendation rules and approved content have not yet been agreed. These preferences are saved for now but will not be used to make recommendations.</aside>
+    <aside class="notice">These optional preferences are used only to select published general education articles with a matching category and preference. They do not affect predictions, create a risk category, or provide a personal diet or exercise plan.</aside>
 
     @if (session('status'))
         <p class="flash" role="status">{{ session('status') }}</p>

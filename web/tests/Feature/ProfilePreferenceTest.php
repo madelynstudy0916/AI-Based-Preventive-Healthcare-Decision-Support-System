@@ -23,7 +23,7 @@ class ProfilePreferenceTest extends TestCase
             ->assertSee('plant_forward')
             ->assertSee('pescatarian')
             ->assertSee('gardening')
-            ->assertSee('will not be used to make recommendations');
+            ->assertSee('used only to select published general education articles');
 
         $this->put(route('profile.preferences.update'), [
             'food_pattern' => 'vegan',

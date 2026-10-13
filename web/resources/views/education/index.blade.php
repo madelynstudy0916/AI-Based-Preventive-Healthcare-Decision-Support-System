@@ -13,6 +13,7 @@
         a { color: #18704f; font-weight: 700; text-decoration: none; }
         h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -.04em; }
         h2 { margin: 0 0 8px; font-size: 1.2rem; }
+        h3 { margin: 0 0 6px; font-size: 1.05rem; }
         p { line-height: 1.55; }
         .eyebrow { color: #28745d; font-size: .76rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
         .muted { color: #62766e; }
@@ -49,29 +50,41 @@
 
     <aside class="notice">Articles are for general educational purposes only. They do not provide a diagnosis or personal medical treatment. For personal health questions, consult a qualified health professional.</aside>
 
-    <section class="match-section" aria-labelledby="diet-matches-heading">
-        <h2 id="diet-matches-heading">Diet education for your preference: {{ $foodPatternLabel }}</h2>
+    <section class="match-section" aria-labelledby="recommendations-heading">
+        <h2 id="recommendations-heading">Preference-matched education recommendations</h2>
+        <p class="muted">These knowledge-base cards are selected only from published education articles by category and preference match. They are general learning resources, not personal diet or exercise plans, treatment, or medical advice.</p>
+        <h3 id="diet-matches-heading">Diet education for your preference: {{ $foodPatternLabel }}</h3>
         @forelse ($dietArticles as $article)
             <article class="matched-article" data-matched-education-card="diet">
                 <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
                 <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
+                @if ($article->target_preference === null)
+                    <p><strong>Why it matched:</strong> This published diet education article has no preference target, so it is general to all food-pattern preferences.</p>
+                @else
+                    <p><strong>Why it matched:</strong> Its {{ $article->targetPreferenceLabel() }} target matches your saved {{ $foodPatternLabel }} food-pattern preference.</p>
+                @endif
+                <p><strong>Source:</strong> Published diet education knowledge-base article “{{ $article->title }}”.</p>
             </article>
         @empty
-            <p class="muted">There are no published diet education cards matching this preference yet.</p>
+            <p class="muted">No published diet education article matches this preference yet. Recommendations will appear here when an administrator publishes matching general education content.</p>
         @endforelse
-    </section>
 
-    <section class="match-section" aria-labelledby="activity-matches-heading">
-        <h2 id="activity-matches-heading">Activity education for your preference: {{ $movementInterestLabel }}</h2>
+        <h3 id="activity-matches-heading">Activity education for your preference: {{ $movementInterestLabel }}</h3>
         @forelse ($activityArticles as $article)
             <article class="matched-article" data-matched-education-card="activity">
                 <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
                 <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
+                @if ($article->target_preference === null)
+                    <p><strong>Why it matched:</strong> This published activity education article has no preference target, so it is general to all activity preferences.</p>
+                @else
+                    <p><strong>Why it matched:</strong> Its {{ $article->targetPreferenceLabel() }} target matches your saved {{ $movementInterestLabel }} activity preference.</p>
+                @endif
+                <p><strong>Source:</strong> Published activity education knowledge-base article “{{ $article->title }}”.</p>
             </article>
         @empty
-            <p class="muted">There are no published activity education cards matching this preference yet.</p>
+            <p class="muted">No published activity education article matches this preference yet. Recommendations will appear here when an administrator publishes matching general education content.</p>
         @endforelse
     </section>
 

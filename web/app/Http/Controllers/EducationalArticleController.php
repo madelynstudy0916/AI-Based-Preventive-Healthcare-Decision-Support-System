@@ -33,6 +33,8 @@ class EducationalArticleController extends Controller
             'articles' => $articles,
             'dietArticles' => $dietArticles,
             'activityArticles' => $activityArticles,
+            'foodPattern' => $user->food_pattern,
+            'movementInterest' => $user->movement_interest,
             'foodPatternLabel' => User::FOOD_PATTERNS[$user->food_pattern ?? 'no_preference'],
             'movementInterestLabel' => User::MOVEMENT_INTERESTS[$user->movement_interest ?? 'no_preference'],
         ]);
