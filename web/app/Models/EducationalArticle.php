@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class EducationalArticle extends Model
@@ -19,12 +20,25 @@ class EducationalArticle extends Model
         'body',
         'category',
         'target_preference',
+        'takeaways',
+        'practical_example',
+        'source_name',
+        'source_url',
+        'reviewed_at',
+        'cover_image_path',
+        'cover_image_alt',
+        'supporting_images',
+        'youtube_urls',
     ];
 
     protected function casts(): array
     {
         return [
             'published_at' => 'datetime',
+            'reviewed_at' => 'date',
+            'takeaways' => 'array',
+            'supporting_images' => 'array',
+            'youtube_urls' => 'array',
         ];
     }
 
@@ -61,5 +75,49 @@ class EducationalArticle extends Model
         }
 
         return Str::of($this->target_preference)->replace('_', ' ')->title()->toString();
+    }
+
+    public function estimatedReadingMinutes(): int
+    {
+        return max(1, (int) ceil(str_word_count(strip_tags($this->body)) / 200));
+    }
+
+    public function coverImageUrl(): ?string
+    {
+        return $this->cover_image_path === null
+            ? null
+            : Storage::disk('public')->url($this->cover_image_path);
+    }
+
+    public function supportingImageUrl(string $path): string
+    {
+        return Storage::disk('public')->url($path);
+    }
+
+    public function youtubeVideoId(string $url): ?string
+    {
+        $parts = parse_url($url);
+        $host = strtolower($parts['host'] ?? '');
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $path = trim($parts['path'] ?? '', '/');
+        if ($host === 'youtu.be') {
+            $videoId = $path;
+        } elseif (in_array($host, ['youtube.com', 'www.youtube.com', 'm.youtube.com'], true)) {
+            if ($path === 'watch') {
+                parse_str($parts['query'] ?? '', $query);
+                $videoId = $query['v'] ?? '';
+            } elseif (preg_match('~^(?:embed|shorts)/([A-Za-z0-9_-]{11})$~', $path, $matches)) {
+                $videoId = $matches[1];
+            } else {
+                $videoId = '';
+            }
+        } else {
+            $videoId = '';
+        }
+
+        return in_array($scheme, ['http', 'https'], true)
+            && preg_match('/^[A-Za-z0-9_-]{11}$/', $videoId) === 1
+            ? $videoId
+            : null;
     }
 }

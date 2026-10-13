@@ -19,6 +19,7 @@
         .muted { color: #62766e; }
         .article, .notice, .empty, .match-section { margin-top: 18px; border: 1px solid #dce9e2; border-radius: 15px; background: #fff; padding: 22px; }
         .article p { margin: 8px 0; }
+        .article-cover { width: 100%; max-height: 300px; object-fit: cover; border-radius: 10px; }
         .matched-article { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e6eee9; }
         .matched-article h3 { margin: 0 0 6px; font-size: 1.05rem; }
         .matched-article p { margin: 6px 0; }
@@ -52,12 +53,13 @@
 
     <section class="match-section" aria-labelledby="recommendations-heading">
         <h2 id="recommendations-heading">Preference-matched education recommendations</h2>
-        <p class="muted">These knowledge-base cards are selected only from published education articles by category and preference match. They are general learning resources, not personal diet or exercise plans, treatment, or medical advice.</p>
+        <p class="muted">These knowledge-base cards are selected only from published education articles by category and your saved preference. A match is not a diagnosis or personalized medical advice, and the cards are not personal diet or exercise plans or treatment.</p>
         <h3 id="diet-matches-heading">Diet education for your preference: {{ $foodPatternLabel }}</h3>
         @forelse ($dietArticles as $article)
             <article class="matched-article" data-matched-education-card="diet">
                 <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
+                <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
                 <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
                 @if ($article->target_preference === null)
                     <p><strong>Why it matched:</strong> This published diet education article has no preference target, so it is general to all food-pattern preferences.</p>
@@ -75,6 +77,7 @@
             <article class="matched-article" data-matched-education-card="activity">
                 <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
+                <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
                 <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
                 @if ($article->target_preference === null)
                     <p><strong>Why it matched:</strong> This published activity education article has no preference target, so it is general to all activity preferences.</p>
@@ -91,8 +94,12 @@
     <h2 style="margin-top: 30px;">All published education</h2>
     @forelse ($articles as $article)
         <article class="article">
+            @if ($article->cover_image_path)
+                <img class="article-cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}">
+            @endif
             <h2><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h2>
             <p class="muted">{{ $article->summary }}</p>
+            <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
             <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
         </article>
     @empty
