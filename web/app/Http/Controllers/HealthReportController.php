@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\ModelSelection;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -13,14 +14,14 @@ use Symfony\Component\HttpFoundation\Response;
 
 class HealthReportController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ModelSelection $modelSelection): View
     {
-        return view('health-reports.index', $this->reportData($request, false));
+        return view('health-reports.index', $this->reportData($request, false, $modelSelection));
     }
 
-    public function download(Request $request): Response
+    public function download(Request $request, ModelSelection $modelSelection): Response
     {
-        $data = $this->reportData($request, true);
+        $data = $this->reportData($request, true, $modelSelection);
 
         return Pdf::loadView('health-reports.pdf', $data)
             ->download("health-report-{$data['startDate']}-to-{$data['endDate']}.pdf");
@@ -36,8 +37,9 @@ class HealthReportController extends Controller
      *     isDemoAccount: bool
      * }
      */
-    private function reportData(Request $request, bool $requireDateRange): array
+    private function reportData(Request $request, bool $requireDateRange, ModelSelection $modelSelection): array
     {
+        $selectedModel = $modelSelection->requireResults()['selection']['selected_model'];
         $validated = $request->validate([
             'start_date' => [
                 $requireDateRange ? 'required' : 'nullable',
@@ -66,7 +68,9 @@ class HealthReportController extends Controller
             $user = $request->user();
             $records = $user->healthRecords()
                 ->with([
-                    'predictionResults' => fn ($query) => $query->where('user_id', $user->id),
+                    'predictionResults' => fn ($query) => $query
+                        ->where('user_id', $user->id)
+                        ->where('model_name', $selectedModel),
                 ])
                 ->whereDate('assessment_date', '>=', $startDate)
                 ->whereDate('assessment_date', '<=', $endDate)

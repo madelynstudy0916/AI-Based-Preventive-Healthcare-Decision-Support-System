@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AssessmentNotificationService;
+use App\Services\ModelSelection;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
+use RuntimeException;
 
 class PredictionController extends Controller
 {
@@ -48,8 +51,11 @@ class PredictionController extends Controller
         return view('prediction');
     }
 
-    public function store(Request $request)
-    {
+    public function store(
+        Request $request,
+        ModelSelection $modelSelection,
+        AssessmentNotificationService $notifications,
+    ) {
         $rules = array_fill_keys(self::FIELDS, ['required', 'numeric']);
         $rules['measured_at'] = ['required', 'date'];
         foreach (self::INTEGER_FIELDS as $field) {
@@ -87,6 +93,18 @@ class PredictionController extends Controller
         $measuredAt = Carbon::parse($measurements['measured_at']);
         unset($measurements['measured_at']);
 
+        try {
+            $evaluation = $modelSelection->requireResults();
+        } catch (RuntimeException) {
+            return view('prediction', [
+                'apiError' => 'The model-selection evaluation is unavailable or invalid. No assessment was saved.',
+            ]);
+        }
+
+        $selectedModel = $evaluation['selection']['selected_model'];
+        $threshold = (float) $evaluation['held_out_test']['threshold'];
+        $alertsEligible = $evaluation['held_out_test']['alert_eligible'];
+
         $baseUrl = rtrim((string) config('services.ml_api.url'), '/');
         if ($baseUrl === '') {
             return view('prediction', [
@@ -112,35 +130,23 @@ class PredictionController extends Controller
         }
 
         $predictions = $response->json('predictions');
-        $labels = [
-            'logistic_regression' => 'Logistic Regression',
-            'random_forest' => 'Random Forest',
-        ];
-        $validatedPredictions = [];
+        $prediction = is_array($predictions) ? ($predictions[$selectedModel] ?? null) : null;
+        $outcome = is_array($prediction) ? ($prediction['predicted_outcome'] ?? null) : null;
+        $probability = is_array($prediction)
+            ? ($prediction['probability_of_outcome_1'] ?? null)
+            : null;
 
-        foreach ($labels as $key => $label) {
-            $prediction = is_array($predictions) ? ($predictions[$key] ?? null) : null;
-            $outcome = is_array($prediction) ? ($prediction['predicted_outcome'] ?? null) : null;
-            $probability = is_array($prediction)
-                ? ($prediction['probability_of_outcome_1'] ?? null)
-                : null;
-
-            if (! in_array($outcome, [0, 1], true)
-                || ! is_numeric($probability)
-                || ! is_finite((float) $probability)
-                || $probability < 0
-                || $probability > 1) {
-                return view('prediction', [
-                    'apiError' => 'The prediction service returned an unexpected response. Please try again later.',
-                ]);
-            }
-
-            $validatedPredictions[$key] = [
-                'label' => $label,
-                'outcome' => $outcome,
-                'probability' => (float) $probability,
-            ];
+        if (! in_array($outcome, [0, 1], true)
+            || ! is_numeric($probability)
+            || ! is_finite((float) $probability)
+            || $probability < 0
+            || $probability > 1) {
+            return view('prediction', [
+                'apiError' => 'The prediction service returned an unexpected response. Please try again later.',
+            ]);
         }
+        $probability = (float) $probability;
+        $outcome = (int) ($probability >= $threshold);
 
         $assessmentDate = now();
         $version = config('services.ml_api.model_version');
@@ -149,10 +155,15 @@ class PredictionController extends Controller
         $record = DB::transaction(function () use (
             $user,
             $measurements,
-            $validatedPredictions,
+            $selectedModel,
+            $outcome,
+            $probability,
+            $threshold,
+            $alertsEligible,
             $assessmentDate,
             $measuredAt,
             $version,
+            $notifications,
         ) {
             $record = $user->healthRecords()->create([
                 ...$measurements,
@@ -160,26 +171,29 @@ class PredictionController extends Controller
                 'measured_at' => $measuredAt,
             ]);
 
-            foreach ($validatedPredictions as $modelName => $prediction) {
-                $user->predictionResults()->create([
-                    'health_record_id' => $record->id,
-                    'assessment_date' => $assessmentDate,
-                    'model_name' => $modelName,
-                    'model_version' => $version,
-                    'predicted_outcome' => $prediction['outcome'],
-                    'probability_of_outcome_1' => $prediction['probability'],
-                ]);
+            $user->predictionResults()->create([
+                'health_record_id' => $record->id,
+                'assessment_date' => $assessmentDate,
+                'model_name' => $selectedModel,
+                'model_version' => $version,
+                'predicted_outcome' => $outcome,
+                'probability_of_outcome_1' => $probability,
+            ]);
+
+            $notifications->assessmentCompleted($user, $record);
+            if ($alertsEligible && $probability >= $threshold) {
+                $notifications->higherEstimatedLikelihood($user, $record, $probability, $threshold);
             }
 
             return $record;
         });
 
         return view('prediction', [
-            'results' => collect($validatedPredictions)->map(fn (array $prediction) => [
-                'label' => $prediction['label'],
-                'outcome' => $prediction['outcome'],
-                'probability' => round($prediction['probability'] * 100, 1),
-            ])->all(),
+            'result' => [
+                'outcome' => $outcome,
+                'probability' => round($probability * 100, 1),
+                'higher_estimated_likelihood' => $alertsEligible && $probability >= $threshold,
+            ],
             'record' => $record,
         ]);
     }

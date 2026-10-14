@@ -151,18 +151,19 @@
         </aside>
     </div>
 
-    @if (isset($results))
+    @if (isset($result))
         <section class="results" aria-labelledby="results-heading">
-            <h2 class="results-heading" id="results-heading">Prototype outcome estimates</h2>
+            <h2 class="results-heading" id="results-heading">Prototype outcome estimate</h2>
             <div class="result-grid">
-                @foreach ($results as $result)
-                    <article class="result">
-                        <div class="result-name">{{ $result['label'] }}</div>
-                        <div class="outcome">Estimated outcome: {{ $result['outcome'] === 1 ? 'Positive (1)' : 'Negative (0)' }}</div>
-                        <div class="probability">Estimated probability of outcome 1: {{ number_format($result['probability'], 1) }}%</div>
-                    </article>
-                @endforeach
+                <article class="result">
+                    <div class="result-name">Selected prototype model</div>
+                    <div class="outcome">Pima dataset outcome classification: {{ $result['outcome'] === 1 ? 'Positive (1)' : 'Negative (0)' }}</div>
+                    <div class="probability">Estimated probability of dataset outcome class 1: {{ number_format($result['probability'], 1) }}%</div>
+                </article>
             </div>
+            @if ($result['higher_estimated_likelihood'])
+                <p class="notice" role="status">Higher estimated likelihood of the dataset’s positive outcome: this prototype model score met its training-selected threshold. This is not a diagnosis or a clinically validated risk category. Consider discussing the result with a qualified healthcare professional.</p>
+            @endif
             <p class="disclaimer">Assessment saved {{ $record->assessment_date->format('M j, Y g:i A') }}. The Pima dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established. This is an experimental estimate, not a diagnosis.</p>
         </section>
     @endif

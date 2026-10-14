@@ -34,7 +34,7 @@ The Health Risk Prediction and Monitoring System will manage health assessment d
 
 The Personalized Health Recommendation and Education System will manage its assigned authentication, personalised recommendation and health-education functions. The two subsystems will use agreed shared user identifiers and exchange the minimum data needed for integration. Detailed diet and exercise plans and education-content management will remain within the recommendation and education subsystem.
 
-Signed-in users can view, print, and download a PDF health report for a chosen assessment-date range. The report includes only the signed-in user's saved measurements and existing prediction results, displays Logistic Regression and Random Forest separately, and retains the prototype limitations. It does not change prediction results or provide follow-up medical advice.
+Signed-in users can view, print, and download a PDF health report for a chosen assessment-date range. The dashboard and report include the signed-in user's saved measurements and one selected prototype-model result per assessment, without displaying the model name. Candidate comparison and selection details are available only to administrators on the tutor-facing evaluation page. New assessments create a completion notification and, when the measured threshold rule is eligible and met, a non-diagnostic higher-estimated-likelihood alert. Opt-in health-update reminders use a configurable 30-day default interval. Existing historical prediction rows remain unchanged.
 
 ### Scope and Safety
 

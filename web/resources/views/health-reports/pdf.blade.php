@@ -24,7 +24,7 @@
     <h1>My health report</h1>
     <p class="muted">Assessment date range: {{ $startDate }} to {{ $endDate }}</p>
     <p class="muted">Report generated: {{ $generatedAt->format('j M Y, g:i A') }} MYT</p>
-    <p class="muted">The model outputs are experimental estimates of the dataset's outcome class 1. Each model is shown separately; these percentages are not medically validated personal risk percentages.</p>
+    <p class="muted">One selected prototype-model result is shown per assessment. It is an experimental estimate for the Pima dataset outcome class 1, not a medically validated personal risk percentage.</p>
 
     <div class="summary">
         <strong>{{ $records->count() }} assessment(s)</strong> in the selected date range.
@@ -59,30 +59,22 @@
             </table>
 
             @if ($record->predictionResults->isEmpty())
-                <p class="muted">No prediction results are attached to this assessment.</p>
+                <p class="muted">No selected-model result is available for this historical assessment.</p>
             @else
-                <table class="results">
-                    <tbody>
-                    <tr>
-                        @foreach (['logistic_regression' => 'Logistic Regression', 'random_forest' => 'Random Forest'] as $model => $label)
-                            <td>
-                                <h3>{{ $label }}</h3>
-                                @forelse ($record->predictionResults->where('model_name', $model) as $result)
-                                    <p><strong>Prediction assessment date:</strong> {{ $result->assessment_date->format('M j, Y g:i A') }}</p>
-                                    <p><strong>Prototype outcome:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
-                                    <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
-                                    <p class="muted">Model version {{ $result->model_version }}</p>
-                                    @if ($result->hasTestOrDemoVersion())
-                                        <p class="marker"><strong>Test/demo result:</strong> the stored model version is marked {{ $result->model_version }}.</p>
-                                    @endif
-                                @empty
-                                    <p class="muted">No result saved for this model.</p>
-                                @endforelse
-                            </td>
-                        @endforeach
-                    </tr>
-                    </tbody>
-                </table>
+                @php($result = $record->predictionResults->first())
+                @if ($result)
+                    <table class="results">
+                        <tbody><tr><td>
+                            <h3>Selected prototype estimate</h3>
+                            <p><strong>Prediction assessment date:</strong> {{ $result->assessment_date->format('M j, Y g:i A') }}</p>
+                            <p><strong>Pima dataset outcome classification:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
+                            <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
+                            @if ($result->hasTestOrDemoVersion())
+                                <p class="marker"><strong>Test/demo result:</strong> this result is marked {{ $result->model_version }}.</p>
+                            @endif
+                        </td></tr></tbody>
+                    </table>
+                @endif
             @endif
         </article>
     @empty
@@ -90,7 +82,7 @@
     @endforelse
 
     <aside class="disclaimer">
-        <strong>Prototype disclaimer:</strong> These are experimental estimates from models trained on the Pima Indians Diabetes dataset, which represents Pima Indian women aged 21 and older. Applicability to other populations has not been established. Results are not medically validated, are not a diagnosis, and are not personal medical advice. The displayed percentages are estimates for dataset outcome class 1, not medically validated personal risk percentages. Logistic Regression and Random Forest results are shown separately and are not combined.
+        <strong>Prototype disclaimer:</strong> These experimental results classify the Pima Indians Diabetes dataset outcome. The dataset represents Pima Indian women aged 21 and older. Applicability to other populations has not been established. Results are not medically validated, are not a diagnosis, and are not personal medical advice.
     </aside>
 </body>
 </html>

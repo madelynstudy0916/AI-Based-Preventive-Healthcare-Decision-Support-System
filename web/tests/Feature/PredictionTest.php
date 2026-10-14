@@ -47,7 +47,7 @@ class PredictionTest extends TestCase
         );
     }
 
-    public function test_prediction_saves_one_owned_health_record_and_both_versioned_results(): void
+    public function test_prediction_saves_only_the_selected_versioned_result_and_creates_assessment_alerts(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user);
@@ -70,10 +70,10 @@ class PredictionTest extends TestCase
 
         $this->post('/prediction', self::MEASUREMENTS)
             ->assertOk()
-            ->assertSee('Logistic Regression')
-            ->assertSee('Random Forest')
             ->assertSee('Positive (1)')
-            ->assertSee('Negative (0)')
+            ->assertSee('Selected prototype model')
+            ->assertDontSee('Logistic Regression')
+            ->assertDontSee('Random Forest')
             ->assertSee('Pima Indians Diabetes dataset')
             ->assertSee('Pima Indian women aged 21 and older')
             ->assertSee('applicability to other populations has not been established');
@@ -85,7 +85,7 @@ class PredictionTest extends TestCase
             'measured_at' => '2026-06-12 14:30:00',
         ]);
         $this->assertDatabaseCount('health_records', 1);
-        $this->assertDatabaseCount('prediction_results', 2);
+        $this->assertDatabaseCount('prediction_results', 1);
         $this->assertDatabaseHas('prediction_results', [
             'user_id' => $user->id,
             'model_name' => 'logistic_regression',
@@ -93,12 +93,20 @@ class PredictionTest extends TestCase
             'predicted_outcome' => 1,
             'probability_of_outcome_1' => 0.73,
         ]);
-        $this->assertDatabaseHas('prediction_results', [
+        $this->assertDatabaseMissing('prediction_results', [
             'user_id' => $user->id,
             'model_name' => 'random_forest',
-            'model_version' => 'test-artifact-2',
-            'predicted_outcome' => 0,
-            'probability_of_outcome_1' => 0.24,
+        ]);
+        $this->assertDatabaseCount('in_app_notifications', 2);
+        $this->assertDatabaseHas('in_app_notifications', [
+            'user_id' => $user->id,
+            'type' => 'assessment_completed',
+            'deduplication_key' => 'assessment-completed:1',
+        ]);
+        $this->assertDatabaseHas('in_app_notifications', [
+            'user_id' => $user->id,
+            'type' => 'higher_estimated_likelihood',
+            'deduplication_key' => 'higher-likelihood:1',
         ]);
         Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:5001/predict'
             && ! array_key_exists('measured_at', $request->data()));
@@ -148,7 +156,9 @@ class PredictionTest extends TestCase
             ->get(route('health-records.index'))
             ->assertOk()
             ->assertSee('120')
-            ->assertSee('test-1')
+            ->assertSee('73.0%')
+            ->assertDontSee('Logistic Regression')
+            ->assertDontSee('Random Forest')
             ->assertDontSee('199')
             ->assertDontSee('secret-version')
             ->assertDontSee('mislinked-version');
@@ -292,7 +302,7 @@ class PredictionTest extends TestCase
         $this->post(route('login.store'), [
             'email' => 'existing@example.test',
             'password' => 'existing-password',
-        ])->assertRedirect(route('prediction.create'));
+        ])->assertRedirect(route('dashboard'));
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame('user', $user->fresh()->role);

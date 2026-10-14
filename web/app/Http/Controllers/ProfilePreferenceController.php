@@ -34,6 +34,7 @@ class ProfilePreferenceController extends Controller
                 'string',
                 Rule::in(array_keys(User::MOVEMENT_INTERESTS)),
             ],
+            'health_update_reminders_enabled' => ['sometimes', 'boolean'],
         ]);
 
         $request->user()->update($validated);

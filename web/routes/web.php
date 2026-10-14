@@ -6,6 +6,7 @@ use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HealthReportController;
 use App\Http\Controllers\ModelEvaluationController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PredictionController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -49,6 +50,10 @@ Route::middleware(['auth', EnsureUserIsNotAdmin::class])->group(function () {
         ->name('profile.preferences.edit');
     Route::put('/profile/preferences', [ProfilePreferenceController::class, 'update'])
         ->name('profile.preferences.update');
+    Route::get('/notifications', [NotificationController::class, 'index'])
+        ->name('notifications.index');
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
     Route::get('/health-education', [EducationalArticleController::class, 'index'])
         ->name('education.index');
     Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])

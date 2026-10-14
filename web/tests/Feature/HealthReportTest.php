@@ -37,12 +37,12 @@ class HealthReportTest extends TestCase
             ->assertSee('2 assessment(s)')
             ->assertSee('Assessment Jun 1, 2026')
             ->assertSee('Assessment Jun 30, 2026')
-            ->assertSee('Logistic Regression')
-            ->assertSee('Random Forest')
             ->assertSee('72.0%')
-            ->assertSee('31.0%')
+            ->assertDontSee('31.0%')
+            ->assertDontSee('Random Forest')
+            ->assertDontSee('Logistic Regression')
             ->assertSee('Estimated probability of dataset outcome class 1')
-            ->assertSee('not medically validated personal risk percentages')
+            ->assertSee('not a medically validated personal risk percentage')
             ->assertSee('Blood pressure (mm Hg; type not specified)')
             ->assertSee('Skin thickness (mm; site not specified)')
             ->assertSee('BMI (unit not specified by input form)')
@@ -84,14 +84,14 @@ class HealthReportTest extends TestCase
             ->assertOk()
             ->assertSee('120')
             ->assertSee('test-model-1')
-            ->assertSee('Logistic Regression')
+            ->assertDontSee('Logistic Regression')
             ->assertDontSee('199')
             ->assertDontSee('mislinked-version')
             ->assertDontSee('99.0%')
             ->assertDontSee('secret-model-version');
     }
 
-    public function test_report_keeps_both_models_separate_when_their_outputs_differ(): void
+    public function test_report_shows_only_the_selected_model_result_without_its_name(): void
     {
         $user = User::factory()->create();
         $this->createAssessment($user, '2026-06-12 14:30:00', 142, [
@@ -105,13 +105,12 @@ class HealthReportTest extends TestCase
                 'end_date' => '2026-06-12',
             ]))
             ->assertOk()
-            ->assertSee('aria-label="Logistic Regression result"', false)
+            ->assertSee('aria-label="Selected prototype result"', false)
             ->assertSee('Positive (1)')
             ->assertSee('73.0%')
-            ->assertSee('aria-label="Random Forest result"', false)
-            ->assertSee('Negative (0)')
-            ->assertSee('24.0%')
-            ->assertSee('are shown separately and are not combined');
+            ->assertDontSee('24.0%')
+            ->assertDontSee('Logistic Regression')
+            ->assertDontSee('Random Forest');
     }
 
     public function test_report_requires_a_valid_ordered_date_range_and_requires_authentication(): void

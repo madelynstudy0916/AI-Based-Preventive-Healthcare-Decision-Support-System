@@ -28,9 +28,9 @@
         <a href="{{ route('dashboard') }}">← Dashboard</a>
     </nav>
     <h1>My preferences</h1>
-    <p class="muted">These optional preferences belong to your signed-in account. They are collected for the prototype only and do not affect predictions or create a risk category.</p>
+    <p class="muted">These preferences belong to your signed-in account. They do not affect predictions or create a risk category.</p>
 
-    <aside class="notice">These optional preferences are used only to select published general education articles with a matching category and preference. They do not affect predictions, create a risk category, or provide a personal diet or exercise plan.</aside>
+    <aside class="notice">Food and activity preferences are used only to select published general education articles. Health-update reminders are in-app only, can be turned off below, and are due after the configured interval without a new saved health record.</aside>
 
     @if (session('status'))
         <p class="flash" role="status">{{ session('status') }}</p>
@@ -55,6 +55,19 @@
             @endforeach
         </select>
         @error('movement_interest') <p class="error">{{ $message }}</p> @enderror
+
+        <label for="health_update_reminders_enabled">Health-update reminders</label>
+        <input type="hidden" name="health_update_reminders_enabled" value="0">
+        <input
+            id="health_update_reminders_enabled"
+            name="health_update_reminders_enabled"
+            type="checkbox"
+            value="1"
+            @checked(old('health_update_reminders_enabled', $user->health_update_reminders_enabled))
+            aria-describedby="reminder-description"
+        >
+        <span id="reminder-description">Send an in-app reminder after {{ config('health_reminders.interval_days') }} days without a new saved health record.</span>
+        @error('health_update_reminders_enabled') <p class="error">{{ $message }}</p> @enderror
 
         <button type="submit">Save preferences</button>
     </form>

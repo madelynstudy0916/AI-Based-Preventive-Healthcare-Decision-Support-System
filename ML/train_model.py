@@ -1,108 +1,55 @@
+"""Evaluate both candidates, persist the selection, and train the selected model."""
+
+import os
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-)
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+
+from evaluate_model_comparison import COLUMNS, ZERO_MEANS_MISSING, build_models
+from select_model import DATA_PATH, MODEL_NAMES, RESULTS_PATH, evaluate, save_results
 
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_PATH = BASE_DIR / "data" / "pima-indians-diabetes.csv"
 MODEL_DIR = BASE_DIR / "models"
 
-COLUMNS = [
-    "Pregnancies",
-    "Glucose",
-    "BloodPressure",
-    "SkinThickness",
-    "Insulin",
-    "BMI",
-    "DiabetesPedigreeFunction",
-    "Age",
-    "Outcome",
-]
 
-ZERO_MEANS_MISSING = [
-    "Glucose",
-    "BloodPressure",
-    "SkinThickness",
-    "Insulin",
-    "BMI",
-]
+def configured_model_version() -> str:
+    version = os.environ.get("ML_MODEL_VERSION")
+    if version:
+        return version
 
-if not DATA_PATH.exists():
-    raise FileNotFoundError(f"Dataset not found: {DATA_PATH}")
+    laravel_env = BASE_DIR.parent / "web" / ".env"
+    if laravel_env.is_file():
+        for line in laravel_env.read_text(encoding="utf-8").splitlines():
+            if line.startswith("ML_MODEL_VERSION="):
+                return line.split("=", 1)[1].strip().strip("\"'")
 
-data = pd.read_csv(DATA_PATH, header=None, names=COLUMNS)
-X = data.drop(columns="Outcome")
-y = data["Outcome"]
+    return "1.0.0"
 
-# In this dataset, zero in these fields represents a missing measurement.
-X[ZERO_MEANS_MISSING] = X[ZERO_MEANS_MISSING].replace(0, np.nan)
 
-models = {
-    "logistic_regression": Pipeline(
-        [
-            ("imputer", SimpleImputer(strategy="median")),
-            ("scaler", StandardScaler()),
-            ("model", LogisticRegression(max_iter=1000)),
-        ]
-    ),
-    "random_forest": Pipeline(
-        [
-            ("imputer", SimpleImputer(strategy="median")),
-            ("model", RandomForestClassifier(random_state=42)),
-        ]
-    ),
-}
+def main() -> None:
+    model_version = configured_model_version()
+    results = evaluate(DATA_PATH, model_version)
+    save_results(results, RESULTS_PATH)
 
-cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    data = pd.read_csv(DATA_PATH, header=None, names=COLUMNS)
+    X = data.drop(columns="Outcome").copy()
+    X[ZERO_MEANS_MISSING] = X[ZERO_MEANS_MISSING].replace(0, np.nan)
+    y = data["Outcome"].to_numpy(dtype=int)
+    selected_model = results["selection"]["selected_model"]
+    if selected_model not in MODEL_NAMES:
+        raise ValueError(f"Unsupported selected model: {selected_model}")
 
-print(f"Rows loaded: {len(data)}")
-print("Outcome counts:")
-print(y.value_counts().sort_index())
-
-MODEL_DIR.mkdir(parents=True, exist_ok=True)
-
-for name, model in models.items():
-    probabilities = cross_val_predict(
-        model, X, y, cv=cv, method="predict_proba"
-    )[:, 1]
-    predictions = (probabilities >= 0.5).astype(int)
-
-    tn, fp, fn, tp = confusion_matrix(
-        y, predictions, labels=[0, 1]
-    ).ravel()
-
-    precision = precision_score(y, predictions, zero_division=0)
-    recall = recall_score(y, predictions, zero_division=0)
-    specificity = tn / (tn + fp) if (tn + fp) else 0
-    f1 = f1_score(y, predictions, zero_division=0)
-    auc = roc_auc_score(y, probabilities)
-
-    print(f"\n{name.replace('_', ' ').title()}")
-    print(f"  Precision:   {precision:.3f}")
-    print(f"  Recall:      {recall:.3f}")
-    print(f"  Specificity: {specificity:.3f}")
-    print(f"  F1 score:    {f1:.3f}")
-    print(f"  ROC-AUC:     {auc:.3f}")
-
-    # Fit on all available rows and save for the API.
+    model = build_models()[selected_model]
     model.fit(X, y)
-    model_path = MODEL_DIR / f"{name}.joblib"
+    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    model_path = MODEL_DIR / f"{selected_model}.joblib"
     joblib.dump(model, model_path)
-    print(f"  Saved model: {model_path}")
+    print(f"Evaluation saved to: {RESULTS_PATH}")
+    print(f"Selected model trained on all dataset rows after held-out evaluation: {model_path}")
 
-    
+
+if __name__ == "__main__":
+    main()

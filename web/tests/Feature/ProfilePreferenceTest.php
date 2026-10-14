@@ -79,6 +79,27 @@ class ProfilePreferenceTest extends TestCase
         $this->assertSame('walking', $user->fresh()->movement_interest);
     }
 
+    public function test_user_can_enable_and_disable_health_update_reminders(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertSee('Health-update reminders')
+            ->assertSee('30 days');
+
+        $this->put(route('profile.preferences.update'), [
+            'health_update_reminders_enabled' => '1',
+        ])->assertRedirect(route('profile.preferences.edit'));
+        $this->assertTrue($user->fresh()->health_update_reminders_enabled);
+
+        $this->put(route('profile.preferences.update'), [
+            'health_update_reminders_enabled' => '0',
+        ])->assertRedirect(route('profile.preferences.edit'));
+        $this->assertFalse($user->fresh()->health_update_reminders_enabled);
+    }
+
     public function test_guests_must_sign_in_to_view_or_update_preferences(): void
     {
         $this->get(route('profile.preferences.edit'))
