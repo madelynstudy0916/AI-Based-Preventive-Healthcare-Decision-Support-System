@@ -15,7 +15,7 @@ use Illuminate\View\View;
 
 class EducationalArticleController extends Controller
 {
-    private const MAX_ARTICLE_IMAGE_SIZE_KILOBYTES = 5120;
+    private const MAX_ARTICLE_IMAGE_SIZE_KILOBYTES = 10240;
 
     private const MAX_SUPPORTING_IMAGES = 10;
 

@@ -221,6 +221,51 @@ class EducationalArticleTest extends TestCase
         $this->assertNull($article->fresh()->published_at);
     }
 
+    public function test_admin_can_save_a_draft_with_images_and_reopen_the_same_article_for_editing(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->post(route('admin.articles.store'), [
+                'title' => 'Draft with saved images',
+                'summary' => 'A draft summary with article images.',
+                'body' => 'General educational draft content.',
+                'category' => 'diet',
+                'cover_image' => UploadedFile::fake()->image('draft-cover.png'),
+                'cover_image_alt' => 'Draft cover image',
+                'supporting_images' => [
+                    0 => UploadedFile::fake()->image('draft-supporting.png'),
+                ],
+                'supporting_image_alts' => [
+                    0 => 'Draft supporting image',
+                ],
+                'youtube_urls' => ['https://youtu.be/abcdefghijk'],
+            ])
+            ->assertRedirect(route('admin.articles.edit', EducationalArticle::firstOrFail()));
+
+        $article = EducationalArticle::query()
+            ->where('title', 'Draft with saved images')
+            ->firstOrFail();
+        $this->assertNull($article->published_at);
+        $this->assertNotNull($article->cover_image_path);
+        $this->assertCount(1, $article->supporting_images);
+        $this->assertTrue(Storage::disk('public')->exists($article->cover_image_path));
+        $this->assertTrue(Storage::disk('public')->exists($article->supporting_images[0]['path']));
+
+        $this->get(route('admin.articles.edit', $article))
+            ->assertOk()
+            ->assertSee('Draft with saved images')
+            ->assertSee('src="'.Storage::disk('public')->url($article->cover_image_path).'"', false)
+            ->assertSee('alt="Draft cover image"', false)
+            ->assertSee(
+                'src="'.Storage::disk('public')->url($article->supporting_images[0]['path']).'"',
+                false,
+            )
+            ->assertSee('alt="Draft supporting image"', false)
+            ->assertSee('https://youtu.be/abcdefghijk');
+    }
+
     public function test_admin_can_upload_edit_and_remove_images_and_public_readers_see_article_media(): void
     {
         config(['filesystems.default' => 'local']);
@@ -427,6 +472,9 @@ class EducationalArticleTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.articles.create'))
             ->assertOk()
+            ->assertSee('One optional JPEG/JPG, PNG, or WebP cover image, up to 10 MB.')
+            ->assertSee('no larger than 128 MB')
+            ->assertSee('Up to 10 optional JPEG/JPG, PNG, or WebP supporting images, 10 MB each.')
             ->assertSee('id="article-save-button"', false)
             ->assertSee('articleFormSubmitting = true', false)
             ->assertSee('saveButton.disabled = true', false)
@@ -489,17 +537,23 @@ class EducationalArticleTest extends TestCase
 
         $this->post(route('admin.articles.store'), [
             ...$payload,
-            'cover_image' => UploadedFile::fake()->image('oversized.jpg')->size(5121),
+            'cover_image' => UploadedFile::fake()->image('oversized.jpg')->size(10241),
             'cover_image_alt' => 'An image larger than the upload limit',
         ])->assertSessionHasErrors('cover_image');
 
         $this->assertDatabaseCount('educational_articles', 0);
     }
 
-    public function test_article_upload_accepts_one_cover_and_ten_supporting_images_at_the_five_megabyte_limit(): void
+    public function test_article_upload_accepts_images_up_to_ten_megabytes_each(): void
     {
         Storage::fake('public');
         $admin = User::factory()->create(['role' => 'admin']);
+        $supportingImages = [
+            UploadedFile::fake()->image('support.png')->size(9200),
+        ];
+        for ($index = 1; $index < 10; $index++) {
+            $supportingImages[] = UploadedFile::fake()->image("support-{$index}.png");
+        }
 
         $this->actingAs($admin)
             ->post(route('admin.articles.store'), [
@@ -507,9 +561,9 @@ class EducationalArticleTest extends TestCase
                 'summary' => 'A summary for media limit verification.',
                 'body' => 'General educational content.',
                 'category' => 'diet',
-                'cover_image' => UploadedFile::fake()->image('cover.png')->size(5120),
+                'cover_image' => UploadedFile::fake()->image('cover.png')->size(10240),
                 'cover_image_alt' => 'Article cover',
-                'supporting_images' => array_fill(0, 10, UploadedFile::fake()->image('support.png')),
+                'supporting_images' => $supportingImages,
                 'supporting_image_alts' => array_fill(0, 10, 'Supporting image'),
             ])
             ->assertRedirect(route('admin.articles.edit', EducationalArticle::firstOrFail()));
