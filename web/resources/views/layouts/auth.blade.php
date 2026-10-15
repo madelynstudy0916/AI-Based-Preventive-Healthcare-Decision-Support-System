@@ -8,9 +8,7 @@
 </head>
 <body>
     <main class="auth-shell card" id="main-content">
-        <a class="site-brand" href="{{ url('/') }}" aria-label="CarePulse home">
-            CarePulse
-        </a>
+        <x-brand-link :href="url('/')" />
         @yield('content')
     </main>
 </body>

@@ -10,9 +10,7 @@
 <body>
 <main id="main-content">
     <nav aria-label="Main navigation">
-        <a class="site-brand" href="{{ url('/') }}" aria-label="CarePulse home">
-            CarePulse
-        </a>
+        <x-brand-link :href="url('/')" />
         <div class="site-nav-links">
             @auth
                 <a href="{{ route('dashboard') }}">Dashboard</a>

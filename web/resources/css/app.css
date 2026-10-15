@@ -304,14 +304,18 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
-    color: var(--cp-primary) !important;
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: -.025em;
     text-decoration: none;
 }
 
+.site-brand-image {
+    display: block;
+    width: 7.5rem;
+    max-height: 3.5rem;
+    object-fit: contain;
+}
+
 .auth-shell { width: min(calc(100% - 2rem), 29rem); margin: min(8vh, 5rem) auto !important; padding: var(--cp-space-8) !important; }
+.auth-shell .site-brand-image { width: 9rem; }
 .auth-shell form { display: grid; gap: var(--cp-space-2); }
 .auth-shell form > label:not(:first-child) { margin-top: var(--cp-space-3); }
 .auth-shell .remember-row { display: flex; align-items: center; gap: var(--cp-space-2); margin-top: var(--cp-space-3); }

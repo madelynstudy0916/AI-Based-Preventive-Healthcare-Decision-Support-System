@@ -1,7 +1,5 @@
 <nav class="app-navigation" aria-label="Account navigation">
-    <a class="site-brand" href="{{ route('dashboard') }}" aria-label="CarePulse dashboard">
-        CarePulse
-    </a>
+    <x-brand-link :href="route('dashboard')" label="CarePulse dashboard" />
     <div class="site-nav-links">
         @foreach ([
             'dashboard' => ['Dashboard', route('dashboard')],

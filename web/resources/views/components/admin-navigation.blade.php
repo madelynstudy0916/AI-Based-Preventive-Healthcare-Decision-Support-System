@@ -1,7 +1,5 @@
 <nav class="admin-navigation" aria-label="Administration navigation">
-    <a class="site-brand" href="{{ route('admin.dashboard') }}">
-        CarePulse
-    </a>
+    <x-brand-link :href="route('admin.dashboard')" label="CarePulse admin dashboard" />
     <div class="site-nav-links">
         <a href="{{ route('admin.dashboard') }}" @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif>Admin dashboard</a>
         <a href="{{ route('admin.model-evaluation') }}" @if (request()->routeIs('admin.model-evaluation')) aria-current="page" @endif>Model evaluation</a>
