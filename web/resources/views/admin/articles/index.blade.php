@@ -25,20 +25,11 @@
         form { margin: 0; }
         @media (max-width: 600px) { main { padding-top: 24px; } }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Admin navigation">
-        <div>
-            <a href="{{ route('admin.dashboard') }}">Admin dashboard</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('education.index') }}">View education library</a>
-        </div>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button class="secondary" type="submit">Sign out</button>
-        </form>
-    </nav>
+    <x-admin-navigation />
     <header>
         <div>
             <div class="eyebrow">Administrator tools</div>

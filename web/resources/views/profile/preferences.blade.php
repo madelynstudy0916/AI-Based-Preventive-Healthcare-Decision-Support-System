@@ -21,12 +21,11 @@
         .flash { margin-top: 16px; color: #285d49; }
         .error { color: #a33f3f; font-size: .88rem; }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Account navigation">
-        <a href="{{ route('dashboard') }}">← Dashboard</a>
-    </nav>
+    <x-app-navigation />
     <h1>My preferences</h1>
     <p class="muted">These preferences belong to your signed-in account. They do not affect predictions or create a risk category.</p>
 

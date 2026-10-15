@@ -16,22 +16,15 @@
         .result p { margin: 5px 0; }
         .note { color: #71827b; line-height: 1.5; }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
+    <x-app-navigation />
     <header>
-        <div>
+    <div>
             <h1>My health records</h1>
             <p class="note">Only records associated with your signed-in account are shown here. Each assessment displays at most one selected prototype result; these estimates are not diagnoses.</p>
-        </div>
-        <div>
-            <a href="{{ route('dashboard') }}">Dashboard</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('prediction.create') }}">New estimate</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('health-reports.index') }}">Printable report</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('education.index') }}">Health education</a>
         </div>
     </header>
 

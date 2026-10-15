@@ -20,12 +20,12 @@
         button { min-height: 38px; border: 0; border-radius: 8px; padding: 0 12px; background: #18704f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
         .flash { color: #285d49; }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Account navigation"><a href="{{ route('dashboard') }}">← Dashboard</a></nav>
-    <h1>Notifications</h1>
-    <p class="muted">{{ $unreadCount }} unread notification(s). Notifications and reminders are private to your account.</p>
+    <x-app-navigation />
+    <x-page-header title="Notifications" description="{{ $unreadCount }} unread notification(s). Notifications and reminders are private to your account." />
     @if (session('status'))
         <p class="flash" role="status">{{ session('status') }}</p>
     @endif
@@ -48,7 +48,7 @@
             <p class="muted">{{ $notification->created_at->format('M j, Y g:i A') }}</p>
         </article>
     @empty
-        <section class="empty">You do not have any notifications yet.</section>
+        <x-empty-state title="No notifications yet" description="You do not have any notifications yet." />
     @endforelse
     {{ $notifications->links() }}
 </main>

@@ -43,20 +43,11 @@
         }
         @media (max-width: 600px) { main { padding-top: 24px; } .panel, .record { padding: 17px; } }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav class="no-print" aria-label="Account navigation">
-        <div>
-            <a href="{{ route('dashboard') }}">Dashboard</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('health-records.index') }}">Health records</a>
-        </div>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button class="print-button" type="submit">Sign out</button>
-        </form>
-    </nav>
+    <div class="no-print"><x-app-navigation /></div>
 
     <header>
         <div>

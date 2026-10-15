@@ -69,34 +69,11 @@
         .error { color: #a33f3f; font-size: .82rem; }
         @media (max-width: 600px) { main { padding-top: 24px; } .panel { padding: 16px; } }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Account navigation">
-        <div>
-            <a href="{{ route('dashboard') }}" aria-current="page">Dashboard</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('prediction.create') }}">New estimate</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('health-records.index') }}">Health records</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('health-reports.index') }}">Printable report</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('education.index') }}">Health education</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('profile.preferences.edit') }}">My preferences</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('notifications.index') }}">Notifications @if ($unreadNotificationCount > 0)<span class="tag">{{ $unreadNotificationCount }} unread</span>@endif</a>
-            @if ($user->role === 'admin')
-                <span aria-hidden="true"> · </span>
-                <a href="{{ route('admin.dashboard') }}">Admin</a>
-            @endif
-        </div>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit">Sign out</button>
-        </form>
-    </nav>
+    <x-app-navigation :unread-notification-count="$unreadNotificationCount" />
 
     <header class="heading">
         <div>
@@ -108,11 +85,9 @@
     </header>
 
     @if (! $latestRecord)
-        <section class="empty" aria-labelledby="empty-heading">
-            <h2 id="empty-heading">No saved assessments yet</h2>
-            <p class="muted">Submit a health assessment to see your latest measurements and saved model estimates here.</p>
+        <x-empty-state id="empty-heading" title="No saved assessments yet" description="Submit a health assessment to see your latest measurements and saved model estimates here.">
             <a class="button-link" href="{{ route('prediction.create') }}">Start an assessment</a>
-        </section>
+        </x-empty-state>
     @else
         <section aria-labelledby="latest-heading">
             <div class="section-heading">
@@ -214,7 +189,7 @@
         @endif
 
         @if ($history->isNotEmpty())
-            <div class="table-wrap">
+            <div class="table-wrap" role="region" tabindex="0" aria-label="Scrollable assessment history table">
                 <table>
                     <caption class="muted" style="text-align:left;padding:0 10px 10px">Chronological health measurements and saved prototype model results</caption>
                     <thead>

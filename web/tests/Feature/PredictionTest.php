@@ -27,7 +27,8 @@ class PredictionTest extends TestCase
     {
         $this->get('/')
             ->assertOk()
-            ->assertSee(config('app.name'));
+            ->assertSee('CarePulse')
+            ->assertSee('not diagnoses');
 
         $this->get('/prediction')
             ->assertRedirect(route('login'));

@@ -45,3 +45,7 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+## Frontend design system
+
+For frontend work in `resources/views/**`, `resources/css/**`, `resources/js/**`, and `public/**`, follow [`../../docs/frontend-design-system.md`](../../docs/frontend-design-system.md). Reuse the shared semantic tokens, Blade layouts, navigation, and components; do not add a page-specific design system. Preserve route, authorization, CSRF, validation, data, and health-result behavior when making presentation changes.

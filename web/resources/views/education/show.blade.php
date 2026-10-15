@@ -38,13 +38,11 @@
         button:focus-visible, a:focus-visible { outline: 3px solid #65a987; outline-offset: 3px; }
         @media (max-width: 600px) { main { padding-top: 24px; } article, .notice, .detail-section { padding: 18px; } .supporting-image { height: auto; max-height: 320px; } .video-dialog { margin: auto; } }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Account navigation">
-        <a href="{{ route('education.index') }}">← Health education</a>
-        <a href="{{ route('dashboard') }}">Dashboard</a>
-    </nav>
+    <x-app-navigation />
     <article>
         @if ($article->cover_image_path)
             <img class="cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}">

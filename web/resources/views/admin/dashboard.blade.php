@@ -15,16 +15,11 @@
         p { color: #62766e; line-height: 1.6; }
         .badge { display: inline-block; padding: 4px 10px; border: 1px solid #b8d8c9; border-radius: 99px; color: #285d49; font-size: .85rem; font-weight: 700; }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Admin navigation">
-        <a href="{{ route('dashboard') }}">Return to user dashboard</a>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit">Sign out</button>
-        </form>
-    </nav>
+    <x-admin-navigation />
     @if (session('status'))
         <p role="status" style="margin-top: 18px; padding: 12px 15px; border-radius: 8px; background: #e9f3ed; color: #285d49;">
             {{ session('status') }}

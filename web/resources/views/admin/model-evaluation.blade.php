@@ -33,13 +33,11 @@
         code { overflow-wrap: anywhere; }
         @media (max-width: 600px) { main { padding-top: 24px; } section, .notice { padding: 17px; } }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Admin navigation">
-        <div><a href="{{ route('admin.dashboard') }}">Admin dashboard</a><span aria-hidden="true"> · </span><a href="{{ route('admin.articles.index') }}">Manage education articles</a></div>
-        <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Sign out</button></form>
-    </nav>
+    <x-admin-navigation />
     <header>
         <div>
             <span class="badge">Tutor-facing evaluation</span>
@@ -85,7 +83,7 @@
         <section aria-labelledby="candidate-results-heading">
             <h2 id="candidate-results-heading">Candidate out-of-fold training results</h2>
             <p class="muted">Each model’s positive-class F1-maximizing threshold is chosen using training-only out-of-fold scores. Metrics are computed from those out-of-fold predictions; ROC-AUC uses the continuous scores.</p>
-            <div class="table-wrap">
+            <div class="table-wrap" role="region" tabindex="0" aria-label="Scrollable candidate model metrics table">
                 <table>
                     <thead><tr><th scope="col">Candidate</th><th scope="col">OOF threshold</th>@foreach ($metricLabels as $label)<th scope="col">{{ $label }}</th>@endforeach</tr></thead>
                     <tbody>
@@ -121,7 +119,7 @@
         <section aria-labelledby="test-results-heading">
             <h2 id="test-results-heading">Selected model — held-out test results</h2>
             <p class="muted">The selected model and threshold were fixed before this held-out evaluation. Confusion matrix layout is [[true negatives, false positives], [false negatives, true positives]].</p>
-            <div class="table-wrap">
+            <div class="table-wrap" role="region" tabindex="0" aria-label="Scrollable held-out test metrics table">
                 <table>
                     <thead><tr>@foreach ($metricLabels as $label)<th scope="col">{{ $label }}</th>@endforeach</tr></thead>
                     <tbody><tr>@foreach (array_keys($metricLabels) as $metric)<td>{{ number_format($results['held_out_test']['metrics'][$metric], 3) }}</td>@endforeach</tr></tbody>

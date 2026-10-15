@@ -55,6 +55,7 @@
             .card { padding: 20px; }
         }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main class="page">

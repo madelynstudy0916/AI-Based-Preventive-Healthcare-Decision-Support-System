@@ -36,7 +36,7 @@
 @endphp
 
 @if ($hasValues)
-    <div class="chart-scroll">
+    <div class="chart-scroll" role="region" tabindex="0" aria-label="{{ $chart['title'] }} chart, horizontally scrollable">
         <svg
             class="line-chart"
             viewBox="0 0 {{ $width }} {{ $height }}"
@@ -110,7 +110,7 @@
 
 <details class="chart-data">
     <summary>View data table for {{ $chart['title'] }}</summary>
-    <div class="table-wrap">
+    <div class="table-wrap" role="region" tabindex="0" aria-label="Scrollable data table for {{ $chart['title'] }}">
         <table>
             <thead>
             <tr>

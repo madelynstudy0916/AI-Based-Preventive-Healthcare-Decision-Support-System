@@ -27,20 +27,11 @@
         .notice { border-left: 4px solid #52846d; border-radius: 8px; background: #e9f3ed; color: #40564f; font-size: .9rem; }
         @media (max-width: 600px) { main { padding-top: 24px; } .article, .notice, .empty, .match-section { padding: 17px; } }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Account navigation">
-        <div>
-            <a href="{{ route('dashboard') }}">Dashboard</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('health-records.index') }}">Health records</a>
-        </div>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit">Sign out</button>
-        </form>
-    </nav>
+    <x-app-navigation />
 
     <header>
         <div>

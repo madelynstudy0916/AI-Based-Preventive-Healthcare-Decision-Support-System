@@ -24,7 +24,7 @@
     @media (max-width: 600px) { form { padding: 18px !important; } }
 </style>
 
-<form method="POST" action="{{ $action }}" enctype="multipart/form-data">
+<form class="article-editor-form" method="POST" action="{{ $action }}" enctype="multipart/form-data">
     @csrf
     @if ($method !== 'POST')
         @method($method)
