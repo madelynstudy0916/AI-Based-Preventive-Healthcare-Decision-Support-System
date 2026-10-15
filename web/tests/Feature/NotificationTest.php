@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Mail\HealthUpdateReminderMail;
 use App\Models\HealthRecord;
 use App\Models\User;
 use App\Services\AssessmentNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class NotificationTest extends TestCase
@@ -117,6 +119,7 @@ class NotificationTest extends TestCase
 
     public function test_reminders_are_opt_in_and_repeat_only_once_per_30_day_interval(): void
     {
+        Mail::fake();
         $user = User::factory()->create(['health_update_reminders_enabled' => true]);
         $now = Carbon::parse('2026-10-14 12:00:00');
         Carbon::setTestNow($now->copy()->subDays(31));
@@ -137,6 +140,9 @@ class NotificationTest extends TestCase
                 'type' => 'health_update_reminder',
                 'deduplication_key' => "health-update-reminder:{$record->id}:1",
             ]);
+            Mail::assertSent(HealthUpdateReminderMail::class, fn ($mail) => $mail->hasTo($user->email)
+                && $mail->signInUrl === route('login'));
+            Mail::assertSentTimes(HealthUpdateReminderMail::class, 1);
 
             Carbon::setTestNow($now->copy()->addDays(30));
             $this->artisan('health-reminders:send')
@@ -146,6 +152,7 @@ class NotificationTest extends TestCase
             $this->assertDatabaseHas('in_app_notifications', [
                 'deduplication_key' => "health-update-reminder:{$record->id}:2",
             ]);
+            Mail::assertSentTimes(HealthUpdateReminderMail::class, 2);
         } finally {
             Carbon::setTestNow();
         }
@@ -153,6 +160,7 @@ class NotificationTest extends TestCase
 
     public function test_disabled_reminders_are_not_created_and_interval_is_configurable(): void
     {
+        Mail::fake();
         $user = User::factory()->create(['health_update_reminders_enabled' => false]);
         $now = Carbon::parse('2026-10-14 12:00:00');
         Carbon::setTestNow($now->copy()->subDays(9));
@@ -175,6 +183,8 @@ class NotificationTest extends TestCase
                 'user_id' => $user->id,
                 'type' => 'health_update_reminder',
             ]);
+            Mail::assertSent(HealthUpdateReminderMail::class, fn ($mail) => $mail->hasTo($enabledUser->email));
+            Mail::assertNotSent(HealthUpdateReminderMail::class, fn ($mail) => $mail->hasTo($user->email));
         } finally {
             Carbon::setTestNow();
         }

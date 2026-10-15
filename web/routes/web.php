@@ -6,7 +6,9 @@ use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HealthReportController;
 use App\Http\Controllers\ModelEvaluationController;
+use App\Http\Controllers\NewPasswordController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\PredictionController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -26,6 +28,16 @@ Route::middleware('guest')->group(function () {
         ->name('login');
     Route::post('/login', [AuthController::class, 'login'])
         ->name('login.store');
+    Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])
+        ->name('password.request');
+    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])
+        ->name('password.reset');
+    Route::post('/reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.store');
 });
 
 Route::middleware('auth')->group(function () {

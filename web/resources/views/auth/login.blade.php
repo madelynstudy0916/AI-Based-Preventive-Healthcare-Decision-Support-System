@@ -12,6 +12,7 @@
         @csrf
         <x-field name="email" label="Email" type="email" :value="old('email')" required autocomplete="email" autofocus />
         <x-field name="password" label="Password" type="password" required autocomplete="current-password" />
+        <p><a href="{{ route('password.request') }}">Forgot your password?</a></p>
         <label class="remember-row" for="remember">
             <input id="remember" name="remember" type="checkbox" value="1">
             Remember me

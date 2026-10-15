@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AssessmentNotificationService;
+use App\Services\EmailDeliveryService;
 use App\Services\ModelSelection;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
@@ -55,6 +56,7 @@ class PredictionController extends Controller
         Request $request,
         ModelSelection $modelSelection,
         AssessmentNotificationService $notifications,
+        EmailDeliveryService $emailDelivery,
     ) {
         $rules = array_fill_keys(self::FIELDS, ['required', 'numeric']);
         $rules['measured_at'] = ['required', 'date'];
@@ -152,7 +154,7 @@ class PredictionController extends Controller
         $version = config('services.ml_api.model_version');
         $user = $request->user();
 
-        $record = DB::transaction(function () use (
+        $assessment = DB::transaction(function () use (
             $user,
             $measurements,
             $selectedModel,
@@ -171,7 +173,7 @@ class PredictionController extends Controller
                 'measured_at' => $measuredAt,
             ]);
 
-            $user->predictionResults()->create([
+            $prediction = $user->predictionResults()->create([
                 'health_record_id' => $record->id,
                 'assessment_date' => $assessmentDate,
                 'model_name' => $selectedModel,
@@ -181,12 +183,24 @@ class PredictionController extends Controller
             ]);
 
             $notifications->assessmentCompleted($user, $record);
-            if ($alertsEligible && $probability >= $threshold) {
+            $includesAlert = $alertsEligible && $probability >= $threshold;
+            if ($includesAlert) {
                 $notifications->higherEstimatedLikelihood($user, $record, $probability, $threshold);
             }
 
-            return $record;
+            return [
+                'record' => $record,
+                'prediction' => $prediction,
+            ];
         });
+        $record = $assessment['record'];
+
+        $emailDelivery->assessmentReady(
+            $user,
+            $record,
+            $assessment['prediction'],
+            $alertsEligible && $probability >= $threshold,
+        );
 
         return view('prediction', [
             'result' => [

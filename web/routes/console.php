@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Services\AssessmentNotificationService;
+use App\Services\EmailDeliveryService;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -23,6 +24,7 @@ Artisan::command('health-reminders:send', function () {
     $cutoff = $now->copy()->subDays($intervalDays);
     $created = 0;
     $notifications = app(AssessmentNotificationService::class);
+    $emailDelivery = app(EmailDeliveryService::class);
 
     User::query()
         ->where('health_update_reminders_enabled', true)
@@ -32,6 +34,7 @@ Artisan::command('health-reminders:send', function () {
             $cutoff,
             $intervalDays,
             $notifications,
+            $emailDelivery,
             &$created,
         ): void {
             foreach ($users as $user) {
@@ -54,6 +57,7 @@ Artisan::command('health-reminders:send', function () {
                     $intervalDays,
                 )) {
                     $created++;
+                    $emailDelivery->healthUpdateReminder($user);
                 }
             }
         });
