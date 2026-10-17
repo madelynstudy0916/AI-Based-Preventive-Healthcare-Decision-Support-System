@@ -73,7 +73,7 @@
                 <h2 id="supporting-images-heading">Supporting images</h2>
                 <div class="supporting-gallery">
                     @foreach ($article->supporting_images ?? [] as $image)
-                        <img class="supporting-image" src="{{ $article->supportingImageUrl($image['path']) }}" alt="{{ $image['alt'] }}">
+                        <img class="supporting-image" src="{{ $article->supportingImageUrl($image) }}" alt="{{ $image['alt'] }}">
                     @endforeach
                 </div>
             </section>

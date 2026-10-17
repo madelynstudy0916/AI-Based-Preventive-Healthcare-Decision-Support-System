@@ -26,6 +26,7 @@ class EducationalArticle extends Model
         'source_url',
         'reviewed_at',
         'cover_image_path',
+        'cover_image_public_id',
         'cover_image_alt',
         'supporting_images',
         'youtube_urls',
@@ -86,12 +87,26 @@ class EducationalArticle extends Model
     {
         return $this->cover_image_path === null
             ? null
-            : Storage::disk('public')->url($this->cover_image_path);
+            : $this->mediaUrl($this->cover_image_path);
     }
 
-    public function supportingImageUrl(string $path): string
+    /**
+     * @param  array{path?: string, url?: string}|string  $image
+     */
+    public function supportingImageUrl(array|string $image): ?string
     {
-        return Storage::disk('public')->url($path);
+        $path = is_array($image)
+            ? ($image['url'] ?? $image['path'] ?? null)
+            : $image;
+
+        return is_string($path) && $path !== '' ? $this->mediaUrl($path) : null;
+    }
+
+    private function mediaUrl(string $path): string
+    {
+        return Str::startsWith($path, ['http://', 'https://'])
+            ? $path
+            : Storage::disk('public')->url($path);
     }
 
     public function youtubeVideoId(string $url): ?string

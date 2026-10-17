@@ -109,7 +109,7 @@
 
     <div class="field-group">
         <h2>Cover image</h2>
-        <p class="hint">One optional JPEG/JPG, PNG, or WebP cover image, up to 10 MB. The full request, including article text and all selected images, must be no larger than 128 MB. MP4/video uploads are not accepted.</p>
+        <p class="hint">One optional JPEG/JPG, PNG, or WebP cover image, up to 5 MB. MP4/video uploads are not accepted.</p>
         @if ($article?->cover_image_path)
             <img class="image-preview" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}">
             <div class="inline-control">
@@ -128,11 +128,11 @@
 
     <div class="field-group">
         <h2>Supporting images</h2>
-        <p class="hint">Up to 10 optional JPEG/JPG, PNG, or WebP supporting images, 10 MB each. The full request, including article text and all selected images, must be no larger than 128 MB. Add descriptive alt text for every image. MP4/video uploads are not accepted.</p>
+        <p class="hint">Up to 10 optional JPEG/JPG, PNG, or WebP supporting images, 5 MB each. Add descriptive alt text for every image. MP4/video uploads are not accepted.</p>
         @php($supportingImages = $article?->supporting_images ?? [])
         @foreach ($supportingImages as $index => $image)
             <div class="supporting-item">
-                <img src="{{ $article->supportingImageUrl($image['path']) }}" alt="{{ $image['alt'] }}">
+                <img src="{{ $article->supportingImageUrl($image) }}" alt="{{ $image['alt'] }}">
                 <label for="existing-supporting-alt-{{ $index }}">Alt text</label>
                 <input id="existing-supporting-alt-{{ $index }}" name="existing_supporting_image_alts[{{ $index }}]" type="text" maxlength="250" value="{{ old("existing_supporting_image_alts.$index", $image['alt']) }}">
                 <div class="inline-control">

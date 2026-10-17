@@ -40,7 +40,7 @@ class DemoUserSeeder extends Seeder
         $passwords = [];
 
         foreach ($demoUsers as $demoUser) {
-            $password = env($demoUser['password_env']);
+            $password = getenv($demoUser['password_env']) ?: null;
 
             if (! is_string($password) || $password === '') {
                 throw new RuntimeException(

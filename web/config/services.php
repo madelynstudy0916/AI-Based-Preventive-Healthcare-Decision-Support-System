@@ -40,4 +40,11 @@ return [
         'model_version' => env('ML_MODEL_VERSION', '1.0.0'),
     ],
 
+    'cloudinary' => [
+        'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),
+        'api_key' => env('CLOUDINARY_API_KEY'),
+        'api_secret' => env('CLOUDINARY_API_SECRET'),
+        'folder' => env('CLOUDINARY_FOLDER', 'carepulse/educational-articles'),
+    ],
+
 ];

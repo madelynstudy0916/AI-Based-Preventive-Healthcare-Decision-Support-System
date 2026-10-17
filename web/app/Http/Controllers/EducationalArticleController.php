@@ -4,20 +4,24 @@ namespace App\Http\Controllers;
 
 use App\Models\EducationalArticle;
 use App\Models\User;
+use App\Services\CloudinaryImageStorage;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class EducationalArticleController extends Controller
 {
-    private const MAX_ARTICLE_IMAGE_SIZE_KILOBYTES = 10240;
+    private const MAX_ARTICLE_IMAGE_SIZE_KILOBYTES = 5120;
 
     private const MAX_SUPPORTING_IMAGES = 10;
+
+    public function __construct(private readonly CloudinaryImageStorage $imageStorage) {}
 
     public function index(Request $request): View
     {
@@ -70,12 +74,26 @@ class EducationalArticleController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $article = DB::transaction(function () use ($request): EducationalArticle {
-            $article = EducationalArticle::create($this->validatedArticle($request));
-            $this->syncMedia($request, $article);
+        $uploadedAssets = [];
 
-            return $article;
-        });
+        try {
+            [$article, $obsoletePublicIds] = DB::transaction(function () use (
+                $request,
+                &$uploadedAssets,
+            ): array {
+                $article = EducationalArticle::create($this->validatedArticle($request));
+                $media = $this->syncMedia($request, $article);
+                $uploadedAssets = $media['uploaded'];
+
+                return [$article, $media['obsolete_public_ids']];
+            });
+        } catch (Throwable $exception) {
+            $this->cleanupUploadedAssets($uploadedAssets);
+
+            throw $exception;
+        }
+
+        $this->deleteObsoleteCloudinaryAssets($obsoletePublicIds, $article);
 
         return redirect()
             ->route('admin.articles.edit', $article)
@@ -92,11 +110,28 @@ class EducationalArticleController extends Controller
 
     public function update(Request $request, EducationalArticle $article): RedirectResponse
     {
-        DB::transaction(function () use ($request, $article): void {
-            $article->update($this->validatedArticle($request, $article));
-            $this->syncMedia($request, $article);
-            $article->forceFill(['published_at' => null])->save();
-        });
+        $uploadedAssets = [];
+
+        try {
+            $obsoletePublicIds = DB::transaction(function () use (
+                $request,
+                $article,
+                &$uploadedAssets,
+            ): array {
+                $article->update($this->validatedArticle($request, $article));
+                $media = $this->syncMedia($request, $article);
+                $uploadedAssets = $media['uploaded'];
+                $article->forceFill(['published_at' => null])->save();
+
+                return $media['obsolete_public_ids'];
+            });
+        } catch (Throwable $exception) {
+            $this->cleanupUploadedAssets($uploadedAssets);
+
+            throw $exception;
+        }
+
+        $this->deleteObsoleteCloudinaryAssets($obsoletePublicIds, $article);
 
         return redirect()
             ->route('admin.articles.edit', $article)
@@ -151,7 +186,9 @@ class EducationalArticleController extends Controller
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
+                'mimetypes:image/jpeg,image/png,image/webp',
                 'max:'.self::MAX_ARTICLE_IMAGE_SIZE_KILOBYTES,
+                $this->actualImageContentRule(),
             ],
             'cover_image_alt' => ['nullable', 'string', 'max:250'],
             'remove_cover_image' => ['nullable', 'boolean'],
@@ -160,7 +197,9 @@ class EducationalArticleController extends Controller
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
+                'mimetypes:image/jpeg,image/png,image/webp',
                 'max:'.self::MAX_ARTICLE_IMAGE_SIZE_KILOBYTES,
+                $this->actualImageContentRule(),
             ],
             'supporting_image_alts' => ['nullable', 'array', 'max:'.self::MAX_SUPPORTING_IMAGES],
             'supporting_image_alts.*' => ['nullable', 'string', 'max:250'],
@@ -211,6 +250,15 @@ class EducationalArticleController extends Controller
         );
 
         return $data;
+    }
+
+    private function actualImageContentRule(): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail): void {
+            if (! $value instanceof UploadedFile || @getimagesize($value->getPathname()) === false) {
+                $fail('The uploaded file must contain a valid JPEG, PNG, or WebP image.');
+            }
+        };
     }
 
     /**
@@ -319,20 +367,27 @@ class EducationalArticleController extends Controller
         ])->validate();
     }
 
-    private function syncMedia(Request $request, EducationalArticle $article): void
+    /**
+     * @return array{
+     *     obsolete_public_ids: array<int, string>,
+     *     uploaded: array<int, array{url: string, public_id: string}>
+     * }
+     */
+    private function syncMedia(Request $request, EducationalArticle $article): array
     {
-        $disk = Storage::disk('public');
-        $pathsToDelete = [];
+        $obsoletePublicIds = [];
         $coverPath = $article->cover_image_path;
+        $coverPublicId = $article->cover_image_public_id;
         $coverAlt = $article->cover_image_alt;
         $newCover = $request->file('cover_image');
 
         if ($newCover !== null || $request->boolean('remove_cover_image')) {
-            if ($coverPath !== null) {
-                $pathsToDelete[] = $coverPath;
+            if (is_string($coverPublicId) && $coverPublicId !== '') {
+                $obsoletePublicIds[] = $coverPublicId;
             }
 
             $coverPath = null;
+            $coverPublicId = null;
             $coverAlt = null;
         } elseif ($coverPath !== null && $request->has('cover_image_alt')) {
             $coverAlt = trim((string) $request->input('cover_image_alt'));
@@ -340,13 +395,16 @@ class EducationalArticleController extends Controller
 
         $images = $article->supporting_images ?? [];
         $updatedImages = [];
-        $newPaths = [];
+        $uploadedAssets = [];
         $removed = array_map('intval', $request->input('remove_supporting_images', []));
         $updatedAlts = $request->input('existing_supporting_image_alts', []);
 
         foreach ($images as $index => $image) {
             if (in_array($index, $removed, true)) {
-                $pathsToDelete[] = $image['path'];
+                $publicId = $image['public_id'] ?? null;
+                if (is_string($publicId) && $publicId !== '') {
+                    $obsoletePublicIds[] = $publicId;
+                }
 
                 continue;
             }
@@ -359,65 +417,128 @@ class EducationalArticleController extends Controller
 
         try {
             if ($newCover !== null) {
-                $coverPath = $this->storeArticleImage(
+                $cover = $this->storeArticleImage(
                     $newCover,
-                    "educational-articles/{$article->id}/cover",
+                    "{$article->id}/cover",
                     'cover_image',
                 );
-                $newPaths[] = $coverPath;
+                $uploadedAssets[] = $cover;
+                $coverPath = $cover['url'];
+                $coverPublicId = $cover['public_id'];
                 $coverAlt = trim((string) $request->input('cover_image_alt'));
             }
 
             foreach ($this->supportingUploads($request) as $index => $file) {
-                $path = $this->storeArticleImage(
+                $supporting = $this->storeArticleImage(
                     $file,
-                    "educational-articles/{$article->id}/supporting",
+                    "{$article->id}/supporting",
                     "supporting_images.{$index}",
                 );
-                $newPaths[] = $path;
+                $uploadedAssets[] = $supporting;
                 $updatedImages[] = [
-                    'path' => $path,
+                    'path' => $supporting['url'],
+                    'url' => $supporting['url'],
+                    'public_id' => $supporting['public_id'],
                     'alt' => trim((string) $request->input("supporting_image_alts.{$index}")),
                 ];
             }
-        } catch (\Throwable $exception) {
-            if ($newPaths !== [] && ! $disk->delete($newPaths)) {
-                throw new \RuntimeException(
-                    'An image upload failed and temporary uploaded files could not be cleaned up.',
-                    previous: $exception,
-                );
+
+            $article->forceFill([
+                'cover_image_path' => $coverPath,
+                'cover_image_public_id' => $coverPublicId,
+                'cover_image_alt' => $coverAlt,
+                'supporting_images' => $updatedImages,
+            ])->save();
+        } catch (Throwable $exception) {
+            $this->cleanupUploadedAssets($uploadedAssets);
+
+            if ($exception instanceof ValidationException) {
+                throw $exception;
             }
 
-            throw $exception;
+            throw ValidationException::withMessages([
+                'cover_image' => 'The article images could not be uploaded. The previous images were kept.',
+            ]);
         }
 
-        $article->forceFill([
-            'cover_image_path' => $coverPath,
-            'cover_image_alt' => $coverAlt,
-            'supporting_images' => $updatedImages,
-        ])->save();
-
-        if ($pathsToDelete !== []) {
-            if (! $disk->delete($pathsToDelete)) {
-                throw new \RuntimeException('One or more article images could not be removed from storage.');
-            }
-        }
+        return [
+            'obsolete_public_ids' => array_values(array_unique($obsoletePublicIds)),
+            'uploaded' => $uploadedAssets,
+        ];
     }
 
+    /**
+     * @return array{url: string, public_id: string}
+     */
     private function storeArticleImage(
         UploadedFile $file,
         string $directory,
         string $field,
-    ): string {
-        $path = $file->store($directory, 'public');
-
-        if (! is_string($path)) {
+    ): array {
+        try {
+            return $this->imageStorage->upload(
+                $file,
+                trim((string) config('services.cloudinary.folder'), '/').'/'.trim($directory, '/'),
+            );
+        } catch (Throwable) {
             throw ValidationException::withMessages([
-                $field => 'The image could not be saved. Check the server upload directory and try again.',
+                $field => 'The image could not be uploaded to shared storage. The previous images were kept.',
             ]);
         }
+    }
 
-        return $path;
+    /**
+     * @param  array<int, array{url: string, public_id: string}>  $assets
+     */
+    private function cleanupUploadedAssets(array $assets): void
+    {
+        foreach ($assets as $asset) {
+            try {
+                $this->imageStorage->delete($asset['public_id']);
+            } catch (Throwable) {
+                // The original upload or database error is the actionable failure.
+            }
+        }
+    }
+
+    /**
+     * Delete obsolete assets only after the database transaction has committed.
+     *
+     * @param  array<int, string>  $publicIds
+     */
+    private function deleteObsoleteCloudinaryAssets(array $publicIds, EducationalArticle $article): void
+    {
+        foreach (array_values(array_unique($publicIds)) as $publicId) {
+            if ($this->cloudinaryAssetIsReferenced($publicId)) {
+                continue;
+            }
+
+            try {
+                $this->imageStorage->delete($publicId);
+            } catch (Throwable) {
+                // Leave an unreferenced Cloudinary asset for safe manual cleanup.
+            }
+        }
+    }
+
+    private function cloudinaryAssetIsReferenced(string $publicId): bool
+    {
+        $articles = EducationalArticle::query()
+            ->get(['id', 'cover_image_public_id', 'supporting_images']);
+
+        foreach ($articles as $article) {
+            if ($article->cover_image_public_id === $publicId) {
+                return true;
+            }
+
+            foreach ($article->supporting_images ?? [] as $image) {
+                if (($image['public_id'] ?? null) === $publicId) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

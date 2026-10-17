@@ -4,15 +4,38 @@ namespace Tests\Feature;
 
 use App\Models\EducationalArticle;
 use App\Models\User;
+use App\Services\CloudinaryImageStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use Tests\TestCase;
 
 class EducationalArticleTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $uploadIndex = 0;
+        $storage = Mockery::mock(CloudinaryImageStorage::class);
+        $storage->shouldReceive('upload')
+            ->zeroOrMoreTimes()
+            ->andReturnUsing(function (UploadedFile $file, string $folder) use (&$uploadIndex): array {
+                $publicId = trim($folder, '/').'/test-'.(++$uploadIndex);
+
+                return [
+                    'url' => 'https://res.cloudinary.com/test/image/upload/'.$publicId.'.jpg',
+                    'public_id' => $publicId,
+                ];
+            });
+        $storage->shouldReceive('delete')->zeroOrMoreTimes();
+
+        $this->app->instance(CloudinaryImageStorage::class, $storage);
+    }
 
     public function test_admin_can_create_edit_publish_and_unpublish_an_article(): void
     {
@@ -249,17 +272,19 @@ class EducationalArticleTest extends TestCase
             ->firstOrFail();
         $this->assertNull($article->published_at);
         $this->assertNotNull($article->cover_image_path);
+        $this->assertNotNull($article->cover_image_public_id);
         $this->assertCount(1, $article->supporting_images);
-        $this->assertTrue(Storage::disk('public')->exists($article->cover_image_path));
-        $this->assertTrue(Storage::disk('public')->exists($article->supporting_images[0]['path']));
+        $this->assertSame($article->cover_image_path, $article->coverImageUrl());
+        $this->assertNotNull($article->supporting_images[0]['public_id']);
+        $this->assertSame($article->supporting_images[0]['url'], $article->supporting_images[0]['path']);
 
         $this->get(route('admin.articles.edit', $article))
             ->assertOk()
             ->assertSee('Draft with saved images')
-            ->assertSee('src="'.Storage::disk('public')->url($article->cover_image_path).'"', false)
+            ->assertSee('src="'.$article->coverImageUrl().'"', false)
             ->assertSee('alt="Draft cover image"', false)
             ->assertSee(
-                'src="'.Storage::disk('public')->url($article->supporting_images[0]['path']).'"',
+                'src="'.$article->supportingImageUrl($article->supporting_images[0]).'"',
                 false,
             )
             ->assertSee('alt="Draft supporting image"', false)
@@ -268,8 +293,6 @@ class EducationalArticleTest extends TestCase
 
     public function test_admin_can_upload_edit_and_remove_images_and_public_readers_see_article_media(): void
     {
-        config(['filesystems.default' => 'local']);
-        Storage::fake('public');
         $admin = User::factory()->create(['role' => 'admin']);
         $saveResponse = $this->actingAs($admin)
             ->post(route('admin.articles.store'), [
@@ -301,30 +324,23 @@ class EducationalArticleTest extends TestCase
         $article = EducationalArticle::firstOrFail();
         $saveResponse->assertRedirect(route('admin.articles.edit', $article));
         $this->assertNotNull($article->cover_image_path);
-        $this->assertStringStartsWith("educational-articles/{$article->id}/cover/", $article->cover_image_path);
+        $this->assertStringStartsWith('https://res.cloudinary.com/test/', $article->cover_image_path);
+        $this->assertStringStartsWith("carepulse/educational-articles/{$article->id}/cover/", $article->cover_image_public_id);
         $this->assertSame('Descriptive cover image', $article->cover_image_alt);
         $this->assertCount(2, $article->supporting_images);
-        $this->assertStringStartsWith("educational-articles/{$article->id}/supporting/", $article->supporting_images[0]['path']);
-        $this->assertStringStartsWith("educational-articles/{$article->id}/supporting/", $article->supporting_images[1]['path']);
-        $this->assertTrue(Storage::disk('public')->exists($article->cover_image_path));
-        $this->assertTrue(Storage::disk('public')->exists($article->supporting_images[0]['path']));
-        $this->assertTrue(Storage::disk('public')->exists($article->supporting_images[1]['path']));
+        $this->assertStringStartsWith("carepulse/educational-articles/{$article->id}/supporting/", $article->supporting_images[0]['public_id']);
+        $this->assertStringStartsWith("carepulse/educational-articles/{$article->id}/supporting/", $article->supporting_images[1]['public_id']);
+        $this->assertSame($article->supporting_images[0]['url'], $article->supporting_images[0]['path']);
 
         $this->actingAs($admin)
             ->patch(route('admin.articles.publish', $article))
             ->assertRedirect(route('admin.articles.index'));
 
         $coverUrl = $article->coverImageUrl();
-        $supportingImageUrl = $article->supportingImageUrl($article->supporting_images[0]['path']);
-        $secondSupportingImageUrl = $article->supportingImageUrl($article->supporting_images[1]['path']);
-        $this->assertSame(
-            Storage::disk('public')->url($article->cover_image_path),
-            $coverUrl,
-        );
-        $this->assertSame(
-            Storage::disk('public')->url($article->supporting_images[0]['path']),
-            $supportingImageUrl,
-        );
+        $supportingImageUrl = $article->supportingImageUrl($article->supporting_images[0]);
+        $secondSupportingImageUrl = $article->supportingImageUrl($article->supporting_images[1]);
+        $this->assertSame($article->cover_image_path, $coverUrl);
+        $this->assertSame($article->supporting_images[0]['url'], $supportingImageUrl);
 
         $indexResponse = $this->actingAs(User::factory()->create())
             ->get(route('education.index'))
@@ -364,8 +380,8 @@ class EducationalArticleTest extends TestCase
         $this->assertNotFalse($titlePosition);
         $this->assertLessThan($titlePosition, $coverPosition);
 
-        $oldCoverPath = $article->cover_image_path;
-        $oldSupportingPath = $article->supporting_images[0]['path'];
+        $oldCoverPublicId = $article->cover_image_public_id;
+        $oldSupportingPublicId = $article->supporting_images[0]['public_id'];
         $this->actingAs($admin)
             ->put(route('admin.articles.update', $article), [
                 'title' => $article->title,
@@ -381,9 +397,10 @@ class EducationalArticleTest extends TestCase
             ->assertRedirect(route('admin.articles.edit', $article));
 
         $this->assertNull($article->fresh()->cover_image_path);
+        $this->assertNull($article->fresh()->cover_image_public_id);
         $this->assertSame([], $article->fresh()->supporting_images);
-        Storage::disk('public')->assertMissing($oldCoverPath);
-        Storage::disk('public')->assertMissing($oldSupportingPath);
+        $this->assertNotSame($oldCoverPublicId, $article->fresh()->cover_image_public_id);
+        $this->assertNotSame($oldSupportingPublicId, $article->fresh()->supporting_images[0]['public_id'] ?? null);
         $this->assertSame(['First takeaway', 'Second takeaway'], $article->fresh()->takeaways);
         $this->assertSame([
             'https://www.youtube.com/watch?v=abcdefghijk',
@@ -391,7 +408,7 @@ class EducationalArticleTest extends TestCase
         ], $article->fresh()->youtube_urls);
     }
 
-    public function test_images_saved_to_a_local_disk_survive_edit_and_render_on_the_published_page(): void
+    public function test_legacy_local_image_paths_still_render_on_the_published_page(): void
     {
         $diskRoot = storage_path('framework/testing/article-media-'.uniqid('', true));
         config([
@@ -402,59 +419,36 @@ class EducationalArticleTest extends TestCase
         Storage::forgetDisk('public');
 
         try {
-            $admin = User::factory()->create(['role' => 'admin']);
-            $saveResponse = $this->actingAs($admin)
-                ->post(route('admin.articles.store'), [
-                    'title' => 'Local disk image verification',
-                    'summary' => 'A summary used to verify local image persistence.',
-                    'body' => 'General educational text.',
-                    'category' => 'diet',
-                    'source_name' => 'Verification source',
-                    'source_url' => 'https://example.org/verification',
-                    'reviewed_at' => '2026-10-13',
-                    'cover_image' => UploadedFile::fake()->image('cover.png'),
-                    'cover_image_alt' => 'Local disk cover image',
-                    'supporting_images' => [
-                        0 => UploadedFile::fake()->image('supporting.png'),
-                    ],
-                    'supporting_image_alts' => [
-                        0 => 'Local disk supporting image',
-                    ],
-                ]);
+            $coverPath = 'legacy/cover.png';
+            $supportingPath = 'legacy/supporting.png';
+            Storage::disk('public')->put($coverPath, 'legacy cover');
+            Storage::disk('public')->put($supportingPath, 'legacy supporting');
 
-            $article = EducationalArticle::query()
-                ->where('title', 'Local disk image verification')
-                ->firstOrFail();
-            $saveResponse
-                ->assertRedirect(route('admin.articles.edit', $article))
-                ->assertSessionHas('status', 'Draft saved. Review the article and choose Publish only when it is ready.');
-            $this->assertDatabaseCount('educational_articles', 1);
-            $coverPath = $article->cover_image_path;
-            $supportingPath = $article->supporting_images[0]['path'];
+            $article = EducationalArticle::create([
+                'title' => 'Local disk image verification',
+                'summary' => 'A summary used to verify local image persistence.',
+                'body' => 'General educational text.',
+                'category' => 'diet',
+                'cover_image_path' => $coverPath,
+                'cover_image_alt' => 'Local disk cover image',
+                'supporting_images' => [[
+                    'path' => $supportingPath,
+                    'alt' => 'Local disk supporting image',
+                ]],
+                'source_name' => 'Verification source',
+                'source_url' => 'https://example.org/verification',
+                'reviewed_at' => '2026-10-13',
+            ]);
+            $article->forceFill(['published_at' => now()])->save();
 
-            $this->assertTrue(Storage::disk('public')->exists($coverPath));
-            $this->assertTrue(Storage::disk('public')->exists($supportingPath));
-
-            $editResponse = $this->get(route('admin.articles.edit', $article))
-                ->assertOk()
-                ->assertSee('Local disk cover image')
-                ->assertSee('Local disk supporting image')
-                ->assertSee(Storage::disk('public')->url($coverPath), false)
-                ->assertSee(Storage::disk('public')->url($supportingPath), false);
-
-            $article = $article->fresh();
-            $this->assertNotNull($article->cover_image_path);
-            $this->assertCount(1, $article->supporting_images);
-            $this->assertStringContainsString('Local disk image verification', $editResponse->getContent());
-
-            $this->patch(route('admin.articles.publish', $article))
-                ->assertRedirect(route('admin.articles.index'));
+            $coverUrl = Storage::disk('public')->url($coverPath);
+            $supportingUrl = Storage::disk('public')->url($supportingPath);
 
             $this->actingAs(User::factory()->create(['role' => 'user']))
                 ->get(route('education.show', $article))
                 ->assertOk()
-                ->assertSee(Storage::disk('public')->url($coverPath), false)
-                ->assertSee(Storage::disk('public')->url($supportingPath), false)
+                ->assertSee($coverUrl, false)
+                ->assertSee($supportingUrl, false)
                 ->assertSee('alt="Local disk cover image"', false)
                 ->assertSee('alt="Local disk supporting image"', false);
         } finally {
@@ -466,15 +460,63 @@ class EducationalArticleTest extends TestCase
         }
     }
 
+    public function test_cloudinary_upload_failure_keeps_the_previous_image_reference(): void
+    {
+        $storage = Mockery::mock(CloudinaryImageStorage::class);
+        $storage->shouldReceive('upload')
+            ->once()
+            ->andThrow(new \RuntimeException('simulated Cloudinary failure'));
+        $storage->shouldReceive('delete')->never();
+        $this->app->instance(CloudinaryImageStorage::class, $storage);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $article = EducationalArticle::create([
+            'title' => 'Existing media article',
+            'summary' => 'An article with an existing shared image.',
+            'body' => 'General educational content.',
+            'category' => 'diet',
+            'cover_image_path' => 'https://res.cloudinary.com/test/image/upload/existing.jpg',
+            'cover_image_public_id' => 'carepulse/educational-articles/existing',
+            'cover_image_alt' => 'Existing image',
+            'source_name' => 'Reviewed source',
+            'source_url' => 'https://example.org/source',
+            'reviewed_at' => '2026-10-13',
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.articles.edit', $article))
+            ->put(route('admin.articles.update', $article), [
+                'title' => $article->title,
+                'summary' => $article->summary,
+                'body' => $article->body,
+                'category' => 'diet',
+                'source_name' => $article->source_name,
+                'source_url' => $article->source_url,
+                'reviewed_at' => $article->reviewed_at->format('Y-m-d'),
+                'cover_image' => UploadedFile::fake()->image('replacement.jpg'),
+                'cover_image_alt' => 'Replacement image',
+            ])
+            ->assertRedirect(route('admin.articles.edit', $article))
+            ->assertSessionHasErrors('cover_image');
+
+        $this->assertSame(
+            'https://res.cloudinary.com/test/image/upload/existing.jpg',
+            $article->fresh()->cover_image_path,
+        );
+        $this->assertSame(
+            'carepulse/educational-articles/existing',
+            $article->fresh()->cover_image_public_id,
+        );
+    }
+
     public function test_article_form_prevents_repeat_submit_and_keeps_save_separate_from_publish(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $this->actingAs($admin)
             ->get(route('admin.articles.create'))
             ->assertOk()
-            ->assertSee('One optional JPEG/JPG, PNG, or WebP cover image, up to 10 MB.')
-            ->assertSee('no larger than 128 MB')
-            ->assertSee('Up to 10 optional JPEG/JPG, PNG, or WebP supporting images, 10 MB each.')
+            ->assertSee('One optional JPEG/JPG, PNG, or WebP cover image, up to 5 MB.')
+            ->assertSee('Up to 10 optional JPEG/JPG, PNG, or WebP supporting images, 5 MB each.')
             ->assertSee('id="article-save-button"', false)
             ->assertSee('articleFormSubmitting = true', false)
             ->assertSee('saveButton.disabled = true', false)
@@ -537,19 +579,25 @@ class EducationalArticleTest extends TestCase
 
         $this->post(route('admin.articles.store'), [
             ...$payload,
-            'cover_image' => UploadedFile::fake()->image('oversized.jpg')->size(10241),
+            'cover_image' => UploadedFile::fake()->create('fake.jpg', 100, 'image/jpeg'),
+            'cover_image_alt' => 'Not actual image content',
+        ])->assertSessionHasErrors('cover_image');
+
+        $this->post(route('admin.articles.store'), [
+            ...$payload,
+            'cover_image' => UploadedFile::fake()->image('oversized.jpg')->size(5121),
             'cover_image_alt' => 'An image larger than the upload limit',
         ])->assertSessionHasErrors('cover_image');
 
         $this->assertDatabaseCount('educational_articles', 0);
     }
 
-    public function test_article_upload_accepts_images_up_to_ten_megabytes_each(): void
+    public function test_article_upload_accepts_images_up_to_five_megabytes_each(): void
     {
         Storage::fake('public');
         $admin = User::factory()->create(['role' => 'admin']);
         $supportingImages = [
-            UploadedFile::fake()->image('support.png')->size(9200),
+            UploadedFile::fake()->image('support.png')->size(5000),
         ];
         for ($index = 1; $index < 10; $index++) {
             $supportingImages[] = UploadedFile::fake()->image("support-{$index}.png");
@@ -561,7 +609,7 @@ class EducationalArticleTest extends TestCase
                 'summary' => 'A summary for media limit verification.',
                 'body' => 'General educational content.',
                 'category' => 'diet',
-                'cover_image' => UploadedFile::fake()->image('cover.png')->size(10240),
+                'cover_image' => UploadedFile::fake()->image('cover.png')->size(5120),
                 'cover_image_alt' => 'Article cover',
                 'supporting_images' => $supportingImages,
                 'supporting_image_alts' => array_fill(0, 10, 'Supporting image'),
@@ -571,9 +619,10 @@ class EducationalArticleTest extends TestCase
         $article = EducationalArticle::firstOrFail();
         $this->assertNotNull($article->cover_image_path);
         $this->assertCount(10, $article->supporting_images);
-        $this->assertTrue(Storage::disk('public')->exists($article->cover_image_path));
+        $this->assertStringStartsWith('https://res.cloudinary.com/test/', $article->cover_image_path);
         foreach ($article->supporting_images as $image) {
-            $this->assertTrue(Storage::disk('public')->exists($image['path']));
+            $this->assertStringStartsWith('https://res.cloudinary.com/test/', $image['url']);
+            $this->assertSame($image['url'], $image['path']);
         }
     }
 

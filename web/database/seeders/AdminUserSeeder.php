@@ -18,8 +18,8 @@ class AdminUserSeeder extends Seeder
             return;
         }
 
-        $adminEmail = env('CAREPULSE_DEMO_ADMIN_EMAIL');
-        $adminPassword = env('CAREPULSE_DEMO_ADMIN_PASSWORD');
+        $adminEmail = getenv('CAREPULSE_DEMO_ADMIN_EMAIL') ?: null;
+        $adminPassword = getenv('CAREPULSE_DEMO_ADMIN_PASSWORD') ?: null;
 
         if (! is_string($adminEmail) || $adminEmail === '') {
             throw new RuntimeException(
