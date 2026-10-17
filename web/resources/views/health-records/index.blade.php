@@ -16,18 +16,15 @@
         .result p { margin: 5px 0; }
         .note { color: #71827b; line-height: 1.5; }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
+    <x-app-navigation />
     <header>
-        <div>
+    <div>
             <h1>My health records</h1>
-            <p class="note">Only records associated with your signed-in account are shown here.</p>
-        </div>
-        <div>
-            <a href="{{ route('dashboard') }}">Dashboard</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('prediction.create') }}">New estimate</a>
+            <p class="note">Only records associated with your signed-in account are shown here. Each assessment displays at most one selected prototype result; these estimates are not diagnoses.</p>
         </div>
     </header>
 
@@ -48,12 +45,14 @@
                     <div><strong>{{ $label }}:</strong> {{ $record->{$field} }}</div>
                 @endforeach
             </div>
-            @foreach ($record->predictionResults as $result)
+            @forelse ($record->predictionResults->take(1) as $result)
                 <div class="result">
-                    <p><strong>{{ str($result->model_name)->replace('_', ' ')->title() }}</strong> · model {{ $result->model_version }}</p>
-                    <p>Prototype outcome: {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }} · probability of outcome 1: {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
+                    <p><strong>Selected prototype estimate</strong></p>
+                    <p>Pima dataset outcome classification: {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }} · estimated probability of dataset outcome class 1: {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
                 </div>
-            @endforeach
+            @empty
+                <p class="note">No selected-model result is available for this historical assessment.</p>
+            @endforelse
             <p class="note">Pima Indians Diabetes dataset prototype output; not medically validated for every person and not a diagnosis.</p>
         </article>
     @empty

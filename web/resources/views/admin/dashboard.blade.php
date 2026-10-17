@@ -15,21 +15,24 @@
         p { color: #62766e; line-height: 1.6; }
         .badge { display: inline-block; padding: 4px 10px; border: 1px solid #b8d8c9; border-radius: 99px; color: #285d49; font-size: .85rem; font-weight: 700; }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Admin navigation">
-        <a href="{{ route('dashboard') }}">Return to user dashboard</a>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit">Sign out</button>
-        </form>
-    </nav>
+    <x-admin-navigation />
+    @if (session('status'))
+        <p role="status" style="margin-top: 18px; padding: 12px 15px; border-radius: 8px; background: #e9f3ed; color: #285d49;">
+            {{ session('status') }}
+        </p>
+    @endif
     <section>
         <span class="badge">Administrator</span>
         <h1>Admin dashboard</h1>
         <p>Signed in as {{ auth()->user()->name }} ({{ auth()->user()->email }}).</p>
-        <p>This is the initial administrator access foundation. Administrative tools can be added here and protected by the same role authorization.</p>
+        <p>Manage general educational content for signed-in users. Keep articles educational and avoid diagnoses or personal medical treatment advice.</p>
+        <p><a href="{{ route('admin.model-evaluation') }}">View model evaluation results</a></p>
+        <p><a href="{{ route('admin.articles.index') }}">Manage health education articles</a></p>
+        <p><a href="{{ route('education.index') }}">View published education articles</a></p>
     </section>
 </main>
 </body>

@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "experiment": {
+    "dataset": "pima-indians-diabetes.csv",
+    "dataset_sha256": "c1e0f7d59d2e366cff1ab9fee1796e1e381ea5da64c6d96ef4baabf1eda5f238",
+    "rows": 768,
+    "training_rows": 576,
+    "held_out_test_rows": 192,
+    "features": [
+      "Pregnancies",
+      "Glucose",
+      "BloodPressure",
+      "SkinThickness",
+      "Insulin",
+      "BMI",
+      "DiabetesPedigreeFunction",
+      "Age"
+    ],
+    "outcome": "Pima dataset Outcome (0 or 1)",
+    "positive_class": 1,
+    "train_test_split": {
+      "method": "stratified train_test_split",
+      "test_fraction": 0.25,
+      "random_seed": 42
+    },
+    "cross_validation": {
+      "method": "StratifiedKFold",
+      "folds": 5,
+      "shuffle": true,
+      "random_seed": 42
+    },
+    "preprocessing": "Documented zero-as-missing fields are converted to NaN before splitting; median imputation is fitted inside each training fold. StandardScaler is fitted inside the training fold for Logistic Regression.",
+    "candidate_definitions": {
+      "logistic_regression": "Median imputation, StandardScaler, LogisticRegression(max_iter=1000, random_state=42).",
+      "random_forest": "Median imputation, RandomForestClassifier(n_estimators=100, random_state=42)."
+    },
+    "evaluation_order": "Candidate models and thresholds are selected using only stratified out-of-fold training predictions. The selected model is evaluated once on the held-out test set.",
+    "software": {
+      "scikit_learn": "1.9.1"
+    }
+  },
+  "selection": {
+    "primary_metric": "positive-class F1",
+    "tie_breakers": [
+      "positive-class recall",
+      "ROC-AUC"
+    ],
+    "selected_model": "logistic_regression",
+    "model_version": "1.0.0",
+    "threshold_rule": "For each candidate, maximize positive-class F1 on out-of-fold training predictions; break F1 ties by higher recall, then by the higher threshold.",
+    "candidates": {
+      "logistic_regression": {
+        "threshold_from_oof_training_predictions": 0.2914353682537427,
+        "oof_training_metrics": {
+          "accuracy": 0.7534722222222222,
+          "precision": 0.6130268199233716,
+          "recall": 0.7960199004975125,
+          "specificity": 0.7306666666666667,
+          "f1": 0.6926406926406926,
+          "roc_auc": 0.8311907131011609
+        },
+        "oof_training_confusion_matrix": [
+          [
+            274,
+            101
+          ],
+          [
+            41,
+            160
+          ]
+        ]
+      },
+      "random_forest": {
+        "threshold_from_oof_training_predictions": 0.28,
+        "oof_training_metrics": {
+          "accuracy": 0.7170138888888888,
+          "precision": 0.564625850340136,
+          "recall": 0.8258706467661692,
+          "specificity": 0.6586666666666666,
+          "f1": 0.6707070707070707,
+          "roc_auc": 0.8136849087893864
+        },
+        "oof_training_confusion_matrix": [
+          [
+            247,
+            128
+          ],
+          [
+            35,
+            166
+          ]
+        ]
+      }
+    }
+  },
+  "held_out_test": {
+    "threshold": 0.2914353682537427,
+    "metrics": {
+      "accuracy": 0.71875,
+      "precision": 0.5714285714285714,
+      "recall": 0.7761194029850746,
+      "specificity": 0.688,
+      "f1": 0.6582278481012658,
+      "roc_auc": 0.8238805970149253,
+      "confusion_matrix": [
+        [
+          86,
+          39
+        ],
+        [
+          15,
+          52
+        ]
+      ]
+    },
+    "alert_eligible": true,
+    "alert_gate": {
+      "rule": "Alerts are enabled only when held-out positive-class F1 exceeds the all-positive reference F1 and held-out ROC-AUC exceeds 0.5.",
+      "all_positive_reference_f1": 0.5173745173745173
+    },
+    "limitation": "This is a prototype classification evaluation on the Pima dataset, not clinical validation. Its population applicability is unestablished and it is not a diagnosis."
+  }
+}

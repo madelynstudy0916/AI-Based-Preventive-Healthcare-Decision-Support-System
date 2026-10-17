@@ -4,13 +4,21 @@ This Laravel application is the identity and record owner for the shared system.
 
 ## Agreed prediction data
 
-One assessment creates one `health_records` row and two related `prediction_results` rows:
+One new assessment creates one `health_records` row and one related `prediction_results` row for the selected model. The selected candidate is derived by `ML/train_model.py` from `ML/data/pima-indians-diabetes.csv`: stratified five-fold out-of-fold training predictions compare positive-class F1, then recall and ROC-AUC. The chosen threshold maximizes positive-class F1 on out-of-fold training scores; threshold ties prefer higher recall and then the higher threshold. A stratified held-out test set is used once for final evaluation, not selection.
 
-- `logistic_regression` and `random_forest` remain separate model results.
-- Each result carries `predicted_outcome` (`0` or `1`), `probability_of_outcome_1` (`0` to `1`), `assessment_date`, `model_name`, and `model_version`.
-- Both results refer to the same health record and authenticated `user_id`.
+`ML/results/model_selection.json` records the dataset hash, candidate metrics, selected model/version, threshold, held-out results, confusion matrix, and whether the generic performance gate allows higher-estimated-likelihood in-app alerts. `ML/app.py` loads only the selected model artifact and returns its result. New Laravel predictions persist that one result, with the selected classification threshold applied to its probability. The `prediction_results` table retains historical rows from earlier dual-model assessments; those records are not rewritten. User-facing dashboard, health records, and report views display only the selected model's saved result, without exposing its model name. The tutor-facing admin evaluation page identifies both candidates and the measured selection results.
 
-The current API does not select a winner or return a combined estimate. Integrating modules must consume the two model-specific results as separate estimates; do not average them or silently treat either one as a clinically agreed risk score. Any future canonical/consensus outcome requires an explicit project decision and a versioned contract change.
+The project uses Pima dataset Outcome class 1 as the positive classification target. A score at or above the selected training-derived threshold may be described only as a higher estimated likelihood of that dataset outcome. It is a prototype classification, not a diagnosis or clinically validated risk category. A held-out gate disables alerts when selected-model test F1 does not exceed the all-positive reference F1 or test ROC-AUC does not exceed 0.5.
+
+To reproduce evaluation and train the selected deployment artifact, run `python ML/train_model.py` from the repository root using the checked-in Python environment. Restart the ML API after retraining. Do not select a model from historical user records or from the held-out test results.
+
+Assessment-completed and eligible higher-estimated-likelihood notifications are private in-app records, deduplicated by health-record ID, and link to the report for that assessment date. They contain no email delivery. Health-update reminders are opt-in and use `HEALTH_UPDATE_REMINDER_INTERVAL_DAYS` (default `30`); the daily Laravel scheduler uses the latest saved health-record creation time and prevents repeated reminders within an interval.
+
+## Provisional user preferences
+
+The Laravel user account may store two optional, user-editable prototype preferences: `food_pattern` (`no_preference`, `plant_forward`, `vegetarian`, `vegan`, `pescatarian`) and `movement_interest` (`no_preference`, `walking`, `cycling`, `swimming`, `dancing`, `gardening`). These are provisional values pending review with the Personalized Health Recommendation and Education System lead and tutor. They belong to the authenticated existing user and are not health measurements. They must not affect either prediction model or create a risk category.
+
+The current rule-based recommendation foundation only selects education knowledge-base cards. Cards are categorized as `diet` or `activity` and may target one value from the matching preference list. An untargeted card (`target_preference` is null) is general to all users within its category. A targeted card is eligible only when its target exactly matches the corresponding saved preference; a missing preference matches only untargeted cards. Only published cards are displayed. Each matched card explains the preference/category match and identifies the published article as its content source. These are general educational resources, not individualized diet/exercise plans, diagnoses, medical advice, or risk mappings. The application has no separate content approval or external citation/provenance field; administrators are instructed to publish only reviewed and approved general education content, and the published status is currently the visibility gate.
 
 ## Health information and limitations
 

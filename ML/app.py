@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +9,7 @@ from joblib import load
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "models"
+SELECTION_PATH = BASE_DIR / "results" / "model_selection.json"
 
 FEATURES = [
     "Pregnancies",
@@ -38,6 +40,13 @@ ZERO_MEANS_MISSING = [
     "Insulin",
     "BMI",
 ]
+
+with SELECTION_PATH.open(encoding="utf-8") as selection_file:
+    selection_results = json.load(selection_file)
+
+selected_model = selection_results["selection"]["selected_model"]
+if selected_model not in {"logistic_regression", "random_forest"}:
+    raise ValueError(f"Unsupported selected model in {SELECTION_PATH}: {selected_model}")
 
 models = {
     "logistic_regression": load(MODEL_DIR / "logistic_regression.joblib"),

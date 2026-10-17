@@ -69,38 +69,25 @@
         .error { color: #a33f3f; font-size: .82rem; }
         @media (max-width: 600px) { main { padding-top: 24px; } .panel { padding: 16px; } }
     </style>
+    @include('layouts.partials.assets')
 </head>
 <body>
 <main>
-    <nav aria-label="Account navigation">
-        <div>
-            <a href="{{ route('dashboard') }}" aria-current="page">Dashboard</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('prediction.create') }}">New estimate</a>
-            <span aria-hidden="true"> · </span>
-            <a href="{{ route('health-records.index') }}">Health records</a>
-        </div>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit">Sign out</button>
-        </form>
-    </nav>
+    <x-app-navigation :unread-notification-count="$unreadNotificationCount" />
 
     <header class="heading">
         <div>
             <div class="eyebrow">Personal health overview</div>
             <h1>Hello, {{ $user->name }}</h1>
-            <p class="muted">Measurements and prototype estimates saved to your account.</p>
+            <p class="muted">Your measurements and selected prototype estimate, saved to your account.</p>
         </div>
         <a class="button-link" href="{{ route('prediction.create') }}">Enter a new assessment</a>
     </header>
 
     @if (! $latestRecord)
-        <section class="empty" aria-labelledby="empty-heading">
-            <h2 id="empty-heading">No saved assessments yet</h2>
-            <p class="muted">Submit a health assessment to see your latest measurements and saved model estimates here.</p>
+        <x-empty-state id="empty-heading" title="No saved assessments yet" description="Submit a health assessment to see your latest measurements and saved model estimates here.">
             <a class="button-link" href="{{ route('prediction.create') }}">Start an assessment</a>
-        </section>
+        </x-empty-state>
     @else
         <section aria-labelledby="latest-heading">
             <div class="section-heading">
@@ -134,17 +121,16 @@
                 <h2 id="latest-results-heading">Latest saved prediction results</h2>
                 <span class="tag">Prototype estimates · not diagnoses</span>
             </div>
-            <p class="panel-intro">The models provide separate estimates. No combined score or clinical risk category is calculated.</p>
+            <p class="panel-intro">One selected-model result is shown for each assessment. This Pima dataset classification is experimental and is not a diagnosis.</p>
             @if ($latestRecord->predictionResults->isEmpty())
-                <p class="muted">No prediction results are attached to the latest health record.</p>
+                <p class="muted">No selected-model result is available for the latest health record.</p>
             @else
                 <div class="results">
-                    @foreach ($latestRecord->predictionResults as $result)
+                    @foreach ($latestRecord->predictionResults->take(1) as $result)
                         <article class="result">
-                            <h3>{{ str($result->model_name)->replace('_', ' ')->title() }}</h3>
-                            <p><strong>Prototype outcome:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
-                            <p><strong>Probability of outcome 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
-                            <p class="muted">Model version {{ $result->model_version }}</p>
+                            <h3>Selected prototype estimate</h3>
+                            <p><strong>Pima dataset outcome classification:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
+                            <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
                         </article>
                     @endforeach
                 </div>
@@ -161,7 +147,7 @@
             <h2 id="history-heading">Assessment history and trends</h2>
             <span class="muted">{{ $history->count() }} assessment(s) in selected range</span>
         </div>
-        <p class="panel-intro">Rows are shown in date order so you can compare your measurements and each model’s estimate over time. Values are not grouped into risk categories.</p>
+        <p class="panel-intro">Rows are shown in date order so you can compare your measurements and the selected prototype estimate. Values are not grouped into medical risk categories.</p>
         <form class="filter" method="GET" action="{{ route('dashboard') }}">
             <label>
                 From date
@@ -203,7 +189,7 @@
         @endif
 
         @if ($history->isNotEmpty())
-            <div class="table-wrap">
+            <div class="table-wrap" role="region" tabindex="0" aria-label="Scrollable assessment history table">
                 <table>
                     <caption class="muted" style="text-align:left;padding:0 10px 10px">Chronological health measurements and saved prototype model results</caption>
                     <thead>
@@ -217,14 +203,13 @@
                         <th scope="col">BMI (kg/m²)</th>
                         <th scope="col">Pedigree score</th>
                         <th scope="col">Age (years)</th>
-                        <th scope="col">Logistic regression</th>
-                        <th scope="col">Random forest</th>
+                        <th scope="col">Prototype estimate</th>
                     </tr>
                     </thead>
                     <tbody>
                     @foreach ($history as $record)
                         @php
-                            $resultsByModel = $record->predictionResults->keyBy('model_name');
+                            $result = $record->predictionResults->first();
                         @endphp
                         <tr>
                             <th scope="row">{{ $record->measured_at?->format('Y-m-d H:i:s') ?? $record->assessment_date->format('Y-m-d H:i:s') }}</th>
@@ -236,15 +221,13 @@
                             <td>{{ $record->bmi }}</td>
                             <td>{{ $record->diabetes_pedigree_function }}</td>
                             <td>{{ $record->age }}</td>
-                            @foreach (['logistic_regression', 'random_forest'] as $model)
-                                <td>
-                                    @if ($result = $resultsByModel->get($model))
-                                        Outcome {{ $result->predicted_outcome }} · {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%
-                                    @else
-                                        Not available
-                                    @endif
-                                </td>
-                            @endforeach
+                            <td>
+                                @if ($result)
+                                    Outcome {{ $result->predicted_outcome }} · {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%
+                                @else
+                                    Not available
+                                @endif
+                            </td>
                         </tr>
                     @endforeach
                     </tbody>

@@ -64,14 +64,15 @@ class DashboardTest extends TestCase
             ->assertSee('142')
             ->assertSee('Latest saved prediction results')
             ->assertSee('72.0%')
-            ->assertSee('31.0%')
             ->assertSee('Prototype estimates · not diagnoses')
             ->assertSee('Pima Indian women aged 21 and older')
             ->assertSee('Assessment history and trends')
             ->assertSee('Glucose over assessment dates')
             ->assertSee('BMI over assessment dates')
             ->assertSee('Blood pressure over assessment dates')
-            ->assertSee('Prototype model estimates over assessment dates')
+            ->assertSee('Prototype outcome estimate over assessment dates')
+            ->assertDontSee('Random Forest')
+            ->assertDontSee('Logistic Regression')
             ->assertSee('Horizontal axis: measurement date and time')
             ->assertSee('View data table for Glucose over assessment dates')
             ->assertSee('2026-05-02')
@@ -112,9 +113,10 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertSee('142')
             ->assertSee('72.0%')
+            ->assertDontSee('99.0%')
             ->assertDontSee('199')
             ->assertDontSee('foreign-result')
-            ->assertDontSee('99.0%');
+            ->assertDontSee('Random Forest');
     }
 
     public function test_two_different_measurement_times_on_the_same_date_show_a_trend(): void

@@ -2,9 +2,17 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\HealthRecordController;
+use App\Http\Controllers\HealthReportController;
+use App\Http\Controllers\ModelEvaluationController;
+use App\Http\Controllers\NewPasswordController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\PredictionController;
+use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnsureUserIsNotAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -20,11 +28,24 @@ Route::middleware('guest')->group(function () {
         ->name('login');
     Route::post('/login', [AuthController::class, 'login'])
         ->name('login.store');
+    Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])
+        ->name('password.request');
+    Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])
+        ->name('password.reset');
+    Route::post('/reset-password', [NewPasswordController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('password.store');
 });
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
+});
+
+Route::middleware(['auth', EnsureUserIsNotAdmin::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
     Route::get('/prediction', [PredictionController::class, 'create'])
@@ -33,9 +54,42 @@ Route::middleware('auth')->group(function () {
         ->name('prediction.store');
     Route::get('/health-records', [HealthRecordController::class, 'index'])
         ->name('health-records.index');
+    Route::get('/health-reports/pdf', [HealthReportController::class, 'download'])
+        ->name('health-reports.pdf');
+    Route::get('/health-reports', [HealthReportController::class, 'index'])
+        ->name('health-reports.index');
+    Route::get('/profile/preferences', [ProfilePreferenceController::class, 'edit'])
+        ->name('profile.preferences.edit');
+    Route::put('/profile/preferences', [ProfilePreferenceController::class, 'update'])
+        ->name('profile.preferences.update');
+    Route::get('/notifications', [NotificationController::class, 'index'])
+        ->name('notifications.index');
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
+    Route::get('/health-education', [EducationalArticleController::class, 'index'])
+        ->name('education.index');
+    Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])
+        ->name('education.show');
+});
 
+Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
     Route::get('/admin', function () {
         return view('admin.dashboard');
-    })->middleware(EnsureUserIsAdmin::class)
-        ->name('admin.dashboard');
+    })->name('admin.dashboard');
+
+    Route::get('/admin/model-evaluation', [ModelEvaluationController::class, 'index'])
+        ->name('admin.model-evaluation');
+
+    Route::prefix('admin/articles')
+        ->name('admin.articles.')
+        ->controller(EducationalArticleController::class)
+        ->group(function () {
+            Route::get('/', 'manage')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{article}/edit', 'edit')->name('edit');
+            Route::put('/{article}', 'update')->name('update');
+            Route::patch('/{article}/publish', 'publish')->name('publish');
+            Route::patch('/{article}/unpublish', 'unpublish')->name('unpublish');
+        });
 });

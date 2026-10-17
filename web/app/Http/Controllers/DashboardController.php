@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ModelSelection;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ModelSelection $modelSelection)
     {
+        $selectedModel = $modelSelection->requireResults()['selection']['selected_model'];
         $filters = $request->validate([
             'start_date' => ['nullable', 'date', 'before_or_equal:end_date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
@@ -16,7 +18,9 @@ class DashboardController extends Controller
         $user = $request->user();
         $latestRecord = $user->healthRecords()
             ->with([
-                'predictionResults' => fn ($query) => $query->where('user_id', $user->id),
+                'predictionResults' => fn ($query) => $query
+                    ->where('user_id', $user->id)
+                    ->where('model_name', $selectedModel),
             ])
             ->latest('measured_at')
             ->latest('id')
@@ -24,7 +28,9 @@ class DashboardController extends Controller
 
         $historyQuery = $user->healthRecords()
             ->with([
-                'predictionResults' => fn ($query) => $query->where('user_id', $user->id),
+                'predictionResults' => fn ($query) => $query
+                    ->where('user_id', $user->id)
+                    ->where('model_name', $selectedModel),
             ]);
 
         if (! empty($filters['start_date'])) {
@@ -41,7 +47,7 @@ class DashboardController extends Controller
             ->get();
 
         $historyRows = $history->map(function ($record): array {
-            $results = $record->predictionResults->keyBy('model_name');
+            $result = $record->predictionResults->first();
 
             return [
                 'date' => $record->measured_at?->format('Y-m-d H:i') ?? $record->assessment_date->format('Y-m-d H:i'),
@@ -50,8 +56,9 @@ class DashboardController extends Controller
                 'blood_pressure' => (float) $record->blood_pressure === 0.0
                     ? null
                     : (float) $record->blood_pressure,
-                'logistic_regression' => $results->get('logistic_regression')?->probability_of_outcome_1 * 100,
-                'random_forest' => $results->get('random_forest')?->probability_of_outcome_1 * 100,
+                'selected_probability' => $result?->probability_of_outcome_1 === null
+                    ? null
+                    : $result->probability_of_outcome_1 * 100,
             ];
         });
 
@@ -107,29 +114,20 @@ class DashboardController extends Controller
         ];
 
         $predictionChart = [
-            'title' => 'Prototype model estimates over assessment dates',
-            'description' => 'Separate probability lines from the Logistic Regression and Random Forest models. These are Pima dataset prototype estimates, not medically validated personal risk.',
+            'title' => 'Prototype outcome estimate over assessment dates',
+            'description' => 'The selected model’s estimate for the Pima dataset outcome class 1. This is not a medically validated personal risk.',
             'axis_label' => 'Probability of outcome 1 (%)',
             'unit' => '%',
             'fixed_min' => 0,
             'fixed_max' => 100,
             'dates' => $dates,
-            'series' => [
-                [
-                    'label' => 'Logistic Regression',
-                    'values' => $historyRows->pluck('logistic_regression')->all(),
-                    'color' => '#176b50',
-                    'dash' => '',
-                    'marker' => 'circle',
-                ],
-                [
-                    'label' => 'Random Forest',
-                    'values' => $historyRows->pluck('random_forest')->all(),
-                    'color' => '#285ba8',
-                    'dash' => '8 5',
-                    'marker' => 'square',
-                ],
-            ],
+            'series' => [[
+                'label' => 'Prototype estimate',
+                'values' => $historyRows->pluck('selected_probability')->all(),
+                'color' => '#176b50',
+                'dash' => '',
+                'marker' => 'circle',
+            ]],
         ];
 
         return view('dashboard', [
@@ -141,6 +139,7 @@ class DashboardController extends Controller
             'measurementCharts' => $measurementCharts,
             'predictionChart' => $predictionChart,
             'filters' => $filters,
+            'unreadNotificationCount' => $user->inAppNotifications()->whereNull('read_at')->count(),
         ]);
     }
 }

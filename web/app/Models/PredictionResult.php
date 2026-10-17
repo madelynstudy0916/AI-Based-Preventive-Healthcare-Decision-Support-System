@@ -34,4 +34,9 @@ class PredictionResult extends Model
     {
         return $this->belongsTo(HealthRecord::class);
     }
+
+    public function hasTestOrDemoVersion(): bool
+    {
+        return preg_match('/(^|[-_.])(test|demo)([-_.]|$)/i', $this->model_version) === 1;
+    }
 }
