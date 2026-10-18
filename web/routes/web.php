@@ -14,6 +14,7 @@ use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsNotAdmin;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\EmailVerificationController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -41,11 +42,21 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])
+        ->name('verification.notice');
+
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware('signed')
+        ->name('verification.verify');
+
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->name('verification.send');
+
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 });
 
-Route::middleware(['auth', EnsureUserIsNotAdmin::class])->group(function () {
+Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
     Route::get('/prediction', [PredictionController::class, 'create'])
@@ -72,7 +83,7 @@ Route::middleware(['auth', EnsureUserIsNotAdmin::class])->group(function () {
         ->name('education.show');
 });
 
-Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
+Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(function () {
     Route::get('/admin', function () {
         return view('admin.dashboard');
     })->name('admin.dashboard');

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Auth\Events\Registered;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -17,20 +20,54 @@ class AuthController extends Controller
         return view('auth.register');
     }
 
-    public function register(Request $request)
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+public function register(Request $request)
+{
+    $validated = $request->validate([
+        'name' => ['required', 'string', 'max:255'],
+        'email' => [
+            'required',
+            'string',
+            'lowercase',
+            'email',
+            'max:255',
+            'unique:users,email',
+        ],
+        'password' => ['required', 'confirmed', Password::min(8)],
+    ]);
+
+    $user = User::create($validated);
+
+    Auth::login($user);
+    $request->session()->regenerate();
+
+    // Prevent an immediate resend after the registration email.
+    RateLimiter::hit(
+        'email-verification:'.$user->getAuthIdentifier(),
+        60
+    );
+
+    try {
+        event(new Registered($user));
+    } catch (Throwable $exception) {
+        Log::warning('Registration verification email delivery failed.', [
+            'exception' => $exception::class,
         ]);
 
-        $user = User::create($validated);
-        Auth::login($user);
-        $request->session()->regenerate();
-
-        return redirect()->intended(route('prediction.create'));
+        return redirect()
+            ->route('verification.notice')
+            ->with(
+                'verification_error',
+                'Your account was created, but we could not send the verification email. Please use the resend button after one minute.'
+            );
     }
+
+    return redirect()
+        ->route('verification.notice')
+        ->with(
+            'status',
+            'Your account was created. Please check your inbox and Spam folder for the verification email.'
+        );
+}
 
     public function showLoginForm()
     {
@@ -62,12 +99,16 @@ class AuthController extends Controller
                 ->onlyInput('email');
         }
 
-        RateLimiter::clear($throttleKey);
-        $request->session()->regenerate();
+RateLimiter::clear($throttleKey);
+$request->session()->regenerate();
 
-        return Auth::user()?->role === 'admin'
-            ? redirect()->route('admin.dashboard')
-            : redirect()->route('dashboard');
+if (! Auth::user()->hasVerifiedEmail()) {
+    return redirect()->intended(route('verification.notice'));
+}
+
+return Auth::user()?->role === 'admin'
+    ? redirect()->route('admin.dashboard')
+    : redirect()->route('dashboard');
     }
 
     public function logout(Request $request)
