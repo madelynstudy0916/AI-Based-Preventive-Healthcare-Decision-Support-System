@@ -292,4 +292,74 @@ class EmailVerificationTest extends TestCase
 
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
+
+public function test_duplicate_registration_preserves_the_existing_account(): void
+{
+    $user = $this->makeUser();
+    $originalPassword = $user->getRawOriginal('password');
+
+    foreach ([
+        $user->email,
+        strtoupper($user->email),
+        '  '.strtoupper($user->email).'  ',
+    ] as $email) {
+        $this->post(route('register.store'), [
+            'name' => 'Duplicate Attempt',
+            'email' => $email,
+            'password' => 'DifferentPassword456!',
+            'password_confirmation' => 'DifferentPassword456!',
+        ])->assertSessionHasErrors('email');
+    }
+
+    $this->assertDatabaseCount('users', 1);
+    $this->assertSame(
+        $originalPassword,
+        $user->fresh()->getRawOriginal('password')
+    );
+
+    $this->assertGuest();
+    Notification::assertNothingSent();
+}
+
+public function test_registration_blocks_an_existing_mixed_case_address(): void
+{
+    $user = $this->makeUser();
+
+    // Simulate a legacy address stored before normalisation was added.
+    \Illuminate\Support\Facades\DB::table('users')
+        ->where('id', $user->id)
+        ->update(['email' => 'Existing.Member@Example.com']);
+
+    $this->post(route('register.store'), [
+        'name' => 'Duplicate Attempt',
+        'email' => 'existing.member@example.com',
+        'password' => 'TestingOnly123!',
+        'password_confirmation' => 'TestingOnly123!',
+    ])->assertSessionHasErrors('email');
+
+    $this->assertDatabaseCount('users', 1);
+    Notification::assertNothingSent();
+}
+
+public function test_registration_normalises_email_and_preserves_dots_and_plus_tags(): void
+{
+    $this->post(route('register.store'), [
+        'name' => 'Outlook Member',
+        'email' => '  New.Member+care@Outlook.COM  ',
+        'password' => 'TestingOnly123!',
+        'password_confirmation' => 'TestingOnly123!',
+    ])->assertRedirect(route('verification.notice'));
+
+    $user = User::where(
+        'email',
+        'new.member+care@outlook.com'
+    )->firstOrFail();
+
+    $this->assertAuthenticatedAs($user);
+    $this->assertFalse($user->hasVerifiedEmail());
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+}
+
+
 }
