@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EducationalArticleController;
+use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HealthReportController;
 use App\Http\Controllers\ModelEvaluationController;
@@ -14,7 +15,6 @@ use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsNotAdmin;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\EmailVerificationController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -23,19 +23,26 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegistrationForm'])
         ->name('register');
+
     Route::post('/register', [AuthController::class, 'register'])
         ->name('register.store');
+
     Route::get('/login', [AuthController::class, 'showLoginForm'])
         ->name('login');
+
     Route::post('/login', [AuthController::class, 'login'])
         ->name('login.store');
+
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
+
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('password.email');
+
     Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])
         ->name('password.reset');
+
     Route::post('/reset-password', [NewPasswordController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('password.store');
@@ -59,26 +66,45 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
+
     Route::get('/prediction', [PredictionController::class, 'create'])
         ->name('prediction.create');
+
     Route::post('/prediction', [PredictionController::class, 'store'])
         ->name('prediction.store');
+
     Route::get('/health-records', [HealthRecordController::class, 'index'])
         ->name('health-records.index');
+
     Route::get('/health-reports/pdf', [HealthReportController::class, 'download'])
         ->name('health-reports.pdf');
+
     Route::get('/health-reports', [HealthReportController::class, 'index'])
         ->name('health-reports.index');
+
     Route::get('/profile/preferences', [ProfilePreferenceController::class, 'edit'])
         ->name('profile.preferences.edit');
+
     Route::put('/profile/preferences', [ProfilePreferenceController::class, 'update'])
         ->name('profile.preferences.update');
+
+    Route::post('/profile/email/confirm-password', [ProfilePreferenceController::class, 'confirmEmailPassword'])
+        ->middleware('throttle:5,1')
+        ->name('profile.email.confirm-password');
+
+    Route::put('/profile/email', [ProfilePreferenceController::class, 'updateEmail'])
+        ->middleware('throttle:5,1')
+        ->name('profile.email.update');
+
     Route::get('/notifications', [NotificationController::class, 'index'])
         ->name('notifications.index');
+
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
         ->name('notifications.read');
+
     Route::get('/health-education', [EducationalArticleController::class, 'index'])
         ->name('education.index');
+
     Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])
         ->name('education.show');
 });

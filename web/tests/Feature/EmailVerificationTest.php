@@ -362,4 +362,306 @@ public function test_registration_normalises_email_and_preserves_dots_and_plus_t
 }
 
 
+public function test_email_change_requires_the_correct_password(): void
+{
+    $user = $this->makeUser(verified: true);
+    $originalEmail = $user->email;
+
+    $this->actingAs($user)
+        ->from(route('profile.preferences.edit'))
+        ->post(route('profile.email.confirm-password'), [
+            'password' => 'WrongPassword123!',
+        ])
+        ->assertRedirect(route('profile.preferences.edit'))
+        ->assertSessionHasErrors(
+            ['password'],
+            null,
+            'emailPassword'
+        );
+
+    $this->assertSame($originalEmail, $user->fresh()->email);
+    $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    Notification::assertNothingSent();
+}
+
+public function test_email_change_rejects_another_accounts_address(): void
+{
+    $user = $this->makeUser(verified: true);
+    $otherUser = $this->makeUser(verified: true);
+    $originalEmail = $user->email;
+
+    $this->actingAs($user)
+        ->post(route('profile.email.confirm-password'), [
+            'password' => 'TestingOnly123!',
+        ])
+        ->assertRedirect(route('profile.preferences.edit'))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($user)
+        ->from(route('profile.preferences.edit'))
+        ->put(route('profile.email.update'), [
+            'email' => strtoupper($otherUser->email),
+        ])
+        ->assertRedirect(route('profile.preferences.edit'))
+        ->assertSessionHasErrors(
+            ['email'],
+            null,
+            'emailUpdate'
+        );
+
+    $this->assertSame($originalEmail, $user->fresh()->email);
+    $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    Notification::assertNothingSent();
+}
+
+public function test_unchanged_email_keeps_verification(): void
+{
+    $user = $this->makeUser(verified: true);
+    $originalEmail = $user->email;
+    $verifiedAt = $user->email_verified_at->toISOString();
+
+    $this->actingAs($user)
+        ->post(route('profile.email.confirm-password'), [
+            'password' => 'TestingOnly123!',
+        ])
+        ->assertRedirect(route('profile.preferences.edit'))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($user)
+        ->put(route('profile.email.update'), [
+            'email' => '  '.strtoupper($user->email).'  ',
+        ])
+        ->assertRedirect(route('profile.preferences.edit'))
+        ->assertSessionHas('status');
+
+    $this->assertSame($originalEmail, $user->fresh()->email);
+    $this->assertSame(
+        $verifiedAt,
+        $user->fresh()->email_verified_at->toISOString()
+    );
+
+    Notification::assertNothingSent();
+}
+
+public function test_email_change_requires_new_verification_and_preserves_preferences(): void
+{
+    $user = $this->makeUser(verified: true);
+    $user->refresh();
+    $originalId = $user->id;
+    $originalPassword = $user->getRawOriginal('password');
+    $originalFoodPattern = $user->food_pattern;
+    $originalMovementInterest = $user->movement_interest;
+    $originalReminders = $user->health_update_reminders_enabled;
+    $oldVerificationLink = $this->verificationUrl($user);
+
+    $this->actingAs($user)
+        ->post(route('profile.email.confirm-password'), [
+            'password' => 'TestingOnly123!',
+        ])
+        ->assertRedirect(route('profile.preferences.edit'))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($user)
+        ->put(route('profile.email.update'), [
+            'email' => '  Updated.Member+care@Example.COM  ',
+            'food_pattern' => 'unexpected-value',
+            'role' => 'admin',
+        ])
+        ->assertRedirect(route('verification.notice'));
+
+    $user->refresh();
+
+    $this->assertSame($originalId, $user->id);
+    $this->assertSame('updated.member+care@example.com', $user->email);
+    $this->assertNull($user->email_verified_at);
+    $this->assertSame('user', $user->role);
+    $this->assertSame(
+        $originalPassword,
+        $user->getRawOriginal('password')
+    );
+    $this->assertSame($originalFoodPattern, $user->food_pattern);
+    $this->assertSame($originalMovementInterest, $user->movement_interest);
+    $this->assertSame(
+        $originalReminders,
+        $user->health_update_reminders_enabled
+    );
+
+    $this->assertAuthenticatedAs($user);
+    $this->assertNull(session('profile.email_confirmation'));
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    Notification::assertCount(1);
+
+    $this->get(route('dashboard'))
+        ->assertRedirect(route('verification.notice'));
+
+    $this->get($oldVerificationLink)->assertForbidden();
+
+    $this->get($this->verificationUrl($user))
+        ->assertRedirect(route('dashboard'));
+
+    $this->assertTrue($user->fresh()->hasVerifiedEmail());
+}
+
+public function test_failed_email_change_notification_allows_resend(): void
+{
+    $user = $this->makeUser(verified: true);
+
+    Notification::shouldReceive('send')
+        ->once()
+        ->andThrow(new RuntimeException('Simulated delivery failure'));
+
+    $this->actingAs($user)
+        ->post(route('profile.email.confirm-password'), [
+            'password' => 'TestingOnly123!',
+        ])
+        ->assertRedirect(route('profile.preferences.edit'))
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($user)
+        ->put(route('profile.email.update'), [
+            'email' => 'retry-change@example.com',
+        ])
+        ->assertRedirect(route('verification.notice'))
+        ->assertSessionHas('verification_error');
+
+    $user->refresh();
+
+    $this->assertSame('retry-change@example.com', $user->email);
+    $this->assertFalse($user->hasVerifiedEmail());
+    $this->assertAuthenticatedAs($user);
+
+    Notification::fake();
+    $this->travel(61)->seconds();
+
+    $this->post(route('verification.send'))
+        ->assertRedirect(route('verification.notice'))
+        ->assertSessionHas('status');
+
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+}
+
+
+    public function test_email_update_cannot_bypass_password_confirmation(): void
+    {
+        $user = $this->makeUser(verified: true);
+        $originalEmail = $user->email;
+
+        $this->actingAs($user)
+            ->from(route('profile.preferences.edit'))
+            ->put(route('profile.email.update'), [
+                'email' => 'bypass@example.com',
+                'password' => 'TestingOnly123!',
+                'emailChangeUnlocked' => true,
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasErrors(['password'], null, 'emailPassword');
+
+        $this->assertSame($originalEmail, $user->fresh()->email);
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+        Notification::assertNothingSent();
+    }
+
+    public function test_password_confirmation_unlocks_the_profile_form(): void
+    {
+        $user = $this->makeUser(verified: true);
+
+        $this->actingAs($user)
+            ->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertViewHas('emailChangeUnlocked', false);
+
+        $this->post(route('profile.email.confirm-password'), [
+            'password' => 'TestingOnly123!',
+        ])->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasNoErrors();
+
+        $this->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertViewHas('emailChangeUnlocked', true);
+
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+        Notification::assertNothingSent();
+    }
+
+    public function test_email_confirmation_expires_after_five_minutes(): void
+    {
+        $user = $this->makeUser(verified: true);
+        $originalEmail = $user->email;
+
+        $this->actingAs($user)
+            ->post(route('profile.email.confirm-password'), [
+                'password' => 'TestingOnly123!',
+            ])->assertRedirect(route('profile.preferences.edit'));
+
+        $this->travel(300)->seconds();
+
+        $this->from(route('profile.preferences.edit'))
+            ->put(route('profile.email.update'), [
+                'email' => 'expired@example.com',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasErrors(['password'], null, 'emailPassword');
+
+        $this->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertViewHas('emailChangeUnlocked', false);
+
+        $this->assertSame($originalEmail, $user->fresh()->email);
+        Notification::assertNothingSent();
+    }
+
+    public function test_wrong_password_relocks_a_previously_unlocked_form(): void
+    {
+        $user = $this->makeUser(verified: true);
+        $originalEmail = $user->email;
+
+        $this->actingAs($user)
+            ->post(route('profile.email.confirm-password'), [
+                'password' => 'TestingOnly123!',
+            ])->assertRedirect(route('profile.preferences.edit'));
+
+        $this->from(route('profile.preferences.edit'))
+            ->post(route('profile.email.confirm-password'), [
+                'password' => 'WrongPassword123!',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasErrors(['password'], null, 'emailPassword');
+
+        $this->put(route('profile.email.update'), [
+            'email' => 'relocked@example.com',
+        ])->assertSessionHasErrors(['password'], null, 'emailPassword');
+
+        $this->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertViewHas('emailChangeUnlocked', false);
+
+        $this->assertSame($originalEmail, $user->fresh()->email);
+        Notification::assertNothingSent();
+    }
+
+    public function test_password_confirmation_attempts_are_throttled(): void
+    {
+        $user = $this->makeUser(verified: true);
+        $this->actingAs($user);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->from(route('profile.preferences.edit'))
+                ->post(route('profile.email.confirm-password'), [
+                    'password' => 'WrongPassword123!',
+                ])
+                ->assertSessionHasErrors(['password'], null, 'emailPassword');
+        }
+
+        $this->post(route('profile.email.confirm-password'), [
+            'password' => 'TestingOnly123!',
+        ])->assertStatus(429);
+
+        $this->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertViewHas('emailChangeUnlocked', false);
+
+        Notification::assertNothingSent();
+    }
+
 }
