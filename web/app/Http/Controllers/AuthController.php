@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Rules\NewPasswordRequirements;
 use App\Rules\UniqueNormalizedEmail;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -11,7 +12,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -44,9 +44,12 @@ class AuthController extends Controller
             ],
             'password' => [
                 'required',
+                'string',
                 'confirmed',
-                Password::min(8),
+                new NewPasswordRequirements(),
             ],
+        ], [
+            'password.confirmed' => 'Your password confirmation does not match.',
         ]);
 
         try {

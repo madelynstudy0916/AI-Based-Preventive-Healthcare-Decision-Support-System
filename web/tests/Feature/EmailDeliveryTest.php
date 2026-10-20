@@ -137,24 +137,24 @@ class EmailDeliveryTest extends TestCase
         $this->post(route('password.store'), [
             'email' => $user->email,
             'token' => $token,
-            'password' => 'new-strong-password',
-            'password_confirmation' => 'new-strong-password',
+            'password' => 'ResetPass456!',
+            'password_confirmation' => 'ResetPass456!',
         ])->assertRedirect(route('login'));
 
-        $this->assertTrue(Hash::check('new-strong-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('ResetPass456!', $user->fresh()->password));
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
 
         $this->from(route('password.reset', ['token' => $token, 'email' => $user->email]))
             ->post(route('password.store'), [
                 'email' => $user->email,
                 'token' => $token,
-                'password' => 'another-strong-password',
-                'password_confirmation' => 'another-strong-password',
+                'password' => 'AnotherPass456!',
+                'password_confirmation' => 'AnotherPass456!',
             ])
             ->assertRedirect(route('password.reset', ['token' => $token, 'email' => $user->email]))
             ->assertSessionHasErrors('email');
 
-        $this->assertTrue(Hash::check('new-strong-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('ResetPass456!', $user->fresh()->password));
     }
 
     public function test_password_reset_token_expiry_uses_the_brokers_configured_lifetime(): void
@@ -175,15 +175,15 @@ class EmailDeliveryTest extends TestCase
                 ->post(route('password.store'), [
                     'email' => $user->email,
                     'token' => $token,
-                    'password' => 'new-strong-password',
-                    'password_confirmation' => 'new-strong-password',
+                    'password' => 'ResetPass456!',
+                    'password_confirmation' => 'ResetPass456!',
                 ])
                 ->assertSessionHasErrors('email');
         } finally {
             Carbon::setTestNow();
         }
 
-        $this->assertFalse(Hash::check('new-strong-password', $user->fresh()->password));
+        $this->assertFalse(Hash::check('ResetPass456!', $user->fresh()->password));
     }
 
     private function predictionResponse(float $probability): array

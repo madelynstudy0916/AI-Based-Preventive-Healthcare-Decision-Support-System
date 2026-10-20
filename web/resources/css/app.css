@@ -320,6 +320,24 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .auth-shell form > label:not(:first-child) { margin-top: var(--cp-space-3); }
 .auth-shell .remember-row { display: flex; align-items: center; gap: var(--cp-space-2); margin-top: var(--cp-space-3); }
 .auth-shell .remember-row input { width: 1.25rem; height: 1.25rem; }
+.password-policy { display: grid; gap: var(--cp-space-2); }
+.password-progress-label, .password-progress-text { margin: 0; font-size: .875rem; font-weight: 650; }
+.password-progress-track { height: .625rem; overflow: hidden; border-radius: 999px; background: #e6e9e7; }
+.password-progress-fill {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background-color: transparent;
+    transition: width .2s ease, background-color .2s ease;
+}
+.password-requirements { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
+.password-requirements li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr) auto; align-items: start; gap: var(--cp-space-2); }
+.password-requirement-icon { color: var(--cp-danger); font-weight: 800; }
+.password-requirements [data-met="true"] .password-requirement-icon,
+.password-requirements [data-met="true"] .password-requirement-status { color: var(--cp-success); }
+.password-requirements [data-met="false"] .password-requirement-status { color: var(--cp-danger); }
+.password-requirement-status { font-weight: 700; white-space: nowrap; }
+.password-confirmation-message { margin: 0; }
 
 .sr-only {
     position: absolute !important;
