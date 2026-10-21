@@ -664,4 +664,39 @@ public function test_failed_email_change_notification_allows_resend(): void
         Notification::assertNothingSent();
     }
 
+
+    public function test_database_rejects_normalised_duplicate_emails(): void
+{
+    $user = $this->makeUser();
+
+    foreach ([
+        strtoupper($user->email),
+        '  '.$user->email.'  ',
+    ] as $duplicateEmail) {
+        $rejected = false;
+
+        try {
+            \Illuminate\Support\Facades\DB::table('users')->insert([
+                'name' => 'Duplicate Test',
+                'email' => $duplicateEmail,
+                'password' => $user->getRawOriginal('password'),
+                'role' => 'user',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (
+            \Illuminate\Database\UniqueConstraintViolationException $exception
+        ) {
+            $rejected = true;
+        }
+
+        $this->assertTrue(
+            $rejected,
+            'The database should reject a normalised duplicate email.'
+        );
+    }
+
+    $this->assertDatabaseCount('users', 1);
+}
+
 }
