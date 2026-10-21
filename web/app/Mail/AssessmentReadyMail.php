@@ -14,7 +14,6 @@ class AssessmentReadyMail extends Mailable
 
     public function __construct(
         public readonly string $reportUrl,
-        public readonly bool $includesAlert,
     ) {}
 
     public function envelope(): Envelope

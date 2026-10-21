@@ -3,52 +3,55 @@
 namespace App\Services;
 
 use App\Models\HealthRecord;
+use App\Models\PredictionResult;
 use App\Models\User;
 
 class AssessmentNotificationService
 {
-    public function assessmentCompleted(User $user, HealthRecord $record): bool
-    {
-        $actionUrl = route('health-reports.index', [
-            'start_date' => $record->assessment_date->toDateString(),
-            'end_date' => $record->assessment_date->toDateString(),
-        ]);
-
-        return $this->createOnce($user, $record, 'assessment_completed', "assessment-completed:{$record->id}", [
-            'title' => 'Assessment completed',
-            'message' => 'Your health assessment has been saved. Open your report to review its result.',
-            'action_url' => $actionUrl,
-            'data' => ['health_record_id' => $record->id],
-        ]);
-    }
-
-    public function higherEstimatedLikelihood(
-        User $user,
-        HealthRecord $record,
-        float $probability,
+    public function assessmentCompleted(
+        PredictionResult $prediction,
+        bool $includesAlert,
         float $threshold,
     ): bool {
+        $record = $prediction->healthRecord;
+        $user = $prediction->user;
         $actionUrl = route('health-reports.index', [
             'start_date' => $record->assessment_date->toDateString(),
             'end_date' => $record->assessment_date->toDateString(),
         ]);
 
-        return $this->createOnce($user, $record, 'higher_estimated_likelihood', "higher-likelihood:{$record->id}", [
-            'title' => 'Higher estimated likelihood alert',
-            'message' => 'This alert appeared because this assessment’s prototype model score met the training-selected threshold for the Pima dataset’s positive outcome. This is not a diagnosis or a clinically validated risk category. Consider discussing the result with a qualified healthcare professional.',
-            'action_url' => $actionUrl,
-            'data' => [
-                'health_record_id' => $record->id,
-                'probability' => $probability,
-                'threshold' => $threshold,
+        $message = $includesAlert
+            ? 'This alert appeared because this assessment’s prototype model score met the training-selected threshold for the Pima dataset’s positive outcome. This is not a diagnosis or a clinically validated risk category. Consider discussing the result with a qualified healthcare professional.'
+            : 'Your health assessment has been saved. Open your report to review its result.';
+
+        return $this->createOnce(
+            $user,
+            $record,
+            $prediction,
+            'assessment_completed',
+            "assessment-completed:{$prediction->id}",
+            [
+                'title' => $includesAlert
+                    ? 'Assessment completed: higher estimated likelihood alert'
+                    : 'Assessment completed',
+                'message' => $message,
+                'action_url' => $actionUrl,
+                'data' => [
+                    'health_record_id' => $record->id,
+                    'prediction_result_id' => $prediction->id,
+                    'higher_estimated_likelihood' => $includesAlert,
+                    'probability' => $includesAlert ? $prediction->probability_of_outcome_1 : null,
+                    'threshold' => $includesAlert ? $threshold : null,
+                ],
             ],
-        ]);
+        );
     }
 
     public function reminder(User $user, HealthRecord $lastRecord, int $intervalNumber, int $intervalDays): bool
     {
         return $this->createOnce(
             $user,
+            null,
             null,
             'health_update_reminder',
             "health-update-reminder:{$lastRecord->id}:{$intervalNumber}",
@@ -68,6 +71,7 @@ class AssessmentNotificationService
     private function createOnce(
         User $user,
         ?HealthRecord $record,
+        ?PredictionResult $prediction,
         string $type,
         string $key,
         array $attributes,
@@ -76,6 +80,7 @@ class AssessmentNotificationService
             ['deduplication_key' => $key],
             [
                 'health_record_id' => $record?->id,
+                'prediction_result_id' => $prediction?->id,
                 'type' => $type,
                 ...$attributes,
             ],

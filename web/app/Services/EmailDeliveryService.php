@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Mail\AssessmentReadyMail;
 use App\Mail\HealthUpdateReminderMail;
-use App\Models\HealthRecord;
 use App\Models\PredictionResult;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -15,11 +14,10 @@ use Throwable;
 class EmailDeliveryService
 {
     public function assessmentReady(
-        User $user,
-        HealthRecord $record,
         PredictionResult $prediction,
-        bool $includesAlert,
     ): void {
+        $user = $prediction->user;
+        $record = $prediction->healthRecord;
         $attemptedAt = now();
 
         try {
@@ -48,7 +46,7 @@ class EmailDeliveryService
                 'start_date' => $record->assessment_date->toDateString(),
                 'end_date' => $record->assessment_date->toDateString(),
             ]);
-            Mail::to($user->email)->send(new AssessmentReadyMail($reportUrl, $includesAlert));
+            Mail::to($user->email)->send(new AssessmentReadyMail($reportUrl));
 
             DB::table('assessment_email_deliveries')
                 ->where('prediction_result_id', $prediction->id)

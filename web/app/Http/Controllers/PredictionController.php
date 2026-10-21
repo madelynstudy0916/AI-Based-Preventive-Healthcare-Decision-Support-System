@@ -154,18 +154,15 @@ class PredictionController extends Controller
         $version = config('services.ml_api.model_version');
         $user = $request->user();
 
-        $assessment = DB::transaction(function () use (
+        $predictionResult = DB::transaction(function () use (
             $user,
             $measurements,
             $selectedModel,
             $outcome,
             $probability,
-            $threshold,
-            $alertsEligible,
             $assessmentDate,
             $measuredAt,
             $version,
-            $notifications,
         ) {
             $record = $user->healthRecords()->create([
                 ...$measurements,
@@ -182,33 +179,26 @@ class PredictionController extends Controller
                 'probability_of_outcome_1' => $probability,
             ]);
 
-            $notifications->assessmentCompleted($user, $record);
-            $includesAlert = $alertsEligible && $probability >= $threshold;
-            if ($includesAlert) {
-                $notifications->higherEstimatedLikelihood($user, $record, $probability, $threshold);
-            }
-
-            return [
-                'record' => $record,
-                'prediction' => $prediction,
-            ];
+            return $prediction;
         });
-        $record = $assessment['record'];
 
-        $emailDelivery->assessmentReady(
-            $user,
-            $record,
-            $assessment['prediction'],
-            $alertsEligible && $probability >= $threshold,
-        );
+        DB::afterCommit(function () use (
+            $predictionResult,
+            $threshold,
+            $alertsEligible,
+            $notifications,
+            $emailDelivery,
+        ): void {
+            $includesAlert = $alertsEligible
+                && $predictionResult->probability_of_outcome_1 >= $threshold;
 
-        return view('prediction', [
-            'result' => [
-                'outcome' => $outcome,
-                'probability' => round($probability * 100, 1),
-                'higher_estimated_likelihood' => $alertsEligible && $probability >= $threshold,
-            ],
-            'record' => $record,
+            $notifications->assessmentCompleted($predictionResult, $includesAlert, $threshold);
+            $emailDelivery->assessmentReady($predictionResult);
+        });
+
+        return redirect()->route('health-reports.index', [
+            'start_date' => $predictionResult->assessment_date->toDateString(),
+            'end_date' => $predictionResult->assessment_date->toDateString(),
         ]);
     }
 }
