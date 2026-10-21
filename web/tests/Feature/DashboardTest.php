@@ -4,11 +4,18 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Mail::fake();
+    }
 
     private function createAssessment(
         User $user,
@@ -85,7 +92,7 @@ class DashboardTest extends TestCase
         ]))
             ->assertOk()
             ->assertSee('At least two different measurement times in the selected range are needed to draw visual trends')
-            ->assertSee('2026-06-12')
+            ->assertSee('12 Jun 2026, 10:30:00 PM MYT')
             ->assertDontSee('2026-05-02')
             ->assertDontSee('117.0 mg/dL');
     }
@@ -129,10 +136,10 @@ class DashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Glucose over assessment dates')
-            ->assertSee('06-12 10:00')
-            ->assertSee('06-12 14:30')
-            ->assertSee('2026-06-12 10:00')
-            ->assertSee('2026-06-12 14:30')
+            ->assertSee('06-12 18:00')
+            ->assertSee('06-12 22:30')
+            ->assertSee('2026-06-12 18:00')
+            ->assertSee('2026-06-12 22:30')
             ->assertDontSee('At least two different measurement times');
     }
 
@@ -146,5 +153,25 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertSee('At least two different measurement times in the selected range are needed to draw visual trends')
             ->assertDontSee('Glucose over assessment dates');
+    }
+
+    public function test_dashboard_filter_includes_the_full_malaysia_day_at_month_boundary(): void
+    {
+        $user = User::factory()->create();
+        $this->createAssessment($user, '2026-06-29 15:59:59', 111);
+        $this->createAssessment($user, '2026-06-29 16:00:00', 122);
+        $this->createAssessment($user, '2026-06-30 15:59:59', 133);
+        $this->createAssessment($user, '2026-06-30 16:00:00', 144);
+
+        $this->actingAs($user)
+            ->get(route('dashboard', [
+                'start_date' => '2026-06-30',
+                'end_date' => '2026-06-30',
+            ]))
+            ->assertOk()
+            ->assertSee('>122</td>', false)
+            ->assertSee('>133</td>', false)
+            ->assertDontSee('>111</td>', false)
+            ->assertDontSee('>144</td>', false);
     }
 }

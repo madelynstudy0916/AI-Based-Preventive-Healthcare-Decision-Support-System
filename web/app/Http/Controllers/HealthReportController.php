@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\ModelSelection;
+use App\Support\DisplayTime;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -72,8 +73,8 @@ class HealthReportController extends Controller
                         ->where('user_id', $user->id)
                         ->where('model_name', $selectedModel),
                 ])
-                ->whereDate('assessment_date', '>=', $startDate)
-                ->whereDate('assessment_date', '<=', $endDate)
+                ->where('assessment_date', '>=', DisplayTime::localDayStartUtc($startDate))
+                ->where('assessment_date', '<', DisplayTime::localDayEndExclusiveUtc($endDate))
                 ->orderBy('assessment_date')
                 ->orderBy('id')
                 ->get();
@@ -84,7 +85,7 @@ class HealthReportController extends Controller
             'startDate' => $startDate,
             'endDate' => $endDate,
             'hasDateRange' => $hasDateRange,
-            'generatedAt' => now('Asia/Kuala_Lumpur'),
+            'generatedAt' => now(),
             'isDemoAccount' => $request->user()->email === User::DEMO_ACCOUNT_EMAIL,
         ];
     }

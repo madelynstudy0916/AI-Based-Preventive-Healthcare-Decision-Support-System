@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\AssessmentReadyMail;
 use App\Models\User;
 use App\Services\EmailDeliveryService;
+use App\Support\DisplayTime;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -47,8 +48,8 @@ class EmailDeliveryTest extends TestCase
         $record = $user->healthRecords()->firstOrFail();
         $prediction = $record->predictionResults()->firstOrFail();
         $expectedReportUrl = route('health-reports.index', [
-            'start_date' => $record->assessment_date->toDateString(),
-            'end_date' => $record->assessment_date->toDateString(),
+            'start_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
+            'end_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
         ]);
 
         Mail::assertSent(AssessmentReadyMail::class, fn ($mail) => $mail->hasTo($user->email)

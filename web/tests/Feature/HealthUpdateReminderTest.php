@@ -263,6 +263,7 @@ class HealthUpdateReminderTest extends TestCase
             'probability_of_outcome_1' => 0.8,
         ]);
 
+        Carbon::setTestNow(Carbon::parse('2026-10-21 14:27:00', 'UTC'));
         $this->actingAs($user)
             ->get(route('health-records.create'))
             ->assertOk()
@@ -271,6 +272,7 @@ class HealthUpdateReminderTest extends TestCase
 
         $this->post(route('health-records.store'), [
             'glucose' => '101',
+            'measured_at' => '2026-10-21T22:27',
         ])->assertRedirect(route('health-records.create'));
 
         $this->assertDatabaseCount('health_records', 2);
@@ -278,7 +280,7 @@ class HealthUpdateReminderTest extends TestCase
             'user_id' => $user->id,
             'glucose' => 101,
             'bmi' => null,
-            'measured_at' => null,
+            'measured_at' => '2026-10-21 14:27:00',
         ]);
         $this->assertDatabaseCount('prediction_results', 1);
         $this->assertSame(
@@ -294,6 +296,8 @@ class HealthUpdateReminderTest extends TestCase
         $this->actingAs($admin)
             ->get(route('health-records.create'))
             ->assertRedirect(route('admin.dashboard'));
+
+        Carbon::setTestNow();
     }
 
     public function test_reminder_migration_allows_partial_values_and_preserves_measured_at_definition(): void
