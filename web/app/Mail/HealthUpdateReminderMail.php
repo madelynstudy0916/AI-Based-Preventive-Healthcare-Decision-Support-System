@@ -12,7 +12,7 @@ class HealthUpdateReminderMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public readonly string $signInUrl) {}
+    public function __construct(public readonly string $recordEntryUrl) {}
 
     public function envelope(): Envelope
     {

@@ -1,8 +1,8 @@
 A reminder from CarePulse
 
-When you are ready, sign in to CarePulse to update your health information. You can add an update whenever appropriate.
+When convenient, review your saved health information and add any updates available to you. You do not need to obtain new tests to respond to this reminder.
 
-Sign in to CarePulse:
-{{ $signInUrl }}
+Review or update health information:
+{{ $recordEntryUrl }}
 
 This message relates to your CarePulse account. It does not replace advice from a qualified healthcare professional.

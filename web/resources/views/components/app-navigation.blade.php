@@ -4,6 +4,7 @@
         @foreach ([
             'dashboard' => ['Dashboard', route('dashboard')],
             'prediction.create' => ['New assessment', route('prediction.create')],
+            'health-records.create' => ['Add health update', route('health-records.create')],
             'health-records.index' => ['Health records', route('health-records.index')],
             'health-reports.index' => ['Reports', route('health-reports.index')],
             'education.index' => ['Education', route('education.index')],

@@ -132,29 +132,29 @@ class NotificationTest extends TestCase
 
         try {
             $this->artisan('health-reminders:send')
-                ->expectsOutput('Created 1 health-update reminder(s).')
+                ->expectsOutput('Processed 1 due health-update reminder cycle(s).')
                 ->assertExitCode(0);
             $this->artisan('health-reminders:send')
-                ->expectsOutput('Created 0 health-update reminder(s).')
+                ->expectsOutput('Processed 1 due health-update reminder cycle(s).')
                 ->assertExitCode(0);
             $this->assertDatabaseCount('in_app_notifications', 1);
             $this->assertDatabaseHas('in_app_notifications', [
                 'user_id' => $user->id,
                 'health_record_id' => null,
                 'type' => 'health_update_reminder',
-                'deduplication_key' => "health-update-reminder:{$record->id}:1",
+                'deduplication_key' => "health-update-reminder:{$record->id}:30:1",
             ]);
             Mail::assertSent(HealthUpdateReminderMail::class, fn ($mail) => $mail->hasTo($user->email)
-                && $mail->signInUrl === route('login'));
+                && $mail->recordEntryUrl === route('health-records.create'));
             Mail::assertSentTimes(HealthUpdateReminderMail::class, 1);
 
             Carbon::setTestNow($now->copy()->addDays(30));
             $this->artisan('health-reminders:send')
-                ->expectsOutput('Created 1 health-update reminder(s).')
+                ->expectsOutput('Processed 1 due health-update reminder cycle(s).')
                 ->assertExitCode(0);
             $this->assertDatabaseCount('in_app_notifications', 2);
             $this->assertDatabaseHas('in_app_notifications', [
-                'deduplication_key' => "health-update-reminder:{$record->id}:2",
+                'deduplication_key' => "health-update-reminder:{$record->id}:30:2",
             ]);
             Mail::assertSentTimes(HealthUpdateReminderMail::class, 2);
         } finally {
@@ -162,21 +162,23 @@ class NotificationTest extends TestCase
         }
     }
 
-    public function test_disabled_reminders_are_not_created_and_interval_is_configurable(): void
+    public function test_disabled_reminders_are_not_created_and_interval_is_user_selected(): void
     {
         Mail::fake();
         $user = User::factory()->create(['health_update_reminders_enabled' => false]);
         $now = Carbon::parse('2026-10-14 12:00:00');
         Carbon::setTestNow($now->copy()->subDays(9));
         $this->createRecord($user);
-        $enabledUser = User::factory()->create(['health_update_reminders_enabled' => true]);
+        $enabledUser = User::factory()->create([
+            'health_update_reminders_enabled' => true,
+            'health_update_reminder_interval_days' => 7,
+        ]);
         $this->createRecord($enabledUser);
         Carbon::setTestNow($now);
-        config(['health_reminders.interval_days' => 7]);
 
         try {
             $this->artisan('health-reminders:send')
-                ->expectsOutput('Created 1 health-update reminder(s).')
+                ->expectsOutput('Processed 1 due health-update reminder cycle(s).')
                 ->assertExitCode(0);
             $this->assertDatabaseCount('in_app_notifications', 1);
             $this->assertDatabaseHas('in_app_notifications', [
@@ -198,6 +200,7 @@ class NotificationTest extends TestCase
     {
         return $user->healthRecords()->create([
             'assessment_date' => now(),
+            'health_information_submitted_at' => now(),
             'measured_at' => now(),
             ...array_diff_key(self::MEASUREMENTS, ['measured_at' => true]),
         ]);

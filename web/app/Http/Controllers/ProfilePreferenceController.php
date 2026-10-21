@@ -47,6 +47,12 @@ class ProfilePreferenceController extends Controller
                 Rule::in(array_keys(User::MOVEMENT_INTERESTS)),
             ],
             'health_update_reminders_enabled' => ['sometimes', 'boolean'],
+            'health_update_reminder_interval_days' => [
+                'sometimes',
+                'required',
+                'integer',
+                Rule::in(User::HEALTH_UPDATE_REMINDER_INTERVALS),
+            ],
         ]);
 
         $request->user()->update($validated);
@@ -70,8 +76,7 @@ class ProfilePreferenceController extends Controller
             ],
         ], [
             'password.required' => 'Enter your current CarePulse password.',
-            'password.current_password' =>
-                'Your current password is incorrect. Confirm the correct password before changing your email address.',
+            'password.current_password' => 'Your current password is incorrect. Confirm the correct password before changing your email address.',
         ]);
 
         $request->session()->regenerate();
@@ -98,8 +103,7 @@ class ProfilePreferenceController extends Controller
     {
         if (! $this->emailChangeIsConfirmed($request)) {
             throw ValidationException::withMessages([
-                'password' =>
-                    'Confirm your current CarePulse password first. Confirmation expires after five minutes.',
+                'password' => 'Confirm your current CarePulse password first. Confirmation expires after five minutes.',
             ])->errorBag('emailPassword');
         }
 
@@ -148,8 +152,7 @@ class ProfilePreferenceController extends Controller
             }
 
             throw ValidationException::withMessages([
-                'email' =>
-                    'This email address is already registered. Please use another address.',
+                'email' => 'This email address is already registered. Please use another address.',
             ])->errorBag('emailUpdate');
         }
 

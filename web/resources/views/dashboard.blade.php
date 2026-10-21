@@ -213,14 +213,14 @@
                         @endphp
                         <tr>
                             <th scope="row">{{ $record->measured_at?->format('Y-m-d H:i:s') ?? $record->assessment_date->format('Y-m-d H:i:s') }}</th>
-                            <td>{{ $record->pregnancies }}</td>
-                            <td>{{ $record->glucose }}</td>
-                            <td>{{ $record->blood_pressure }}</td>
-                            <td>{{ $record->skin_thickness }}</td>
-                            <td>{{ $record->insulin }}</td>
-                            <td>{{ $record->bmi }}</td>
-                            <td>{{ $record->diabetes_pedigree_function }}</td>
-                            <td>{{ $record->age }}</td>
+                            <td>{{ $record->pregnancies ?? 'Not provided' }}</td>
+                            <td>{{ $record->glucose ?? 'Not provided' }}</td>
+                            <td>{{ $record->blood_pressure ?? 'Not provided' }}</td>
+                            <td>{{ $record->skin_thickness ?? 'Not provided' }}</td>
+                            <td>{{ $record->insulin ?? 'Not provided' }}</td>
+                            <td>{{ $record->bmi ?? 'Not provided' }}</td>
+                            <td>{{ $record->diabetes_pedigree_function ?? 'Not provided' }}</td>
+                            <td>{{ $record->age ?? 'Not provided' }}</td>
                             <td>
                                 @if ($result)
                                     Outcome {{ $result->predicted_outcome }} · {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%

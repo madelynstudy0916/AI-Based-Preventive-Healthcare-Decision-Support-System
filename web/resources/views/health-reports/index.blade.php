@@ -88,14 +88,14 @@
         <section class="panel" aria-labelledby="report-summary-heading">
             <div class="section-heading">
                 <h2 id="report-summary-heading">Assessment summary</h2>
-                <span>{{ $startDate }} to {{ $endDate }} · {{ $records->count() }} assessment(s)</span>
+                <span>{{ $startDate }} to {{ $endDate }} · {{ $records->count() }} health record(s)</span>
             </div>
             <p class="muted">The selected-model output is an experimental classification estimate for Pima dataset outcome class 1, not a medically validated personal risk percentage.</p>
         </section>
 
         @forelse ($records as $record)
             <article class="record">
-                <h2>Assessment {{ $record->assessment_date->format('M j, Y g:i A') }}</h2>
+                <h2>{{ $record->predictionResults->isEmpty() ? 'Health information update' : 'Assessment' }} {{ $record->assessment_date->format('M j, Y g:i A') }}</h2>
                 <p class="muted">Measured {{ $record->measured_at?->format('M j, Y g:i A') ?? $record->assessment_date->format('M j, Y g:i A') }}</p>
                 @if ($isDemoAccount)
                     <p class="notice"><strong>Test/demo record:</strong> This assessment belongs to the seeded demo account.</p>
@@ -112,7 +112,7 @@
                         'Diabetes pedigree function (unit not specified)' => 'diabetes_pedigree_function',
                         'Age (years)' => 'age',
                     ] as $label => $field)
-                        <div class="measurement"><strong>{{ $label }}:</strong> {{ $record->{$field} }}</div>
+                        <div class="measurement"><strong>{{ $label }}:</strong> {{ $record->{$field} ?? 'Not provided' }}</div>
                     @endforeach
                 </div>
 

@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +11,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'food_pattern', 'movement_interest', 'health_update_reminders_enabled'])]
+#[Fillable([
+    'name',
+    'email',
+    'password',
+    'food_pattern',
+    'movement_interest',
+    'health_update_reminders_enabled',
+    'health_update_reminder_interval_days',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
@@ -34,6 +42,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'gardening' => 'Gardening',
     ];
 
+    public const HEALTH_UPDATE_REMINDER_INTERVALS = [7, 14, 30];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
@@ -50,6 +60,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'food_pattern' => 'string',
             'movement_interest' => 'string',
             'health_update_reminders_enabled' => 'boolean',
+            'health_update_reminder_interval_days' => 'integer',
         ];
     }
 

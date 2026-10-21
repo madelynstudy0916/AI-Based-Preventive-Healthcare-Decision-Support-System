@@ -297,13 +297,15 @@ class PredictionTest extends TestCase
 
     public function test_registration_and_logout_use_the_existing_user_identity(): void
     {
+        Mail::fake();
+
         $this->post(route('register.store'), [
             'name' => 'Shared User',
             'email' => 'shared@example.test',
-            'password' => 'strong-password',
-            'password_confirmation' => 'strong-password',
+            'password' => 'Strong-password1!',
+            'password_confirmation' => 'Strong-password1!',
             'role' => 'admin',
-        ])->assertRedirect(route('prediction.create'));
+        ])->assertRedirect(route('verification.notice'));
 
         $user = User::where('email', 'shared@example.test')->firstOrFail();
         $this->assertAuthenticatedAs($user);

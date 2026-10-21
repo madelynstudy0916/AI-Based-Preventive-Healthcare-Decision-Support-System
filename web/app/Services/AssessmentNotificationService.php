@@ -54,11 +54,11 @@ class AssessmentNotificationService
             null,
             null,
             'health_update_reminder',
-            "health-update-reminder:{$lastRecord->id}:{$intervalNumber}",
+            "health-update-reminder:{$lastRecord->id}:{$intervalDays}:{$intervalNumber}",
             [
                 'title' => 'Health update reminder',
-                'message' => "It has been {$intervalDays} days since your last saved health record. You can add an update whenever appropriate.",
-                'action_url' => route('prediction.create'),
+                'message' => 'Review your saved health information and add any updates available to you. No new tests are required.',
+                'action_url' => route('health-records.create'),
                 'data' => [
                     'last_health_record_id' => $lastRecord->id,
                     'interval_number' => $intervalNumber,

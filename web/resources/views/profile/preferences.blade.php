@@ -42,10 +42,10 @@
     </p>
 
     <aside class="notice">
-        Food and activity preferences are used only to select published
-        general education articles. Health-update reminders are in-app
-        only, can be turned off below, and are due after the configured
-        interval without a new saved health record.
+        Food and activity preferences are used only to select published general education articles.
+        Health-update reminders are optional
+        and are sent in-app and by email after your selected interval
+        without a new saved health record.
     </aside>
 
     @if (session('status'))
@@ -101,10 +101,26 @@
         >
 
         <span id="reminder-description">
-            Send an in-app reminder after
-            {{ config('health_reminders.interval_days') }}
-            days without a new saved health record.
+            Notify me after this many days without a new saved health record:
         </span>
+
+        <label for="health_update_reminder_interval_days">Reminder interval</label>
+        <select
+            id="health_update_reminder_interval_days"
+            name="health_update_reminder_interval_days"
+            aria-describedby="reminder-description"
+        >
+            @foreach (\App\Models\User::HEALTH_UPDATE_REMINDER_INTERVALS as $days)
+                <option
+                    value="{{ $days }}"
+                    @selected((int) old('health_update_reminder_interval_days', $user->health_update_reminder_interval_days ?? 30) === $days)
+                >{{ $days }} days</option>
+            @endforeach
+        </select>
+
+        @error('health_update_reminder_interval_days')
+            <p class="error">{{ $message }}</p>
+        @enderror
 
         @error('health_update_reminders_enabled')
             <p class="error">{{ $message }}</p>

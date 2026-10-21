@@ -1,8 +1,6 @@
 <?php
 
-use App\Models\User;
-use App\Services\AssessmentNotificationService;
-use App\Services\EmailDeliveryService;
+use App\Services\HealthUpdateReminderService;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -12,59 +10,53 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('health-reminders:send', function () {
-    $intervalDays = (int) config('health_reminders.interval_days');
-    if ($intervalDays < 1) {
-        $this->error('HEALTH_UPDATE_REMINDER_INTERVAL_DAYS must be a positive integer.');
+Artisan::command('health-reminders:send {--user= : Restrict delivery to this user ID}', function (HealthUpdateReminderService $reminders) {
+    $userId = $this->option('user');
+    if ($userId !== null && (filter_var($userId, FILTER_VALIDATE_INT) === false || (int) $userId < 1)) {
+        $this->error('The --user option must be a positive integer.');
 
         return Command::FAILURE;
     }
 
-    $now = now();
-    $cutoff = $now->copy()->subDays($intervalDays);
-    $created = 0;
-    $notifications = app(AssessmentNotificationService::class);
-    $emailDelivery = app(EmailDeliveryService::class);
-
-    User::query()
-        ->where('health_update_reminders_enabled', true)
-        ->whereHas('healthRecords')
-        ->chunkById(100, function ($users) use (
-            $now,
-            $cutoff,
-            $intervalDays,
-            $notifications,
-            $emailDelivery,
-            &$created,
-        ): void {
-            foreach ($users as $user) {
-                $lastRecord = $user->healthRecords()
-                    ->latest('created_at')
-                    ->latest('id')
-                    ->first();
-
-                if ($lastRecord === null || $lastRecord->created_at->gt($cutoff)) {
-                    continue;
-                }
-
-                $intervalNumber = (int) floor(
-                    $lastRecord->created_at->diffInDays($now) / $intervalDays
-                );
-                if ($intervalNumber >= 1 && $notifications->reminder(
-                    $user,
-                    $lastRecord,
-                    $intervalNumber,
-                    $intervalDays,
-                )) {
-                    $created++;
-                    $emailDelivery->healthUpdateReminder($user);
-                }
-            }
-        });
-
-    $this->info("Created {$created} health-update reminder(s).");
+    $processed = $reminders->processDueReminders(
+        userId: $userId === null ? null : (int) $userId,
+    );
+    $this->info("Processed {$processed} due health-update reminder cycle(s).");
 
     return Command::SUCCESS;
-})->purpose('Create due in-app health-update reminders');
+})->purpose('Deliver due health-update reminders');
 
-Schedule::command('health-reminders:send')->daily();
+Artisan::command('health-reminders:dry-run {--user= : Restrict the listing to this user ID}', function (HealthUpdateReminderService $reminders) {
+    $userId = $this->option('user');
+    if ($userId !== null && (filter_var($userId, FILTER_VALIDATE_INT) === false || (int) $userId < 1)) {
+        $this->error('The --user option must be a positive integer.');
+
+        return Command::FAILURE;
+    }
+
+    $due = $reminders->dueReminders(userId: $userId === null ? null : (int) $userId);
+
+    if ($due->isEmpty()) {
+        $this->info('No health-update reminders are due.');
+
+        return Command::SUCCESS;
+    }
+
+    $this->table(
+        ['User ID', 'Health record ID', 'Interval (days)', 'Cycle', 'Due at'],
+        $due->map(fn (array $reminder): array => [
+            $reminder['user']->id,
+            $reminder['record']->id,
+            $reminder['interval_days'],
+            $reminder['cycle'],
+            $reminder['due_at']->toDateTimeString(),
+        ])->all(),
+    );
+
+    return Command::SUCCESS;
+})->purpose('List due health-update reminders without delivering them');
+
+Schedule::command('health-reminders:send')
+    ->dailyAt('08:00')
+    ->timezone('Asia/Kuala_Lumpur')
+    ->withoutOverlapping();

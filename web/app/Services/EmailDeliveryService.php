@@ -72,13 +72,8 @@ class EmailDeliveryService
 
     public function healthUpdateReminder(User $user): void
     {
-        try {
-            Mail::to($user->email)->send(new HealthUpdateReminderMail(route('login')));
-        } catch (Throwable $exception) {
-            Log::warning('Health-update reminder email delivery failed.', [
-                'user_id' => $user->id,
-                'exception' => $exception::class,
-            ]);
-        }
+        Mail::to($user->email)->send(
+            new HealthUpdateReminderMail(route('health-records.create'))
+        );
     }
 }

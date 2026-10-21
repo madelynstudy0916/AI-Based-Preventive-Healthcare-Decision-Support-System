@@ -164,10 +164,19 @@ class PredictionController extends Controller
             $measuredAt,
             $version,
         ) {
+            $existingRecord = $user->healthRecords()
+                ->where('measured_at', $measuredAt)
+                ->where($measurements)
+                ->orderBy('health_information_submitted_at')
+                ->orderBy('id')
+                ->first();
+
             $record = $user->healthRecords()->create([
                 ...$measurements,
                 'assessment_date' => $assessmentDate,
                 'measured_at' => $measuredAt,
+                'health_information_submitted_at' => $existingRecord?->health_information_submitted_at
+                    ?? $assessmentDate,
             ]);
 
             $prediction = $user->predictionResults()->create([

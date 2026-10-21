@@ -34,7 +34,7 @@ class HealthReportTest extends TestCase
             ]))
             ->assertOk()
             ->assertSee('2026-06-01 to 2026-06-30')
-            ->assertSee('2 assessment(s)')
+            ->assertSee('2 health record(s)')
             ->assertSee('Assessment Jun 1, 2026')
             ->assertSee('Assessment Jun 30, 2026')
             ->assertSee('72.0%')

@@ -73,6 +73,12 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
     Route::post('/prediction', [PredictionController::class, 'store'])
         ->name('prediction.store');
 
+    Route::get('/health-records/create', [HealthRecordController::class, 'create'])
+        ->name('health-records.create');
+
+    Route::post('/health-records', [HealthRecordController::class, 'store'])
+        ->name('health-records.store');
+
     Route::get('/health-records', [HealthRecordController::class, 'index'])
         ->name('health-records.index');
 

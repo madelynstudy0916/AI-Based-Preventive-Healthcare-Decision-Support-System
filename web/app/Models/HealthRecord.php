@@ -11,6 +11,7 @@ class HealthRecord extends Model
     protected $fillable = [
         'assessment_date',
         'measured_at',
+        'health_information_submitted_at',
         'pregnancies',
         'glucose',
         'blood_pressure',
@@ -26,6 +27,7 @@ class HealthRecord extends Model
         return [
             'assessment_date' => 'datetime',
             'measured_at' => 'datetime',
+            'health_information_submitted_at' => 'datetime',
         ];
     }
 

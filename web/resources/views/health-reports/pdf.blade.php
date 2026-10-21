@@ -33,7 +33,7 @@
 
     @forelse ($records as $record)
         <article class="record">
-            <h2>Assessment {{ $record->assessment_date->format('M j, Y g:i A') }}</h2>
+            <h2>{{ $record->predictionResults->isEmpty() ? 'Health information update' : 'Assessment' }} {{ $record->assessment_date->format('M j, Y g:i A') }}</h2>
             <p class="muted">Measured {{ $record->measured_at?->format('M j, Y g:i A') ?? $record->assessment_date->format('M j, Y g:i A') }}</p>
             @if ($isDemoAccount)
                 <p class="marker"><strong>Test/demo record:</strong> This assessment belongs to the seeded demo account.</p>
@@ -52,7 +52,7 @@
                     'Age (years)' => 'age',
                 ] as $label => $field)
                     @if ($loop->iteration % 4 === 1)<tr>@endif
-                    <td><strong>{{ $label }}:</strong> {{ $record->{$field} }}</td>
+                    <td><strong>{{ $label }}:</strong> {{ $record->{$field} ?? 'Not provided' }}</td>
                     @if ($loop->iteration % 4 === 0 || $loop->last)</tr>@endif
                 @endforeach
                 </tbody>
