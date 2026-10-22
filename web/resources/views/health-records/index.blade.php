@@ -24,14 +24,14 @@
     <header>
     <div>
             <h1>My health records</h1>
-        <p class="note">Only records associated with your signed-in account are shown here. Health-information updates do not run predictions; assessment estimates are not diagnoses.</p>
+        <p class="note">Only records associated with your signed-in account are shown here. Health-information updates do not run predictions; assessment estimates are not diagnoses. Times are Malaysia time (UTC+08:00).</p>
         </div>
     <a href="{{ route('health-records.create') }}">Add health information</a>
     </header>
 
     @forelse ($records as $record)
         <article class="record">
-            <h2>{{ $record->predictionResults->isNotEmpty() ? 'Assessment' : 'Health information update' }} · {{ $record->assessment_date->format('M j, Y g:i A') }}</h2>
+            <h2>{{ $record->predictionResults->isNotEmpty() ? 'Assessment' : 'Health information update' }} · {{ \App\Support\DisplayTime::format($record->assessment_date) }}</h2>
             <div class="measurements">
                 @foreach ([
                     'Pregnancies' => 'pregnancies',

@@ -90,7 +90,7 @@
             @endforeach
 
             @foreach ($labelIndexes as $index)
-                <text x="{{ $xFor($index) }}" y="{{ $top + $plotHeight + 20 }}" text-anchor="middle">{{ \Illuminate\Support\Carbon::parse($dates[$index])->format('m-d H:i') }}</text>
+                <text x="{{ $xFor($index) }}" y="{{ $top + $plotHeight + 20 }}" text-anchor="middle">{{ \App\Support\DisplayTime::format(new \DateTimeImmutable($dates[$index]), 'm-d H:i') }}</text>
             @endforeach
         </svg>
     </div>
@@ -123,7 +123,7 @@
             <tbody>
             @foreach ($dates as $index => $date)
                 <tr>
-                    <th scope="row">{{ \Illuminate\Support\Carbon::parse($date)->format('Y-m-d H:i') }}</th>
+                    <th scope="row">{{ \App\Support\DisplayTime::format(new \DateTimeImmutable($date), 'Y-m-d H:i') }} MYT</th>
                     @foreach ($chart['series'] as $series)
                         <td>
                             @if (is_numeric($series['values'][$index] ?? null))

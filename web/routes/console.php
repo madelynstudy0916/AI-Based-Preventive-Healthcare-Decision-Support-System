@@ -58,5 +58,5 @@ Artisan::command('health-reminders:dry-run {--user= : Restrict the listing to th
 
 Schedule::command('health-reminders:send')
     ->dailyAt('08:00')
-    ->timezone('Asia/Kuala_Lumpur')
+    ->timezone(config('app.display_timezone'))
     ->withoutOverlapping();

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\ModelSelection;
+use App\Support\DisplayTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -31,7 +32,7 @@ class HealthRecordController extends Controller
         $rules = array_fill_keys(self::FIELDS, ['nullable', 'numeric']);
         $rules['pregnancies'][] = 'integer';
         $rules['age'][] = 'integer';
-        $rules['measured_at'] = ['nullable', 'date', 'before_or_equal:now'];
+        $rules['measured_at'] = ['nullable', 'date_format:Y-m-d\TH:i'];
 
         $validator = Validator::make($request->all(), $rules);
         $validator->after(function ($validator) use ($request): void {
@@ -55,6 +56,16 @@ class HealthRecordController extends Controller
                     'Enter at least one piece of information you already have available.'
                 );
             }
+
+            $measuredAt = $request->input('measured_at');
+            if (
+                ! $validator->errors()->has('measured_at')
+                && is_string($measuredAt)
+                && $measuredAt !== ''
+                && DisplayTime::localToUtc($measuredAt) > now()
+            ) {
+                $validator->errors()->add('measured_at', 'The measurement date and time may not be in the future.');
+            }
         });
 
         $validated = $validator->validate();
@@ -68,7 +79,7 @@ class HealthRecordController extends Controller
         $attributes['assessment_date'] = now();
         $attributes['health_information_submitted_at'] = now();
         $attributes['measured_at'] = filled($validated['measured_at'] ?? null)
-            ? $validated['measured_at']
+            ? DisplayTime::localToUtc($validated['measured_at'])
             : null;
 
         $request->user()->healthRecords()->create($attributes);

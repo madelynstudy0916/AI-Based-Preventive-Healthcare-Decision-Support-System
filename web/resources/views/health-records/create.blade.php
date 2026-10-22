@@ -26,7 +26,7 @@
     <x-app-navigation />
 
     <h1>Add health information</h1>
-    <p class="muted">Enter only information already available to you. You can leave any field blank; no new laboratory tests or prediction assessment are required.</p>
+    <p class="muted">Enter only information already available to you. You can leave any field blank; no new laboratory tests or prediction assessment are required. Dates and times are in Malaysia time (UTC+08:00).</p>
 
     @if (session('status'))
         <p class="flash" role="status">{{ session('status') }}</p>
@@ -71,7 +71,7 @@
             @endforeach
 
             <div>
-                <label for="measured_at">When was this information measured? <span class="muted">(optional)</span></label>
+                <label for="measured_at">When was this information measured? <span class="muted">(optional; Malaysia time, UTC+08:00)</span></label>
                 <input
                     id="measured_at"
                     name="measured_at"

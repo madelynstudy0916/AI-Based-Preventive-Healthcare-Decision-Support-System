@@ -67,6 +67,8 @@ return [
 
     'timezone' => 'UTC',
 
+    'display_timezone' => 'Asia/Kuala_Lumpur',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
