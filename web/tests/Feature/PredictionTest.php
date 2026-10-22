@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Support\DisplayTime;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Tests\Concerns\UsesFreshInMemoryDatabase;
@@ -74,8 +73,8 @@ class PredictionTest extends TestCase
 
         $response = $this->post('/prediction', self::MEASUREMENTS);
         $response->assertRedirect(route('health-reports.index', [
-            'start_date' => DisplayTime::format(now(), 'Y-m-d'),
-            'end_date' => DisplayTime::format(now(), 'Y-m-d'),
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->toDateString(),
         ]));
         $this->get($response->headers->get('Location'))
             ->assertOk()
@@ -91,7 +90,7 @@ class PredictionTest extends TestCase
             'user_id' => $user->id,
             'glucose' => 120,
             'age' => 35,
-            'measured_at' => '2026-06-12 06:30:00',
+            'measured_at' => '2026-06-12 14:30:00',
         ]);
         $this->assertDatabaseCount('health_records', 1);
         $this->assertDatabaseCount('prediction_results', 1);

@@ -57,7 +57,7 @@
                 <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
                 <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
-                <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>
+                <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
                 @if ($article->target_preference === null)
                     <p><strong>Why it matched:</strong> This published diet education article has no preference target, so it is general to all food-pattern preferences.</p>
                 @else
@@ -80,7 +80,7 @@
                 <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
                 <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
-                <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>
+                <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
                 @if ($article->target_preference === null)
                     <p><strong>Why it matched:</strong> This published activity education article has no preference target, so it is general to all activity preferences.</p>
                 @else
@@ -102,7 +102,7 @@
             <h2><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h2>
             <p class="muted">{{ $article->summary }}</p>
             <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
-            <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>
+            <p class="muted">Published {{ $article->published_at->format('M j, Y') }}</p>
         </article>
     @empty
         <p class="empty">There are no published education articles yet.</p>

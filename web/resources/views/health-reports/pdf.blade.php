@@ -23,7 +23,7 @@
 <body>
     <h1>My health report</h1>
     <p class="muted">Assessment date range: {{ $startDate }} to {{ $endDate }}</p>
-    <p class="muted">Report generated: {{ \App\Support\DisplayTime::format($generatedAt) }} Malaysia time (UTC+08:00)</p>
+    <p class="muted">Report generated: {{ $generatedAt->format('j M Y, g:i A') }} MYT</p>
     <p class="muted">One selected prototype-model result is shown per assessment. It is an experimental estimate for the Pima dataset outcome class 1, not a medically validated personal risk percentage.</p>
 
     <div class="summary">
@@ -33,8 +33,8 @@
 
     @forelse ($records as $record)
         <article class="record">
-            <h2>{{ $record->predictionResults->isEmpty() ? 'Health information update' : 'Assessment' }} {{ \App\Support\DisplayTime::format($record->assessment_date) }} MYT</h2>
-            <p class="muted">Measured {{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date) }} MYT</p>
+            <h2>{{ $record->predictionResults->isEmpty() ? 'Health information update' : 'Assessment' }} {{ $record->assessment_date->format('M j, Y g:i A') }}</h2>
+            <p class="muted">Measured {{ $record->measured_at?->format('M j, Y g:i A') ?? $record->assessment_date->format('M j, Y g:i A') }}</p>
             @if ($isDemoAccount)
                 <p class="marker"><strong>Test/demo record:</strong> This assessment belongs to the seeded demo account.</p>
             @endif
@@ -66,7 +66,7 @@
                     <table class="results">
                         <tbody><tr><td>
                             <h3>Selected prototype estimate</h3>
-                            <p><strong>Prediction assessment date:</strong> {{ \App\Support\DisplayTime::format($result->assessment_date) }} MYT</p>
+                            <p><strong>Prediction assessment date:</strong> {{ $result->assessment_date->format('M j, Y g:i A') }}</p>
                             <p><strong>Pima dataset outcome classification:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
                             <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
                             @if ($result->hasTestOrDemoVersion())

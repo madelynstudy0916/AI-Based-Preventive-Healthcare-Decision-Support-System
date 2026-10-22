@@ -81,7 +81,7 @@
     <div class="layout">
         <section class="card" aria-labelledby="measurements-heading">
             <h2 id="measurements-heading">Measurements</h2>
-            <p class="helper">Enter the actual measurement date and time in Malaysia time (UTC+08:00), then values within the observed training-data ranges shown below. Pregnancies can be zero. A zero for glucose, blood pressure, skin thickness, insulin, or BMI is treated as a missing measurement, just as it is during model training.</p>
+            <p class="helper">Enter the actual measurement date and time, then values within the observed training-data ranges shown below. Pregnancies can be zero. A zero for glucose, blood pressure, skin thickness, insulin, or BMI is treated as a missing measurement, just as it is during model training.</p>
 
             <form method="POST" action="{{ route('prediction.store') }}">
                 @csrf
@@ -91,7 +91,7 @@
                         id="measured_at"
                         name="measured_at"
                         type="datetime-local"
-                        value="{{ old('measured_at', \App\Support\DisplayTime::localInput(now())) }}"
+                        value="{{ old('measured_at', now()->format('Y-m-d\TH:i')) }}"
                         required
                         aria-describedby="measured_at-error"
                     >
@@ -165,7 +165,7 @@
             @if ($result['higher_estimated_likelihood'])
                 <p class="notice" role="status">Higher estimated likelihood of the dataset’s positive outcome: this prototype model score met its training-selected threshold. This is not a diagnosis or a clinically validated risk category. Consider discussing the result with a qualified healthcare professional.</p>
             @endif
-            <p class="disclaimer">Assessment saved {{ \App\Support\DisplayTime::format($record->assessment_date) }} Malaysia time (UTC+08:00). The Pima dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established. This is an experimental estimate, not a diagnosis.</p>
+            <p class="disclaimer">Assessment saved {{ $record->assessment_date->format('M j, Y g:i A') }}. The Pima dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established. This is an experimental estimate, not a diagnosis.</p>
         </section>
     @endif
 </main>

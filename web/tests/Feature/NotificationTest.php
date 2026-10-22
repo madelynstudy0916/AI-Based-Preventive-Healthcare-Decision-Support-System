@@ -7,7 +7,6 @@ use App\Models\HealthRecord;
 use App\Models\PredictionResult;
 use App\Models\User;
 use App\Services\AssessmentNotificationService;
-use App\Support\DisplayTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -70,8 +69,8 @@ class NotificationTest extends TestCase
             ->assertSee('Unread')
             ->assertSee('Assessment completed')
             ->assertSee(route('health-reports.index', [
-                'start_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
-                'end_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
+                'start_date' => $record->assessment_date->toDateString(),
+                'end_date' => $record->assessment_date->toDateString(),
             ]));
 
         $this->actingAs($otherUser)

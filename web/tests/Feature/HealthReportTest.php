@@ -6,31 +6,24 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class HealthReportTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Mail::fake();
-    }
-
     public function test_user_can_view_and_print_their_own_report_for_an_inclusive_assessment_date_range(): void
     {
         $user = User::factory()->create();
-        $this->createAssessment($user, '2026-05-31 16:00:00', 110, [
+        $this->createAssessment($user, '2026-06-01 00:00:00', 110, [
             ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.72],
             ['model' => 'random_forest', 'outcome' => 0, 'probability' => 0.31],
         ]);
-        $this->createAssessment($user, '2026-06-30 15:59:59', 145, [
+        $this->createAssessment($user, '2026-06-30 23:59:59', 145, [
             ['model' => 'logistic_regression', 'outcome' => 0, 'probability' => 0.28],
             ['model' => 'random_forest', 'outcome' => 1, 'probability' => 0.69],
         ]);
-        $this->createAssessment($user, '2026-06-30 16:00:00', 180, [
+        $this->createAssessment($user, '2026-07-01 00:00:00', 180, [
             ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.91],
         ]);
 
@@ -42,8 +35,8 @@ class HealthReportTest extends TestCase
             ->assertOk()
             ->assertSee('2026-06-01 to 2026-06-30')
             ->assertSee('2 health record(s)')
-            ->assertSee('Assessment 1 Jun 2026, 12:00 AM')
-            ->assertSee('Assessment 30 Jun 2026, 11:59 PM')
+            ->assertSee('Assessment Jun 1, 2026')
+            ->assertSee('Assessment Jun 30, 2026')
             ->assertSee('72.0%')
             ->assertDontSee('31.0%')
             ->assertDontSee('Random Forest')
@@ -96,34 +89,6 @@ class HealthReportTest extends TestCase
             ->assertDontSee('mislinked-version')
             ->assertDontSee('99.0%')
             ->assertDontSee('secret-model-version');
-    }
-
-    public function test_report_filter_includes_the_full_malaysia_local_day_at_month_boundary(): void
-    {
-        $user = User::factory()->create();
-        $this->createAssessment($user, '2026-06-29 15:59:59', 111, [
-            ['model' => 'logistic_regression', 'outcome' => 0, 'probability' => 0.1],
-        ]);
-        $this->createAssessment($user, '2026-06-29 16:00:00', 122, [
-            ['model' => 'logistic_regression', 'outcome' => 0, 'probability' => 0.2],
-        ]);
-        $this->createAssessment($user, '2026-06-30 15:59:59', 133, [
-            ['model' => 'logistic_regression', 'outcome' => 0, 'probability' => 0.3],
-        ]);
-        $this->createAssessment($user, '2026-06-30 16:00:00', 144, [
-            ['model' => 'logistic_regression', 'outcome' => 0, 'probability' => 0.4],
-        ]);
-
-        $this->actingAs($user)
-            ->get(route('health-reports.index', [
-                'start_date' => '2026-06-30',
-                'end_date' => '2026-06-30',
-            ]))
-            ->assertOk()
-            ->assertSee('Glucose (mg/dL):</strong> 122', false)
-            ->assertSee('Glucose (mg/dL):</strong> 133', false)
-            ->assertDontSee('Glucose (mg/dL):</strong> 111', false)
-            ->assertDontSee('Glucose (mg/dL):</strong> 144', false);
     }
 
     public function test_report_shows_only_the_selected_model_result_without_its_name(): void
@@ -210,7 +175,7 @@ class HealthReportTest extends TestCase
                     'end_date' => '2026-06-30',
                 ]))
                 ->assertOk()
-                ->assertSee('Report generated: 12 Jun 2026, 4:00 PM Malaysia time (UTC+08:00)');
+                ->assertSee('Report generated: 12 Jun 2026, 4:00 PM MYT');
         } finally {
             Carbon::setTestNow();
         }

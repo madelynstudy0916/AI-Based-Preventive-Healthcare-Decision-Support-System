@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\HealthRecord;
 use App\Models\PredictionResult;
 use App\Models\User;
-use App\Support\DisplayTime;
 
 class AssessmentNotificationService
 {
@@ -17,8 +16,8 @@ class AssessmentNotificationService
         $record = $prediction->healthRecord;
         $user = $prediction->user;
         $actionUrl = route('health-reports.index', [
-            'start_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
-            'end_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
+            'start_date' => $record->assessment_date->toDateString(),
+            'end_date' => $record->assessment_date->toDateString(),
         ]);
 
         $message = $includesAlert

@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\HealthRecord;
 use App\Models\User;
-use App\Support\DisplayTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -258,18 +257,17 @@ class HealthUpdateReminderService
 
     private function anotherRoutineEmailWasSentToday(int $userId, int $deliveryId, Carbon $at): bool
     {
-        $localDate = $at->copy()
-            ->setTimezone(config('app.display_timezone'))
-            ->format('Y-m-d');
-        $startOfLocalDay = DisplayTime::localDayStartUtc($localDate);
-        $endOfLocalDay = DisplayTime::localDayEndExclusiveUtc($localDate);
+        $startOfLocalDay = $at->copy()
+            ->setTimezone('Asia/Kuala_Lumpur')
+            ->startOfDay()
+            ->setTimezone(config('app.timezone'));
+        $endOfLocalDay = $startOfLocalDay->copy()->addDay()->subSecond();
 
         return DB::table('health_update_reminder_deliveries')
             ->where('user_id', $userId)
             ->where('id', '<>', $deliveryId)
             ->whereNotNull('email_sent_at')
-            ->where('email_sent_at', '>=', $startOfLocalDay)
-            ->where('email_sent_at', '<', $endOfLocalDay)
+            ->whereBetween('email_sent_at', [$startOfLocalDay, $endOfLocalDay])
             ->exists();
     }
 }

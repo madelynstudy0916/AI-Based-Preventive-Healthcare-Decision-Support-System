@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Services\AssessmentNotificationService;
 use App\Services\EmailDeliveryService;
 use App\Services\ModelSelection;
-use App\Support\DisplayTime;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
@@ -59,7 +59,7 @@ class PredictionController extends Controller
         EmailDeliveryService $emailDelivery,
     ) {
         $rules = array_fill_keys(self::FIELDS, ['required', 'numeric']);
-        $rules['measured_at'] = ['required', 'date_format:Y-m-d\TH:i'];
+        $rules['measured_at'] = ['required', 'date'];
         foreach (self::INTEGER_FIELDS as $field) {
             $rules[$field][] = 'integer';
         }
@@ -92,7 +92,7 @@ class PredictionController extends Controller
             }
         });
         $measurements = $validator->validate();
-        $measuredAt = DisplayTime::localToUtc($measurements['measured_at']);
+        $measuredAt = Carbon::parse($measurements['measured_at']);
         unset($measurements['measured_at']);
 
         try {
@@ -206,8 +206,8 @@ class PredictionController extends Controller
         });
 
         return redirect()->route('health-reports.index', [
-            'start_date' => DisplayTime::format($predictionResult->assessment_date, 'Y-m-d'),
-            'end_date' => DisplayTime::format($predictionResult->assessment_date, 'Y-m-d'),
+            'start_date' => $predictionResult->assessment_date->toDateString(),
+            'end_date' => $predictionResult->assessment_date->toDateString(),
         ]);
     }
 }
