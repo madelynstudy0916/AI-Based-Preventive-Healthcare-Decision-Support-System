@@ -47,7 +47,7 @@
         @if ($article->cover_image_path)
             <img class="cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}">
         @endif
-        <div class="eyebrow">Published {{ $article->published_at->format('M j, Y') }}</div>
+        <div class="eyebrow">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</div>
         <h1>{{ $article->title }}</h1>
         <p class="summary">{{ $article->summary }}</p>
         <p class="eyebrow">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Health education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>

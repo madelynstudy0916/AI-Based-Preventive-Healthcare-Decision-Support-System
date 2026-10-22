@@ -6,6 +6,7 @@ use App\Mail\AssessmentReadyMail;
 use App\Mail\HealthUpdateReminderMail;
 use App\Models\PredictionResult;
 use App\Models\User;
+use App\Support\DisplayTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -43,8 +44,8 @@ class EmailDeliveryService
 
         try {
             $reportUrl = route('health-reports.index', [
-                'start_date' => $record->assessment_date->toDateString(),
-                'end_date' => $record->assessment_date->toDateString(),
+                'start_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
+                'end_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
             ]);
             Mail::to($user->email)->send(new AssessmentReadyMail($reportUrl));
 

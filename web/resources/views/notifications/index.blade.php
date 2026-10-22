@@ -45,7 +45,7 @@
                     </form>
                 @endif
             </div>
-            <p class="muted">{{ $notification->created_at->format('M j, Y g:i A') }}</p>
+            <p class="muted">{{ \App\Support\DisplayTime::format($notification->created_at) }} Malaysia time (UTC+08:00)</p>
         </article>
     @empty
         <x-empty-state title="No notifications yet" description="You do not have any notifications yet." />
