@@ -33,6 +33,7 @@ class ProfilePreferenceController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        $user = $request->user();
         $validated = $request->validate([
             'food_pattern' => [
                 'sometimes',
@@ -53,9 +54,41 @@ class ProfilePreferenceController extends Controller
                 'integer',
                 Rule::in(User::HEALTH_UPDATE_REMINDER_INTERVALS),
             ],
+            'daily_activity_reminders_enabled' => ['sometimes', 'required', 'boolean'],
+            'daily_activity_reminder_time' => [
+                Rule::requiredIf(fn (): bool => $request->boolean(
+                    'daily_activity_reminders_enabled',
+                    (bool) $user->daily_activity_reminders_enabled,
+                ) && ($request->exists('daily_activity_reminder_time') || $user->daily_activity_reminder_time === null)),
+                'nullable',
+                'date_format:H:i',
+            ],
+            'monthly_summaries_enabled' => ['sometimes', 'required', 'boolean'],
+            'education_notifications_enabled' => ['sometimes', 'required', 'boolean'],
+            'daily_activity_reminders_enabled_at' => ['missing'],
+            'monthly_summaries_enabled_at' => ['missing'],
+            'education_notifications_enabled_at' => ['missing'],
+        ], [
+            'daily_activity_reminder_time.required' => 'Choose a daily reminder time before enabling daily activity reminders.',
+            'daily_activity_reminder_time.date_format' => 'Enter a valid 24-hour time, such as 08:30 or 18:45.',
+            'daily_activity_reminders_enabled_at.missing' => 'Activation times are managed by CarePulse and cannot be submitted.',
+            'monthly_summaries_enabled_at.missing' => 'Activation times are managed by CarePulse and cannot be submitted.',
+            'education_notifications_enabled_at.missing' => 'Activation times are managed by CarePulse and cannot be submitted.',
         ]);
 
-        $request->user()->update($validated);
+        $user->fill($validated);
+
+        foreach ([
+            'daily_activity_reminders_enabled' => 'daily_activity_reminders_enabled_at',
+            'monthly_summaries_enabled' => 'monthly_summaries_enabled_at',
+            'education_notifications_enabled' => 'education_notifications_enabled_at',
+        ] as $preference => $activatedAt) {
+            if (array_key_exists($preference, $validated) && $user->isDirty($preference)) {
+                $user->setAttribute($activatedAt, $user->getAttribute($preference) ? now() : null);
+            }
+        }
+
+        $user->save();
 
         return redirect()
             ->route('profile.preferences.edit')

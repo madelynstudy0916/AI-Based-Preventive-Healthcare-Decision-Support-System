@@ -126,6 +126,47 @@
             <p class="error">{{ $message }}</p>
         @enderror
 
+        <h3 class="mt-8">Routine notifications</h3>
+        <p class="muted" id="routine-delivery-description">
+            Save your choices for daily activity reminders, monthly health summaries and education updates.
+            These notifications will become available in a later update. Saving these settings does not send a notification.
+            Turn a setting off whenever you no longer want that notification type.
+        </p>
+
+        @foreach ([
+            'daily_activity_reminders_enabled' => ['Daily activity reminders', 'Remind me to make time for general everyday activity.'],
+            'monthly_summaries_enabled' => ['Monthly health summaries', 'Notify me when a monthly summary of my saved health information is available.'],
+            'education_notifications_enabled' => ['Health education updates', 'Notify me about published health education that matches my saved preferences.'],
+        ] as $preference => [$label, $description])
+            <label for="{{ $preference }}">{{ $label }}</label>
+            <input type="hidden" name="{{ $preference }}" value="0">
+            <input
+                id="{{ $preference }}"
+                name="{{ $preference }}"
+                type="checkbox"
+                value="1"
+                @checked(old($preference, $user->getAttribute($preference)))
+                aria-describedby="{{ $preference }}-description routine-delivery-description"
+                @if ($errors->has($preference)) aria-invalid="true" @endif
+            >
+            <span id="{{ $preference }}-description">{{ $description }}</span>
+            @error($preference)
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+
+            @if ($preference === 'daily_activity_reminders_enabled')
+                <x-field
+                    name="daily_activity_reminder_time"
+                    label="Daily reminder time (Malaysia time)"
+                    type="time"
+                    :value="$user->daily_activity_reminder_time"
+                    help="Use 24-hour time, such as 08:30 or 18:45. Choose a time when enabling daily reminders."
+                    step="60"
+                    class="w-full"
+                />
+            @endif
+        @endforeach
+
         <button type="submit">Save preferences</button>
     </form>
 
