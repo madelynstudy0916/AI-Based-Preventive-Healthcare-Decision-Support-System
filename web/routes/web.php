@@ -6,6 +6,7 @@ use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HealthReportController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ModelEvaluationController;
 use App\Http\Controllers\NewPasswordController;
 use App\Http\Controllers\NotificationController;
@@ -64,6 +65,8 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(function () {
+    Route::get('/home', [HomeController::class, 'index'])->name('home');
+
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
 
@@ -116,7 +119,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
 });
 
 Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(function () {
-    Route::get('/admin', function () {
+    Route::get('/admin', fn () => redirect()->route('admin.dashboard'));
+
+    Route::get('/admin/dashboard', function () {
         return view('admin.dashboard');
     })->name('admin.dashboard');
 

@@ -42,7 +42,7 @@ class AdminAccessTest extends TestCase
         $this->assertAuthenticatedAs($admin);
     }
 
-    public function test_regular_user_login_redirects_to_user_dashboard(): void
+    public function test_regular_user_login_redirects_to_personal_home(): void
     {
         $user = User::factory()->create([
             'email' => 'user@example.test',
@@ -52,7 +52,7 @@ class AdminAccessTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('home'));
 
         $this->assertAuthenticatedAs($user);
     }

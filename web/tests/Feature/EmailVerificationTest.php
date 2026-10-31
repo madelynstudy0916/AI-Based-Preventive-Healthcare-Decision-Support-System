@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -119,6 +121,7 @@ class EmailVerificationTest extends TestCase
             ->assertSee($user->email);
 
         foreach ([
+            'home',
             'dashboard',
             'health-records.index',
             'prediction.create',
@@ -160,7 +163,7 @@ class EmailVerificationTest extends TestCase
             $this->actingAs($user)
                 ->get($this->verificationUrl($user))
                 ->assertRedirect(route(
-                    $admin ? 'admin.dashboard' : 'dashboard'
+                    $admin ? 'admin.dashboard' : 'home'
                 ));
 
             $this->assertTrue($user->fresh()->hasVerifiedEmail());
@@ -221,10 +224,10 @@ class EmailVerificationTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('verification.send'))
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('home'));
 
         $this->get(route('verification.notice'))
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('home'));
 
         Notification::assertNothingSent();
     }
@@ -293,254 +296,252 @@ class EmailVerificationTest extends TestCase
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
 
-public function test_duplicate_registration_preserves_the_existing_account(): void
-{
-    $user = $this->makeUser();
-    $originalPassword = $user->getRawOriginal('password');
+    public function test_duplicate_registration_preserves_the_existing_account(): void
+    {
+        $user = $this->makeUser();
+        $originalPassword = $user->getRawOriginal('password');
 
-    foreach ([
-        $user->email,
-        strtoupper($user->email),
-        '  '.strtoupper($user->email).'  ',
-    ] as $email) {
-        $this->post(route('register.store'), [
-            'name' => 'Duplicate Attempt',
-            'email' => $email,
-            'password' => 'DifferentPassword456!',
-            'password_confirmation' => 'DifferentPassword456!',
-        ])->assertSessionHasErrors('email');
+        foreach ([
+            $user->email,
+            strtoupper($user->email),
+            '  '.strtoupper($user->email).'  ',
+        ] as $email) {
+            $this->post(route('register.store'), [
+                'name' => 'Duplicate Attempt',
+                'email' => $email,
+                'password' => 'DifferentPassword456!',
+                'password_confirmation' => 'DifferentPassword456!',
+            ])->assertSessionHasErrors('email');
+        }
+
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame(
+            $originalPassword,
+            $user->fresh()->getRawOriginal('password')
+        );
+
+        $this->assertGuest();
+        Notification::assertNothingSent();
     }
 
-    $this->assertDatabaseCount('users', 1);
-    $this->assertSame(
-        $originalPassword,
-        $user->fresh()->getRawOriginal('password')
-    );
+    public function test_registration_blocks_an_existing_mixed_case_address(): void
+    {
+        $user = $this->makeUser();
 
-    $this->assertGuest();
-    Notification::assertNothingSent();
-}
+        // Simulate a legacy address stored before normalisation was added.
+        DB::table('users')
+            ->where('id', $user->id)
+            ->update(['email' => 'Existing.Member@Example.com']);
 
-public function test_registration_blocks_an_existing_mixed_case_address(): void
-{
-    $user = $this->makeUser();
+        $this->post(route('register.store'), [
+            'name' => 'Duplicate Attempt',
+            'email' => 'existing.member@example.com',
+            'password' => 'TestingOnly123!',
+            'password_confirmation' => 'TestingOnly123!',
+        ])->assertSessionHasErrors('email');
 
-    // Simulate a legacy address stored before normalisation was added.
-    \Illuminate\Support\Facades\DB::table('users')
-        ->where('id', $user->id)
-        ->update(['email' => 'Existing.Member@Example.com']);
+        $this->assertDatabaseCount('users', 1);
+        Notification::assertNothingSent();
+    }
 
-    $this->post(route('register.store'), [
-        'name' => 'Duplicate Attempt',
-        'email' => 'existing.member@example.com',
-        'password' => 'TestingOnly123!',
-        'password_confirmation' => 'TestingOnly123!',
-    ])->assertSessionHasErrors('email');
+    public function test_registration_normalises_email_and_preserves_dots_and_plus_tags(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'Outlook Member',
+            'email' => '  New.Member+care@Outlook.COM  ',
+            'password' => 'TestingOnly123!',
+            'password_confirmation' => 'TestingOnly123!',
+        ])->assertRedirect(route('verification.notice'));
 
-    $this->assertDatabaseCount('users', 1);
-    Notification::assertNothingSent();
-}
+        $user = User::where(
+            'email',
+            'new.member+care@outlook.com'
+        )->firstOrFail();
 
-public function test_registration_normalises_email_and_preserves_dots_and_plus_tags(): void
-{
-    $this->post(route('register.store'), [
-        'name' => 'Outlook Member',
-        'email' => '  New.Member+care@Outlook.COM  ',
-        'password' => 'TestingOnly123!',
-        'password_confirmation' => 'TestingOnly123!',
-    ])->assertRedirect(route('verification.notice'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertFalse($user->hasVerifiedEmail());
 
-    $user = User::where(
-        'email',
-        'new.member+care@outlook.com'
-    )->firstOrFail();
+        Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    }
 
-    $this->assertAuthenticatedAs($user);
-    $this->assertFalse($user->hasVerifiedEmail());
+    public function test_email_change_requires_the_correct_password(): void
+    {
+        $user = $this->makeUser(verified: true);
+        $originalEmail = $user->email;
 
-    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
-}
+        $this->actingAs($user)
+            ->from(route('profile.preferences.edit'))
+            ->post(route('profile.email.confirm-password'), [
+                'password' => 'WrongPassword123!',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasErrors(
+                ['password'],
+                null,
+                'emailPassword'
+            );
 
+        $this->assertSame($originalEmail, $user->fresh()->email);
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+        Notification::assertNothingSent();
+    }
 
-public function test_email_change_requires_the_correct_password(): void
-{
-    $user = $this->makeUser(verified: true);
-    $originalEmail = $user->email;
+    public function test_email_change_rejects_another_accounts_address(): void
+    {
+        $user = $this->makeUser(verified: true);
+        $otherUser = $this->makeUser(verified: true);
+        $originalEmail = $user->email;
 
-    $this->actingAs($user)
-        ->from(route('profile.preferences.edit'))
-        ->post(route('profile.email.confirm-password'), [
-            'password' => 'WrongPassword123!',
-        ])
-        ->assertRedirect(route('profile.preferences.edit'))
-        ->assertSessionHasErrors(
-            ['password'],
-            null,
-            'emailPassword'
+        $this->actingAs($user)
+            ->post(route('profile.email.confirm-password'), [
+                'password' => 'TestingOnly123!',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user)
+            ->from(route('profile.preferences.edit'))
+            ->put(route('profile.email.update'), [
+                'email' => strtoupper($otherUser->email),
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasErrors(
+                ['email'],
+                null,
+                'emailUpdate'
+            );
+
+        $this->assertSame($originalEmail, $user->fresh()->email);
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+        Notification::assertNothingSent();
+    }
+
+    public function test_unchanged_email_keeps_verification(): void
+    {
+        $user = $this->makeUser(verified: true);
+        $originalEmail = $user->email;
+        $verifiedAt = $user->email_verified_at->toISOString();
+
+        $this->actingAs($user)
+            ->post(route('profile.email.confirm-password'), [
+                'password' => 'TestingOnly123!',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($user)
+            ->put(route('profile.email.update'), [
+                'email' => '  '.strtoupper($user->email).'  ',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHas('status');
+
+        $this->assertSame($originalEmail, $user->fresh()->email);
+        $this->assertSame(
+            $verifiedAt,
+            $user->fresh()->email_verified_at->toISOString()
         );
 
-    $this->assertSame($originalEmail, $user->fresh()->email);
-    $this->assertTrue($user->fresh()->hasVerifiedEmail());
-    Notification::assertNothingSent();
-}
+        Notification::assertNothingSent();
+    }
 
-public function test_email_change_rejects_another_accounts_address(): void
-{
-    $user = $this->makeUser(verified: true);
-    $otherUser = $this->makeUser(verified: true);
-    $originalEmail = $user->email;
+    public function test_email_change_requires_new_verification_and_preserves_preferences(): void
+    {
+        $user = $this->makeUser(verified: true);
+        $user->refresh();
+        $originalId = $user->id;
+        $originalPassword = $user->getRawOriginal('password');
+        $originalFoodPattern = $user->food_pattern;
+        $originalMovementInterest = $user->movement_interest;
+        $originalReminders = $user->health_update_reminders_enabled;
+        $oldVerificationLink = $this->verificationUrl($user);
 
-    $this->actingAs($user)
-        ->post(route('profile.email.confirm-password'), [
-            'password' => 'TestingOnly123!',
-        ])
-        ->assertRedirect(route('profile.preferences.edit'))
-        ->assertSessionHasNoErrors();
+        $this->actingAs($user)
+            ->post(route('profile.email.confirm-password'), [
+                'password' => 'TestingOnly123!',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasNoErrors();
 
-    $this->actingAs($user)
-        ->from(route('profile.preferences.edit'))
-        ->put(route('profile.email.update'), [
-            'email' => strtoupper($otherUser->email),
-        ])
-        ->assertRedirect(route('profile.preferences.edit'))
-        ->assertSessionHasErrors(
-            ['email'],
-            null,
-            'emailUpdate'
+        $this->actingAs($user)
+            ->put(route('profile.email.update'), [
+                'email' => '  Updated.Member+care@Example.COM  ',
+                'food_pattern' => 'unexpected-value',
+                'role' => 'admin',
+            ])
+            ->assertRedirect(route('verification.notice'));
+
+        $user->refresh();
+
+        $this->assertSame($originalId, $user->id);
+        $this->assertSame('updated.member+care@example.com', $user->email);
+        $this->assertNull($user->email_verified_at);
+        $this->assertSame('user', $user->role);
+        $this->assertSame(
+            $originalPassword,
+            $user->getRawOriginal('password')
+        );
+        $this->assertSame($originalFoodPattern, $user->food_pattern);
+        $this->assertSame($originalMovementInterest, $user->movement_interest);
+        $this->assertSame(
+            $originalReminders,
+            $user->health_update_reminders_enabled
         );
 
-    $this->assertSame($originalEmail, $user->fresh()->email);
-    $this->assertTrue($user->fresh()->hasVerifiedEmail());
-    Notification::assertNothingSent();
-}
+        $this->assertAuthenticatedAs($user);
+        $this->assertNull(session('profile.email_confirmation'));
 
-public function test_unchanged_email_keeps_verification(): void
-{
-    $user = $this->makeUser(verified: true);
-    $originalEmail = $user->email;
-    $verifiedAt = $user->email_verified_at->toISOString();
+        Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+        Notification::assertCount(1);
 
-    $this->actingAs($user)
-        ->post(route('profile.email.confirm-password'), [
-            'password' => 'TestingOnly123!',
-        ])
-        ->assertRedirect(route('profile.preferences.edit'))
-        ->assertSessionHasNoErrors();
+        $this->get(route('dashboard'))
+            ->assertRedirect(route('verification.notice'));
 
-    $this->actingAs($user)
-        ->put(route('profile.email.update'), [
-            'email' => '  '.strtoupper($user->email).'  ',
-        ])
-        ->assertRedirect(route('profile.preferences.edit'))
-        ->assertSessionHas('status');
+        $this->get($oldVerificationLink)->assertForbidden();
 
-    $this->assertSame($originalEmail, $user->fresh()->email);
-    $this->assertSame(
-        $verifiedAt,
-        $user->fresh()->email_verified_at->toISOString()
-    );
+        $this->get($this->verificationUrl($user))
+            ->assertRedirect(route('dashboard'));
 
-    Notification::assertNothingSent();
-}
+        $this->assertTrue($user->fresh()->hasVerifiedEmail());
+    }
 
-public function test_email_change_requires_new_verification_and_preserves_preferences(): void
-{
-    $user = $this->makeUser(verified: true);
-    $user->refresh();
-    $originalId = $user->id;
-    $originalPassword = $user->getRawOriginal('password');
-    $originalFoodPattern = $user->food_pattern;
-    $originalMovementInterest = $user->movement_interest;
-    $originalReminders = $user->health_update_reminders_enabled;
-    $oldVerificationLink = $this->verificationUrl($user);
+    public function test_failed_email_change_notification_allows_resend(): void
+    {
+        $user = $this->makeUser(verified: true);
 
-    $this->actingAs($user)
-        ->post(route('profile.email.confirm-password'), [
-            'password' => 'TestingOnly123!',
-        ])
-        ->assertRedirect(route('profile.preferences.edit'))
-        ->assertSessionHasNoErrors();
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new RuntimeException('Simulated delivery failure'));
 
-    $this->actingAs($user)
-        ->put(route('profile.email.update'), [
-            'email' => '  Updated.Member+care@Example.COM  ',
-            'food_pattern' => 'unexpected-value',
-            'role' => 'admin',
-        ])
-        ->assertRedirect(route('verification.notice'));
+        $this->actingAs($user)
+            ->post(route('profile.email.confirm-password'), [
+                'password' => 'TestingOnly123!',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasNoErrors();
 
-    $user->refresh();
+        $this->actingAs($user)
+            ->put(route('profile.email.update'), [
+                'email' => 'retry-change@example.com',
+            ])
+            ->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('verification_error');
 
-    $this->assertSame($originalId, $user->id);
-    $this->assertSame('updated.member+care@example.com', $user->email);
-    $this->assertNull($user->email_verified_at);
-    $this->assertSame('user', $user->role);
-    $this->assertSame(
-        $originalPassword,
-        $user->getRawOriginal('password')
-    );
-    $this->assertSame($originalFoodPattern, $user->food_pattern);
-    $this->assertSame($originalMovementInterest, $user->movement_interest);
-    $this->assertSame(
-        $originalReminders,
-        $user->health_update_reminders_enabled
-    );
+        $user->refresh();
 
-    $this->assertAuthenticatedAs($user);
-    $this->assertNull(session('profile.email_confirmation'));
+        $this->assertSame('retry-change@example.com', $user->email);
+        $this->assertFalse($user->hasVerifiedEmail());
+        $this->assertAuthenticatedAs($user);
 
-    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
-    Notification::assertCount(1);
+        Notification::fake();
+        $this->travel(61)->seconds();
 
-    $this->get(route('dashboard'))
-        ->assertRedirect(route('verification.notice'));
+        $this->post(route('verification.send'))
+            ->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('status');
 
-    $this->get($oldVerificationLink)->assertForbidden();
-
-    $this->get($this->verificationUrl($user))
-        ->assertRedirect(route('dashboard'));
-
-    $this->assertTrue($user->fresh()->hasVerifiedEmail());
-}
-
-public function test_failed_email_change_notification_allows_resend(): void
-{
-    $user = $this->makeUser(verified: true);
-
-    Notification::shouldReceive('send')
-        ->once()
-        ->andThrow(new RuntimeException('Simulated delivery failure'));
-
-    $this->actingAs($user)
-        ->post(route('profile.email.confirm-password'), [
-            'password' => 'TestingOnly123!',
-        ])
-        ->assertRedirect(route('profile.preferences.edit'))
-        ->assertSessionHasNoErrors();
-
-    $this->actingAs($user)
-        ->put(route('profile.email.update'), [
-            'email' => 'retry-change@example.com',
-        ])
-        ->assertRedirect(route('verification.notice'))
-        ->assertSessionHas('verification_error');
-
-    $user->refresh();
-
-    $this->assertSame('retry-change@example.com', $user->email);
-    $this->assertFalse($user->hasVerifiedEmail());
-    $this->assertAuthenticatedAs($user);
-
-    Notification::fake();
-    $this->travel(61)->seconds();
-
-    $this->post(route('verification.send'))
-        ->assertRedirect(route('verification.notice'))
-        ->assertSessionHas('status');
-
-    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
-}
-
+        Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    }
 
     public function test_email_update_cannot_bypass_password_confirmation(): void
     {
@@ -664,39 +665,37 @@ public function test_failed_email_change_notification_allows_resend(): void
         Notification::assertNothingSent();
     }
 
-
     public function test_database_rejects_normalised_duplicate_emails(): void
-{
-    $user = $this->makeUser();
+    {
+        $user = $this->makeUser();
 
-    foreach ([
-        strtoupper($user->email),
-        '  '.$user->email.'  ',
-    ] as $duplicateEmail) {
-        $rejected = false;
+        foreach ([
+            strtoupper($user->email),
+            '  '.$user->email.'  ',
+        ] as $duplicateEmail) {
+            $rejected = false;
 
-        try {
-            \Illuminate\Support\Facades\DB::table('users')->insert([
-                'name' => 'Duplicate Test',
-                'email' => $duplicateEmail,
-                'password' => $user->getRawOriginal('password'),
-                'role' => 'user',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        } catch (
-            \Illuminate\Database\UniqueConstraintViolationException $exception
-        ) {
-            $rejected = true;
+            try {
+                DB::table('users')->insert([
+                    'name' => 'Duplicate Test',
+                    'email' => $duplicateEmail,
+                    'password' => $user->getRawOriginal('password'),
+                    'role' => 'user',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } catch (
+                UniqueConstraintViolationException $exception
+            ) {
+                $rejected = true;
+            }
+
+            $this->assertTrue(
+                $rejected,
+                'The database should reject a normalised duplicate email.'
+            );
         }
 
-        $this->assertTrue(
-            $rejected,
-            'The database should reject a normalised duplicate email.'
-        );
+        $this->assertDatabaseCount('users', 1);
     }
-
-    $this->assertDatabaseCount('users', 1);
-}
-
 }

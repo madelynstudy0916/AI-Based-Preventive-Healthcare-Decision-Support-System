@@ -1,4 +1,25 @@
-//
+// Reveal content once, with a fully visible fallback when motion or observers are unavailable.
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const revealElements = document.querySelectorAll('.carepulse-experience [data-reveal]');
+if (!motionPreference.matches && 'IntersectionObserver' in window && revealElements.length) {
+    const revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.remove('reveal-pending');
+            revealObserver.unobserve(entry.target);
+        });
+    }, { threshold: 0.08 });
+
+    revealElements.forEach((element) => {
+        element.classList.add('reveal-pending');
+        revealObserver.observe(element);
+    });
+    motionPreference.addEventListener('change', (event) => {
+        if (!event.matches) return;
+        revealElements.forEach((element) => element.classList.remove('reveal-pending'));
+        revealObserver.disconnect();
+    });
+}
 
 document.addEventListener('submit', (event) => {
     const form = event.target;

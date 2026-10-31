@@ -60,6 +60,8 @@
 <body>
 <main class="page">
     <nav class="topbar" aria-label="Account navigation">
+        <x-brand-link />
+        <a href="{{ route('home') }}">Home</a>
         <a href="{{ route('dashboard') }}">Dashboard</a>
         <a href="{{ route('health-records.index') }}">My health records</a>
         <form method="POST" action="{{ route('logout') }}">

@@ -1,7 +1,8 @@
 <nav class="app-navigation" aria-label="Account navigation">
-    <x-brand-link :href="route('dashboard')" label="CarePulse dashboard" />
+    <x-brand-link />
     <div class="site-nav-links">
         @foreach ([
+            'home' => ['Home', route('home')],
             'dashboard' => ['Dashboard', route('dashboard')],
             'prediction.create' => ['New assessment', route('prediction.create')],
             'health-records.create' => ['Add health update', route('health-records.create')],

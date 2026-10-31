@@ -327,7 +327,7 @@ class PredictionTest extends TestCase
         $this->post(route('login.store'), [
             'email' => 'existing@example.test',
             'password' => 'existing-password',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('home'));
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame('user', $user->fresh()->role);

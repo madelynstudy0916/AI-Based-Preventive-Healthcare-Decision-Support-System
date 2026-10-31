@@ -129,7 +129,7 @@ class NewPasswordRequirementsTest extends TestCase
         $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'legacy-password',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('home'));
 
         $this->post(route('profile.email.confirm-password'), [
             'password' => 'legacy-password',
