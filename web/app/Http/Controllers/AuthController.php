@@ -40,13 +40,13 @@ class AuthController extends Controller
                 'string',
                 'email',
                 'max:255',
-                new UniqueNormalizedEmail(),
+                new UniqueNormalizedEmail,
             ],
             'password' => [
                 'required',
                 'string',
                 'confirmed',
-                new NewPasswordRequirements(),
+                new NewPasswordRequirements,
             ],
         ], [
             'password.confirmed' => 'Your password confirmation does not match.',
@@ -141,12 +141,12 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         if (! Auth::user()->hasVerifiedEmail()) {
-            return redirect()->intended(route('verification.notice'));
+            return redirect()->route('verification.notice');
         }
 
         return Auth::user()?->role === 'admin'
-            ? redirect()->route('admin.dashboard')
-            : redirect()->route('dashboard');
+            ? redirect()->intended(route('admin.dashboard'))
+            : redirect()->intended(route('home'));
     }
 
     public function logout(Request $request)
