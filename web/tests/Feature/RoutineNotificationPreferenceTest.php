@@ -82,14 +82,87 @@ class RoutineNotificationPreferenceTest extends TestCase
             ->assertSee('Daily activity reminders')
             ->assertSee('Monthly health summaries')
             ->assertSee('Health education updates')
-            ->assertSee('Daily reminder time (Malaysia time)')
+            ->assertSee('Preferred daily reminder time (Malaysia time)')
             ->assertSee('type="time"', false)
-            ->assertSee('These notifications will become available in a later update.')
+            ->assertSee('education updates are coming in a later update.')
             ->assertDontSee('name="daily_activity_reminders_enabled_at"', false)
             ->assertDontSee('name="monthly_summaries_enabled_at"', false)
             ->assertDontSee('name="education_notifications_enabled_at"', false);
 
         $this->assertSame([], $this->saves);
+    }
+
+    public function test_shared_layout_brands_the_title_and_places_save_below_three_cards_in_one_form(): void
+    {
+        $html = $this->get(route('profile.preferences.edit'))->assertOk()->getContent();
+        $document = new \DOMDocument;
+        $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query('//title')->length);
+        $this->assertSame('My Preferences | CarePulse', trim($xpath->query('//title')->item(0)->textContent));
+        $this->assertSame(1, $xpath->query('//form[@class="preferences-form"]')->length);
+        $sections = $xpath->query('//form[@class="preferences-form"]/section/h2');
+        $this->assertSame(['Personal Preferences', 'Health Reminders', 'Notification Preferences'], array_map(
+            static fn ($node) => trim($node->textContent), iterator_to_array($sections),
+        ));
+        $this->assertSame(1, $xpath->query('//section[@aria-labelledby="notification-preferences-heading"]/following-sibling::div[@class="preferences-actions"]/button[@type="submit"]')->length);
+        $this->assertSame(4, $xpath->query('//form')->length); // Preferences, two email forms, navigation sign-out.
+        $this->assertSame(1, $xpath->query('//form[@class="preferences-form"]/input[@name="_token"]')->length);
+        $this->assertSame(1, $xpath->query('//form[@class="preferences-form"]/input[@name="_method" and @value="PUT"]')->length);
+    }
+
+    public function test_existing_values_and_toggles_render_in_their_correct_sections(): void
+    {
+        $this->user->forceFill([
+            'food_pattern' => 'vegetarian', 'movement_interest' => 'walking',
+            'health_update_reminders_enabled' => true, 'health_update_reminder_interval_days' => 14,
+            'daily_activity_reminders_enabled' => true, 'daily_activity_reminder_time' => '18:45',
+            'monthly_summaries_enabled' => true, 'education_notifications_enabled' => true,
+        ]);
+        $html = $this->get(route('profile.preferences.edit'))->assertOk()->getContent();
+        $document = new \DOMDocument;
+        $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        foreach (['food_pattern' => 'vegetarian', 'movement_interest' => 'walking', 'health_update_reminder_interval_days' => '14'] as $name => $value) {
+            $this->assertSame(1, $xpath->query('//select[@name="'.$name.'"]/option[@value="'.$value.'" and @selected]')->length);
+        }
+        foreach ([
+            'health-reminders-heading' => ['health_update_reminders_enabled', 'daily_activity_reminders_enabled'],
+            'notification-preferences-heading' => ['monthly_summaries_enabled', 'education_notifications_enabled'],
+        ] as $section => $names) {
+            foreach ($names as $name) {
+                $this->assertSame(1, $xpath->query('//section[@aria-labelledby="'.$section.'"]//input[@name="'.$name.'" and @type="checkbox" and @checked]')->length);
+            }
+        }
+        $this->assertSame(1, $xpath->query('//section[@aria-labelledby="health-reminders-heading"]//input[@name="daily_activity_reminder_time" and @value="18:45"]')->length);
+        $this->assertSame([], $this->saves);
+    }
+
+    public function test_validation_and_success_messages_survive_the_layout_refinement(): void
+    {
+        $this->withExceptionHandling();
+        $this->from(route('profile.preferences.edit'))->put(route('profile.preferences.update'), [
+            'daily_activity_reminders_enabled' => '1', 'daily_activity_reminder_time' => '25:00',
+        ])->assertRedirect(route('profile.preferences.edit'))->assertSessionHasErrors('daily_activity_reminder_time');
+        $this->withCookie(config('session.cookie'), $this->app['session.store']->getId());
+        $response = $this->get(route('profile.preferences.edit'))->assertOk();
+        $this->assertTrue($this->app['view']->shared('errors')->has('daily_activity_reminder_time'));
+        $this->assertStringContainsString('Enter a valid 24-hour time', $response->getContent(), 'Daily reminder validation must be visible.');
+
+        $this->put(route('profile.preferences.update'), ['monthly_summaries_enabled' => '1'])
+            ->assertRedirect(route('profile.preferences.edit'))->assertSessionHasNoErrors();
+        $this->get(route('profile.preferences.edit'))->assertOk()->assertSee('Your preferences have been saved.');
+        $this->assertTrue($this->user->monthly_summaries_enabled);
+    }
+
+    public function test_existing_home_layout_keeps_its_own_title_and_navigation_routes(): void
+    {
+        $view = $this->view('home', [
+            'user' => $this->user, 'latestRecord' => null, 'recentRecords' => collect(), 'recordCount' => 0,
+        ]);
+        $view->assertSee('<title>Your home | CarePulse</title>', false);
+        $view->assertSee(route('profile.preferences.edit'));
+        $view->assertSee(route('notifications.index'));
     }
 
     #[DataProvider('preferences')]

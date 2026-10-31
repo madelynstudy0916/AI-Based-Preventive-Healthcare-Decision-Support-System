@@ -1,173 +1,72 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My preferences | {{ config('app.name', 'Laravel') }}</title>
+@extends('layouts.experience')
 
-    <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; background: #f2f7f4; color: #18332d; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-        main { width: min(100% - 32px, 760px); margin: 0 auto; padding: 34px 0 64px; }
-        nav { margin-bottom: 30px; }
-        a { color: #18704f; font-weight: 700; text-decoration: none; }
-        h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 2.6rem); letter-spacing: -.04em; }
-        h2 { margin: 0 0 12px; font-size: 1.35rem; }
-        h3 { margin: 0 0 12px; font-size: 1.1rem; }
-        p { line-height: 1.55; }
-        .muted { color: #62766e; }
-        form, .notice { margin-top: 18px; padding: 24px; border: 1px solid #dce9e2; border-radius: 15px; background: #fff; }
-        label { display: block; margin: 18px 0 6px; color: #40564f; font-weight: 700; }
-        select, input[type="email"], input[type="password"] { width: 100%; min-height: 44px; border: 1px solid #cbdad2; border-radius: 8px; padding: 8px 10px; color: #18332d; font: inherit; }
-        button { margin-top: 22px; border: 0; border-radius: 8px; padding: 11px 16px; background: #18704f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-        input:disabled { background: #edf1ee; color: #62766e; cursor: not-allowed; }
-        button:disabled { background: #697b72; cursor: not-allowed; }
-        .notice { border-left: 4px solid #52846d; border-radius: 8px; background: #e9f3ed; color: #40564f; font-size: .9rem; }
-        .flash { margin-top: 16px; color: #285d49; }
-        .error { color: #a33f3f; font-size: .88rem; }
-        .email-section { margin-top: 32px; }
-    </style>
+@section('title', 'My Preferences')
 
-    @include('layouts.partials.assets')
-</head>
-<body>
-<main>
+@section('navigation')
     <x-app-navigation />
+@endsection
 
-    <h1>My preferences</h1>
-
-    <p class="muted">
-        These preferences belong to your signed-in account.
-        They do not affect predictions or create a risk category.
-    </p>
-
-    <aside class="notice">
-        Food and activity preferences are used only to select published general education articles.
-        Health-update reminders are optional
-        and are sent in-app and by email after your selected interval
-        without a new saved health record.
-    </aside>
+@section('content')
+<div class="preferences-page">
+    <x-page-header title="My Preferences" description="Manage your interests and optional notifications for your signed-in account." />
 
     @if (session('status'))
-        <p class="flash" role="status">{{ session('status') }}</p>
+        <x-alert type="success">{{ session('status') }}</x-alert>
     @endif
 
-    <form method="POST" action="{{ route('profile.preferences.update') }}">
+    <form class="preferences-form" method="POST" action="{{ route('profile.preferences.update') }}">
         @csrf
         @method('PUT')
 
-        <h2>Preferences and reminders</h2>
+        <x-card class="preferences-section" aria-labelledby="personal-preferences-heading">
+            <h2 id="personal-preferences-heading">Personal Preferences</h2>
+            <p class="muted">Food and activity preferences are used only to select published general education articles. They do not affect predictions or create a risk category.</p>
+            <div class="field">
+                <label for="food_pattern">Main food pattern</label>
+                <select id="food_pattern" name="food_pattern" @if ($errors->has('food_pattern')) aria-invalid="true" aria-describedby="food-pattern-error" @endif>
+                    @foreach ($foodPatterns as $value => $label)
+                        <option value="{{ $value }}" @selected(old('food_pattern', $user->food_pattern ?? 'no_preference') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('food_pattern')<p class="field-error" id="food-pattern-error" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <div class="field">
+                <label for="movement_interest">Preferred activity</label>
+                <select id="movement_interest" name="movement_interest" @if ($errors->has('movement_interest')) aria-invalid="true" aria-describedby="movement-interest-error" @endif>
+                    @foreach ($movementInterests as $value => $label)
+                        <option value="{{ $value }}" @selected(old('movement_interest', $user->movement_interest ?? 'no_preference') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('movement_interest')<p class="field-error" id="movement-interest-error" role="alert">{{ $message }}</p>@enderror
+            </div>
+        </x-card>
 
-        <label for="food_pattern">Main food pattern</label>
-        <select id="food_pattern" name="food_pattern">
-            @foreach ($foodPatterns as $value => $label)
-                <option
-                    value="{{ $value }}"
-                    @selected(old('food_pattern', $user->food_pattern ?? 'no_preference') === $value)
-                >{{ $label }}</option>
-            @endforeach
-        </select>
+        <x-card class="preferences-section" aria-labelledby="health-reminders-heading">
+            <h2 id="health-reminders-heading">Health Reminders</h2>
+            <x-preference-toggle name="health_update_reminders_enabled" label="Health-update reminders" :value="$user->health_update_reminders_enabled" description="Notify me in-app and by email after my selected interval without a new saved health record." />
+            <div class="field">
+                <label for="health_update_reminder_interval_days">Reminder interval</label>
+                <select id="health_update_reminder_interval_days" name="health_update_reminder_interval_days" @if ($errors->has('health_update_reminder_interval_days')) aria-invalid="true" aria-describedby="reminder-interval-error" @endif>
+                    @foreach (\App\Models\User::HEALTH_UPDATE_REMINDER_INTERVALS as $days)
+                        <option value="{{ $days }}" @selected((int) old('health_update_reminder_interval_days', $user->health_update_reminder_interval_days ?? 30) === $days)>{{ $days }} days</option>
+                    @endforeach
+                </select>
+                @error('health_update_reminder_interval_days')<p class="field-error" id="reminder-interval-error" role="alert">{{ $message }}</p>@enderror
+            </div>
+            <x-preference-toggle name="daily_activity_reminders_enabled" label="Daily activity reminders" :value="$user->daily_activity_reminders_enabled" description="Remind me to make time for general everyday activity." />
+            <x-field name="daily_activity_reminder_time" label="Preferred daily reminder time (Malaysia time)" type="time" :value="$user->daily_activity_reminder_time" help="Use 24-hour time, such as 08:30 or 18:45. Choose a time when enabling daily reminders." step="60" />
+        </x-card>
 
-        @error('food_pattern')
-            <p class="error">{{ $message }}</p>
-        @enderror
+        <x-card class="preferences-section" aria-labelledby="notification-preferences-heading">
+            <h2 id="notification-preferences-heading">Notification Preferences</h2>
+            <x-preference-toggle name="monthly_summaries_enabled" label="Monthly health summaries" :value="$user->monthly_summaries_enabled" description="Notify me when a monthly summary of my saved health information is available." />
+            <x-preference-toggle name="education_notifications_enabled" label="Health education updates" :value="$user->education_notifications_enabled" description="Notify me about published health education that matches my saved preferences." />
+        </x-card>
 
-        <label for="movement_interest">Activity you prefer most</label>
-        <select id="movement_interest" name="movement_interest">
-            @foreach ($movementInterests as $value => $label)
-                <option
-                    value="{{ $value }}"
-                    @selected(old('movement_interest', $user->movement_interest ?? 'no_preference') === $value)
-                >{{ $label }}</option>
-            @endforeach
-        </select>
-
-        @error('movement_interest')
-            <p class="error">{{ $message }}</p>
-        @enderror
-
-        <label for="health_update_reminders_enabled">
-            Health-update reminders
-        </label>
-
-        <input type="hidden" name="health_update_reminders_enabled" value="0">
-        <input
-            id="health_update_reminders_enabled"
-            name="health_update_reminders_enabled"
-            type="checkbox"
-            value="1"
-            @checked(old('health_update_reminders_enabled', $user->health_update_reminders_enabled))
-            aria-describedby="reminder-description"
-        >
-
-        <span id="reminder-description">
-            Notify me after this many days without a new saved health record:
-        </span>
-
-        <label for="health_update_reminder_interval_days">Reminder interval</label>
-        <select
-            id="health_update_reminder_interval_days"
-            name="health_update_reminder_interval_days"
-            aria-describedby="reminder-description"
-        >
-            @foreach (\App\Models\User::HEALTH_UPDATE_REMINDER_INTERVALS as $days)
-                <option
-                    value="{{ $days }}"
-                    @selected((int) old('health_update_reminder_interval_days', $user->health_update_reminder_interval_days ?? 30) === $days)
-                >{{ $days }} days</option>
-            @endforeach
-        </select>
-
-        @error('health_update_reminder_interval_days')
-            <p class="error">{{ $message }}</p>
-        @enderror
-
-        @error('health_update_reminders_enabled')
-            <p class="error">{{ $message }}</p>
-        @enderror
-
-        <h3 class="mt-8">Routine notifications</h3>
-        <p class="muted" id="routine-delivery-description">
-            Save your choices for daily activity reminders, monthly health summaries and education updates.
-            These notifications will become available in a later update. Saving these settings does not send a notification.
-            Turn a setting off whenever you no longer want that notification type.
-        </p>
-
-        @foreach ([
-            'daily_activity_reminders_enabled' => ['Daily activity reminders', 'Remind me to make time for general everyday activity.'],
-            'monthly_summaries_enabled' => ['Monthly health summaries', 'Notify me when a monthly summary of my saved health information is available.'],
-            'education_notifications_enabled' => ['Health education updates', 'Notify me about published health education that matches my saved preferences.'],
-        ] as $preference => [$label, $description])
-            <label for="{{ $preference }}">{{ $label }}</label>
-            <input type="hidden" name="{{ $preference }}" value="0">
-            <input
-                id="{{ $preference }}"
-                name="{{ $preference }}"
-                type="checkbox"
-                value="1"
-                @checked(old($preference, $user->getAttribute($preference)))
-                aria-describedby="{{ $preference }}-description routine-delivery-description"
-                @if ($errors->has($preference)) aria-invalid="true" @endif
-            >
-            <span id="{{ $preference }}-description">{{ $description }}</span>
-            @error($preference)
-                <p class="error" role="alert">{{ $message }}</p>
-            @enderror
-
-            @if ($preference === 'daily_activity_reminders_enabled')
-                <x-field
-                    name="daily_activity_reminder_time"
-                    label="Daily reminder time (Malaysia time)"
-                    type="time"
-                    :value="$user->daily_activity_reminder_time"
-                    help="Use 24-hour time, such as 08:30 or 18:45. Choose a time when enabling daily reminders."
-                    step="60"
-                    class="w-full"
-                />
-            @endif
-        @endforeach
-
-        <button type="submit">Save preferences</button>
+        <p class="field-help" id="routine-delivery-description">Daily reminders, monthly summaries and education updates are coming in a later update. Saving preferences does not send a notification.</p>
+        <div class="preferences-actions">
+            <button type="submit">Save Preferences</button>
+        </div>
     </form>
 
     <section class="email-section" aria-labelledby="email-heading">
@@ -257,6 +156,5 @@
             </button>
         </form>
     </section>
-</main>
-</body>
-</html>
+</div>
+@endsection

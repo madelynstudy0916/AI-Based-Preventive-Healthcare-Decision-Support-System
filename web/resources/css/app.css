@@ -282,6 +282,18 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .field-help { color: var(--cp-muted); font-size: .875rem; }
 .field-error { color: var(--cp-danger); font-size: .875rem; }
 .field-error::before { content: "Error: "; font-weight: 700; }
+.preferences-page { max-width: 47.5rem; margin-inline: auto; }
+.preferences-form, .preferences-section { display: grid; gap: var(--cp-space-6); }
+.preferences-section > h2, .preferences-section > p, .preference-toggle p { margin: 0; }
+.preferences-section input:not([type="checkbox"]):not([type="hidden"]), .preferences-section select { width: 100%; min-width: 0; }
+.preference-toggle { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); align-items: start; gap: var(--cp-space-3); }
+.preference-toggle input[type="checkbox"] { width: 1.25rem; height: 1.25rem; margin-top: .75rem; }
+.preference-toggle label { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.preferences-actions { display: flex; justify-content: flex-end; padding-top: var(--cp-space-4); border-top: 1px solid var(--cp-border); }
+.preferences-page .email-section { margin-top: var(--cp-space-12); }
+.preferences-page .email-section form { display: grid; gap: var(--cp-space-3); margin-top: var(--cp-space-6); padding: var(--cp-space-6); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); }
+.preferences-page .email-section button { justify-self: start; }
+@media (max-width: 30rem) { .preferences-actions button { width: 100%; } }
 .empty-state { padding: var(--cp-space-8); border: 1px dashed var(--cp-input-border); border-radius: var(--cp-radius-card); text-align: center; }
 .page-header { margin-bottom: var(--cp-space-6); }
 .page-header p { color: var(--cp-muted); }

@@ -18,7 +18,7 @@ class ProfilePreferenceTest extends TestCase
             ->get(route('profile.preferences.edit'))
             ->assertOk()
             ->assertSee('Main food pattern')
-            ->assertSee('Activity you prefer most')
+            ->assertSee('Preferred activity')
             ->assertSee('no_preference')
             ->assertSee('plant_forward')
             ->assertSee('pescatarian')
