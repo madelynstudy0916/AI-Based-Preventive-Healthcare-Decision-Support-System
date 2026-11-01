@@ -16,61 +16,68 @@ class RoutineNotificationGenerator
 
     public function daily(User $user, ?CarbonInterface $at = null): array
     {
-        return $this->generate($user, $at, function (User $fresh, CarbonImmutable $at): array {
-            $date = RoutineNotificationPolicy::dailyDate($fresh, $at);
-
-            return $date === null ? [] : [$this->delivery->create($fresh, 'daily_activity_reminder', 'day:'.$date)];
-        });
+        return $this->generateType($user, $at, 'daily_activity_reminder');
     }
 
     public function monthly(User $user, ?CarbonInterface $at = null): array
     {
-        return $this->generate($user, $at, function (User $fresh, CarbonImmutable $at): array {
-            [$start] = RoutineNotificationPolicy::previousMonth($at);
-            if (! RoutineNotificationPolicy::optedIn($fresh, 'monthly_summaries_enabled', $at)
-                || $fresh->monthly_summaries_enabled_at->gt($start)) {
-                return [];
-            }
-
-            return [$this->delivery->create($fresh, 'monthly_health_summary', 'month:'.$start->format('Y-m'))];
-        });
+        return $this->generateType($user, $at, 'monthly_health_summary');
     }
 
     public function followUps(User $user, ?CarbonInterface $at = null): array
     {
-        return $this->generate($user, $at, function (User $fresh, CarbonImmutable $at): array {
-            if (! RoutineNotificationPolicy::optedIn($fresh, 'assessment_followups_enabled', $at)) {
-                return [];
-            }
-            $deliveries = [];
-            foreach ($this->store->followUpPredictions((int) $fresh->id, $at) as $prediction) {
-                if (RoutineNotificationPolicy::followUpDue($fresh, $prediction, $at)
-                    && $this->store->recordedHigherLikelihood((int) $fresh->id, $prediction)) {
-                    $deliveries[] = $this->delivery->create($fresh, 'assessment_follow_up', 'prediction:'.$prediction->id.':follow-up', 'prediction_result', (int) $prediction->id);
-                }
-            }
-
-            return $deliveries;
-        });
+        return $this->generateType($user, $at, 'assessment_follow_up');
     }
 
     public function education(User $user, ?CarbonInterface $at = null): array
     {
-        return $this->generate($user, $at, function (User $fresh, CarbonImmutable $at): array {
-            if (! RoutineNotificationPolicy::optedIn($fresh, 'education_notifications_enabled', $at)) {
-                return [];
+        return $this->generateType($user, $at, 'education_update');
+    }
+
+    /** Read-only eligibility candidates; intentionally usable before activation. */
+    public function preview(User $user, ?CarbonInterface $at = null, ?string $type = null): array
+    {
+        $at = CarbonImmutable::instance($at ?? now());
+        if ($user->role === 'admin' || ! $user->hasVerifiedEmail()) {
+            return [];
+        }
+        $events = [];
+        if ($type === null || $type === 'daily_activity_reminder') {
+            $date = RoutineNotificationPolicy::dailyDate($user, $at);
+            if ($date !== null) {
+                $events[] = ['type' => 'daily_activity_reminder', 'key' => 'day:'.$date, 'sourceType' => null, 'sourceId' => null];
             }
-            $deliveries = [];
-            foreach ($this->store->articles((int) $fresh->id) as $article) {
-                if ($article->published_at->gte($fresh->education_notifications_enabled_at)
-                    && $article->published_at->lte($at)
-                    && $article->published_at->gt($at->subDays(RoutineNotificationPolicy::EVENT_WINDOW_DAYS))) {
-                    $deliveries[] = $this->delivery->create($fresh, 'education_update', RoutineNotificationPolicy::publicationKey($article), 'educational_article', (int) $article->id);
+        }
+        if ($type === null || $type === 'monthly_health_summary') {
+            [$start] = RoutineNotificationPolicy::previousMonth($at);
+            if (RoutineNotificationPolicy::optedIn($user, 'monthly_summaries_enabled', $at) && $user->monthly_summaries_enabled_at->lte($start)) {
+                $events[] = ['type' => 'monthly_health_summary', 'key' => 'month:'.$start->format('Y-m'), 'sourceType' => null, 'sourceId' => null];
+            }
+        }
+        if (($type === null || $type === 'assessment_follow_up') && RoutineNotificationPolicy::optedIn($user, 'assessment_followups_enabled', $at)) {
+            foreach ($this->store->followUpPredictions((int) $user->id, $at) as $prediction) {
+                if (RoutineNotificationPolicy::followUpDue($user, $prediction, $at) && $this->store->recordedHigherLikelihood((int) $user->id, $prediction)) {
+                    $events[] = ['type' => 'assessment_follow_up', 'key' => 'prediction:'.$prediction->id.':follow-up', 'sourceType' => 'prediction_result', 'sourceId' => (int) $prediction->id];
                 }
             }
+        }
+        if (($type === null || $type === 'education_update') && RoutineNotificationPolicy::optedIn($user, 'education_notifications_enabled', $at)) {
+            foreach ($this->store->articles((int) $user->id) as $article) {
+                if ($article->published_at->gte($user->education_notifications_enabled_at) && $article->published_at->lte($at)
+                    && $article->published_at->gt($at->subDays(RoutineNotificationPolicy::EVENT_WINDOW_DAYS))) {
+                    $events[] = ['type' => 'education_update', 'key' => RoutineNotificationPolicy::publicationKey($article), 'sourceType' => 'educational_article', 'sourceId' => (int) $article->id];
+                }
+            }
+        }
 
-            return $deliveries;
-        });
+        return $events;
+    }
+
+    private function generateType(User $user, ?CarbonInterface $at, string $type): array
+    {
+        return $this->generate($user, $at, fn (User $fresh, CarbonImmutable $clock) => array_map(
+            fn (array $event) => $this->delivery->create($fresh, ...$event), $this->preview($fresh, $clock, $type),
+        ));
     }
 
     private function generate(User $user, ?CarbonInterface $at, Closure $operation): array

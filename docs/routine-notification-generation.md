@@ -2,6 +2,10 @@
 
 ## Inactive integration boundary
 
+Phase 4A adds gated command/schedule definitions, read-only preview and the legacy
+coordination correction. See [notification-integration-phase-4a.md](notification-integration-phase-4a.md)
+for the current activation boundary and PostgreSQL verification requirements.
+
 Both flags in `web/config/notifications.php` remain false. No route, command,
 schedule, model observer or education publication callback invokes the generator.
 Every generator returns before persistence when routine delivery is disabled.

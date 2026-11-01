@@ -16,9 +16,48 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use LogicException;
 
 class NotificationDeliveryStore
 {
+    public const RELEASED_LEGACY_ATTEMPTS = ['preparation_failed', 'preparation_exhausted', 'cancelled_before_transport'];
+
+    private ?bool $ledgerExists = null;
+
+    public function hasLedger(): bool
+    {
+        // Metadata errors propagate; never fail open if ledger availability is unknown.
+        return $this->ledgerExists ??= Schema::hasTable('notification_deliveries');
+    }
+
+    public function routineUsers(?int $userId, int $after, int $limit): Collection
+    {
+        return User::query()->whereNotNull('email_verified_at')->where('role', '<>', 'admin')
+            ->when($userId !== null, fn ($query) => $query->whereKey($userId))
+            ->where('id', '>', $after)->orderBy('id')->limit($limit)->get();
+    }
+
+    public function user(int $userId): ?User
+    {
+        return User::query()->find($userId);
+    }
+
+    public function pendingEmailDeliveries(?int $userId, int $after, int $limit): Collection
+    {
+        return NotificationDelivery::query()->when($userId !== null, fn ($query) => $query->where('user_id', $userId))
+            ->where('id', '>', $after)
+            ->where(fn ($query) => $query
+                ->where(fn ($query) => $query->whereIn('email_state', ['pending', 'retryable'])
+                    ->where(fn ($query) => $query->whereNull('next_attempt_at')->orWhere('next_attempt_at', '<=', now())
+                        ->orWhere('created_at', '<=', now()->subHours(NotificationDelivery::EMAIL_LIFETIME_HOURS))))
+                ->orWhere(fn ($query) => $query->where('email_state', 'sending')
+                    ->where(fn ($query) => $query->whereNull('email_last_attempt_at')
+                        ->orWhere('email_last_attempt_at', '<=', now()->subMinutes(NotificationDelivery::RESERVATION_MINUTES))
+                        ->orWhereNull('email_slot_date')->orWhere('email_slot_date', '<', now()->setTimezone(RoutineNotificationPolicy::TIMEZONE)->toDateString()))))
+            ->orderBy('id')->limit($limit)->get();
+    }
+
     public function inTransaction(): bool
     {
         return DB::transactionLevel() > 0;
@@ -27,10 +66,22 @@ class NotificationDeliveryStore
     public function forUser(int $userId, Closure $operation): mixed
     {
         return DB::transaction(function () use ($userId, $operation) {
+            if (DB::getDriverName() === 'pgsql') {
+                $isolation = DB::selectOne('SHOW transaction_isolation');
+                self::assertReservationIsolation($isolation->transaction_isolation ?? null);
+            }
             $user = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
 
             return $operation($user);
         });
+    }
+
+    public static function assertReservationIsolation(?string $isolation): void
+    {
+        // Row locking without a user-row update is insufficient with an older transaction snapshot.
+        if ($isolation !== 'read committed') {
+            throw new LogicException('Routine notification reservations require PostgreSQL READ COMMITTED isolation.');
+        }
     }
 
     public function firstOrCreate(User $user, string $type, string $key, ?string $sourceType, ?int $sourceId): NotificationDelivery
@@ -161,15 +212,23 @@ class NotificationDeliveryStore
             ->orWhere(fn ($query) => $query->forPreference('activity', $user->movement_interest)));
     }
 
-    public function emailSlotTaken(User $user, string $localDate): bool
+    public function emailSlotTaken(User $user, string $localDate, ?int $exceptLegacyDelivery = null): bool
     {
-        if (NotificationDelivery::query()->where('user_id', $user->id)->whereDate('email_slot_date', $localDate)->exists()) {
+        if ($this->hasLedger() && NotificationDelivery::query()->where('user_id', $user->id)->where('email_slot_date', $localDate)->exists()) {
             return true;
         }
 
-        // Read-only compatibility check. Legacy reminders do not yet read the new ledger.
+        $start = DisplayTime::localDayStartUtc($localDate);
+        $end = DisplayTime::localDayEndExclusiveUtc($localDate);
+
+        // BOTH paths call this under the same user lock. Ambiguous attempts reserve their day.
         return DB::table('health_update_reminder_deliveries')->where('user_id', $user->id)
-            ->where('email_sent_at', '>=', DisplayTime::localDayStartUtc($localDate))
-            ->where('email_sent_at', '<', DisplayTime::localDayEndExclusiveUtc($localDate))->exists();
+            ->when($exceptLegacyDelivery !== null, fn ($query) => $query->where('id', '<>', $exceptLegacyDelivery))
+            ->where(fn ($query) => $query
+                ->where(fn ($query) => $query->where('email_sent_at', '>=', $start)->where('email_sent_at', '<', $end))
+                ->orWhere(fn ($query) => $query->where('email_attempts', '>', 0)
+                    ->whereRaw('COALESCE(email_last_attempt_at, updated_at, created_at) >= ?', [$start])
+                    ->whereRaw('COALESCE(email_last_attempt_at, updated_at, created_at) < ?', [$end])
+                    ->where(fn ($query) => $query->whereNull('email_last_error')->orWhereNotIn('email_last_error', self::RELEASED_LEGACY_ATTEMPTS))))->exists();
     }
 }

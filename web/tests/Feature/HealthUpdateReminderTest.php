@@ -185,7 +185,7 @@ class HealthUpdateReminderTest extends TestCase
         }
     }
 
-    public function test_failed_email_is_recorded_and_can_retry_without_duplicating_in_app_notice(): void
+    public function test_uncertain_email_is_recorded_without_automatic_retry_or_duplicate_notice(): void
     {
         $now = Carbon::parse('2026-10-21 08:00:00');
         $user = User::factory()->create([
@@ -200,9 +200,6 @@ class HealthUpdateReminderTest extends TestCase
         $emailDelivery->shouldReceive('healthUpdateReminder')
             ->once()
             ->andThrow(new RuntimeException('Simulated mail transport failure.'));
-        $emailDelivery->shouldReceive('healthUpdateReminder')
-            ->once()
-            ->andReturnNull();
         $this->app->instance(EmailDeliveryService::class, $emailDelivery);
 
         try {
@@ -213,7 +210,7 @@ class HealthUpdateReminderTest extends TestCase
                 'email_attempts' => 1,
                 'email_failed_at' => $now->toDateTimeString(),
                 'email_sent_at' => null,
-                'email_last_error' => RuntimeException::class,
+                'email_last_error' => 'transport_uncertain',
             ]);
             $this->assertDatabaseCount('in_app_notifications', 1);
 
@@ -221,8 +218,8 @@ class HealthUpdateReminderTest extends TestCase
 
             $this->assertDatabaseHas('health_update_reminder_deliveries', [
                 'health_record_id' => $record->id,
-                'email_attempts' => 2,
-                'email_sent_at' => $now->toDateTimeString(),
+                'email_attempts' => 1,
+                'email_sent_at' => null,
                 'email_failed_at' => $now->toDateTimeString(),
             ]);
             $this->assertDatabaseCount('in_app_notifications', 1);

@@ -2,6 +2,10 @@
 
 ## Activation boundary
 
+For the current Phase 4A coordination correction, prepared commands and remaining
+activation blockers, see [notification-integration-phase-4a.md](notification-integration-phase-4a.md).
+Its compatibility design supersedes the historical deferred-bridge section below.
+
 Phase 3 generation, presentation and dedicated in-app follow-up consent are
 described in [routine-notification-generation.md](routine-notification-generation.md).
 The Phase 2 safety and legacy email activation blockers below still apply.

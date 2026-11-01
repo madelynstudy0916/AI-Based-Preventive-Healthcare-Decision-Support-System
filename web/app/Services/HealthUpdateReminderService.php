@@ -2,13 +2,14 @@
 
 namespace App\Services;
 
+use App\Mail\HealthUpdateReminderMail;
 use App\Models\HealthRecord;
+use App\Models\NotificationDelivery;
 use App\Models\User;
-use App\Support\DisplayTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use LogicException;
+use stdClass;
 use Throwable;
 
 class HealthUpdateReminderService
@@ -16,260 +17,190 @@ class HealthUpdateReminderService
     public function __construct(
         private readonly AssessmentNotificationService $notifications,
         private readonly EmailDeliveryService $emailDelivery,
+        private readonly NotificationDeliveryStore $emails,
+        private readonly HealthUpdateReminderStore $store,
     ) {}
 
-    /**
-     * @return Collection<int, array{user: User, record: HealthRecord, interval_days: int, cycle: int, due_at: Carbon}>
-     */
+    /** @return Collection<int, array{user: User, record: HealthRecord, interval_days: int, cycle: int, due_at: Carbon}> */
     public function dueReminders(?Carbon $at = null, ?int $userId = null): Collection
     {
         $at ??= now();
         $due = collect();
-
-        User::query()
-            ->where('health_update_reminders_enabled', true)
-            ->whereNotNull('email_verified_at')
-            ->whereHas('healthRecords')
-            ->when($userId !== null, fn ($query) => $query->whereKey($userId))
-            ->chunkById(100, function ($users) use ($at, $due): void {
-                foreach ($users as $user) {
-                    $record = $this->latestHealthRecord($user->id);
-                    if ($record === null) {
-                        continue;
-                    }
-
-                    $cycle = $this->dueCycle($user, $record, $at);
-                    if ($cycle === null) {
-                        continue;
-                    }
-
-                    $interval = (int) $user->health_update_reminder_interval_days;
-                    $due->push([
-                        'user' => $user,
-                        'record' => $record,
-                        'interval_days' => $interval,
-                        'cycle' => $cycle,
-                        'due_at' => $record->health_information_submitted_at
-                            ->copy()
-                            ->addDays($interval * $cycle),
-                    ]);
-                }
-            });
+        foreach ($this->store->users($userId) as $user) {
+            $record = $this->store->latestRecord((int) $user->id);
+            $cycle = $record === null ? null : $this->dueCycle($user, $record, $at);
+            if ($cycle !== null) {
+                $interval = (int) $user->health_update_reminder_interval_days;
+                $due->push(['user' => $user, 'record' => $record, 'interval_days' => $interval, 'cycle' => $cycle,
+                    'due_at' => $record->health_information_submitted_at->copy()->addDays($interval * $cycle)]);
+            }
+        }
 
         return $due;
     }
 
     public function processDueReminders(?Carbon $at = null, ?int $userId = null): int
     {
+        if ($this->emails->inTransaction()) {
+            throw new LogicException('Call health-update delivery outside database transactions.');
+        }
         $at ??= now();
         $processed = 0;
-
         foreach ($this->dueReminders($at, $userId) as $due) {
-            if ($this->processUser($due['user']->id, $at)) {
-                $processed++;
+            $reserved = $this->reserve((int) $due['user']->id, $at);
+            if ($reserved === false) {
+                continue;
+            }
+            $processed++;
+            if (is_array($reserved)) {
+                $this->send(...$reserved);
             }
         }
 
         return $processed;
     }
 
-    private function processUser(int $userId, Carbon $at): bool
+    private function reserve(int $userId, Carbon $at): array|bool
     {
-        return DB::transaction(function () use ($userId, $at): bool {
-            $user = User::query()->whereKey($userId)->lockForUpdate()->first();
-            if (! $this->isEligible($user)) {
-                return false;
-            }
-
-            $record = $this->latestHealthRecord($user->id);
-            if ($record === null) {
-                return false;
-            }
-
-            $cycle = $this->dueCycle($user, $record, $at);
+        return $this->emails->forUser($userId, function (User $user) use ($at): array|bool {
+            $record = $this->store->latestRecord((int) $user->id);
+            $cycle = $record === null ? null : $this->dueCycle($user, $record, $at);
             if ($cycle === null) {
                 return false;
             }
-
             $interval = (int) $user->health_update_reminder_interval_days;
-            $now = $at->copy();
-            $key = [
-                'user_id' => $user->id,
-                'health_record_id' => $record->id,
-                'interval_days' => $interval,
-                'cycle_number' => $cycle,
-            ];
-
-            DB::table('health_update_reminder_deliveries')->insertOrIgnore([
-                ...$key,
-                'email_attempts' => 0,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            $delivery = DB::table('health_update_reminder_deliveries')
-                ->where($key)
-                ->lockForUpdate()
-                ->first();
-
-            if ($delivery === null || ! $this->cycleIsStillDue($user->id, $record->id, $interval, $cycle, $now)) {
-                return false;
-            }
-
-            $legacyKey = "health-update-reminder:{$record->id}:{$cycle}";
-            $oldNotificationExists = $user->inAppNotifications()
-                ->where('deduplication_key', $legacyKey)
-                ->exists();
-
-            if ($oldNotificationExists) {
-                DB::table('health_update_reminder_deliveries')
-                    ->where('id', $delivery->id)
-                    ->update([
-                        'in_app_created_at' => $delivery->in_app_created_at ?? $now,
-                        'email_sent_at' => $delivery->email_sent_at ?? $now,
-                        'updated_at' => $now,
-                    ]);
+            $delivery = $this->store->delivery($user, $record, $interval, $cycle, now());
+            if ($this->store->oldNotificationExists($user, $record, $cycle)) {
+                // Preserve historical compatibility; never resend an imported old notice.
+                $this->store->update($delivery->id, ['in_app_created_at' => $delivery->in_app_created_at ?? now(),
+                    'email_sent_at' => $delivery->email_sent_at ?? now()]);
 
                 return true;
             }
-
             $this->notifications->reminder($user, $record, $cycle, $interval);
-            DB::table('health_update_reminder_deliveries')
-                ->where('id', $delivery->id)
-                ->whereNull('in_app_created_at')
-                ->update(['in_app_created_at' => $now, 'updated_at' => $now]);
-
-            $user->refresh();
-            if (
-                ! $this->isEligible($user)
-                || ! $this->cycleIsStillDue($user->id, $record->id, $interval, $cycle, $now)
-            ) {
+            if ($delivery->in_app_created_at === null) {
+                $this->store->update($delivery->id, ['in_app_created_at' => now()]);
+            }
+            if ($delivery->email_sent_at !== null || ! $this->retryIsSafe($delivery)) {
                 return true;
             }
-
-            $delivery = DB::table('health_update_reminder_deliveries')
-                ->where('id', $delivery->id)
-                ->lockForUpdate()
-                ->first();
-
-            if ($delivery === null || $delivery->email_sent_at !== null) {
+            $date = now()->setTimezone(RoutineNotificationPolicy::TIMEZONE)->format('Y-m-d');
+            if ($this->emails->emailSlotTaken($user, $date, (int) $delivery->id)) {
                 return true;
             }
+            $this->store->update($delivery->id, ['email_attempts' => (int) $delivery->email_attempts + 1,
+                'email_last_attempt_at' => now(), 'email_last_error' => null]);
+            $delivery = $this->store->find((int) $user->id, (int) $delivery->id);
 
-            if ($this->anotherRoutineEmailWasSentToday($user->id, $delivery->id, $now)) {
-                return true;
-            }
-
-            $attempt = (int) $delivery->email_attempts + 1;
-            DB::table('health_update_reminder_deliveries')
-                ->where('id', $delivery->id)
-                ->update([
-                    'email_attempts' => $attempt,
-                    'email_last_attempt_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-            try {
-                $this->emailDelivery->healthUpdateReminder($user);
-            } catch (Throwable $exception) {
-                DB::table('health_update_reminder_deliveries')
-                    ->where('id', $delivery->id)
-                    ->update([
-                        'email_failed_at' => $now,
-                        'email_last_error' => $exception::class,
-                        'updated_at' => $now,
-                    ]);
-
-                Log::warning('Health-update reminder email delivery failed.', [
-                    'user_id' => $user->id,
-                    'delivery_id' => $delivery->id,
-                    'exception' => $exception::class,
-                ]);
-
-                return true;
-            }
-
-            DB::table('health_update_reminder_deliveries')
-                ->where('id', $delivery->id)
-                ->update([
-                    'email_sent_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-            return true;
+            // This transaction commits the attempt before rendering or SMTP starts.
+            return [clone $user, clone $delivery];
         });
     }
 
-    private function cycleIsStillDue(
-        int $userId,
-        int $recordId,
-        int $interval,
-        int $cycle,
-        Carbon $at,
-    ): bool {
-        $user = User::query()->find($userId);
-        $record = $this->latestHealthRecord($userId);
+    private function retryIsSafe(stdClass $delivery): bool
+    {
+        if ((int) $delivery->email_attempts === 0) {
+            return true;
+        }
+        // Old exception-class failures are ambiguous too. Only known pre-transport failures retry.
+        if ($delivery->email_last_error !== 'preparation_failed' || $delivery->email_last_attempt_at === null
+            || (int) $delivery->email_attempts >= NotificationDelivery::MAX_EMAIL_ATTEMPTS) {
+            return false;
+        }
+        $delay = (int) $delivery->email_attempts === 1 ? 5 : 30;
 
-        return $this->isEligible($user)
-            && $record?->id === $recordId
-            && (int) $user->health_update_reminder_interval_days === $interval
-            && $this->dueCycle($user, $record, $at) === $cycle;
+        return Carbon::parse($delivery->email_last_attempt_at)->addMinutes($delay)->lte(now());
     }
 
-    private function isEligible(?User $user): bool
+    protected function prepareEmail(): void
     {
-        return $user !== null
-            && $user->health_update_reminders_enabled
-            && $user->email_verified_at !== null
-            && in_array(
-                (int) $user->health_update_reminder_interval_days,
-                User::HEALTH_UPDATE_REMINDER_INTERVALS,
-                true,
-            );
+        (new HealthUpdateReminderMail(route('health-records.create')))->render();
     }
 
-    private function latestHealthRecord(int $userId): ?HealthRecord
+    private function send(User $recipient, stdClass $attempt): void
     {
-        return HealthRecord::query()
-            ->where('user_id', $userId)
-            ->whereNotNull('health_information_submitted_at')
-            ->orderByDesc('health_information_submitted_at')
-            ->orderBy('id')
-            ->first();
+        try {
+            $this->prepareEmail();
+        } catch (Throwable) {
+            $this->finish($recipient, $attempt, 'preparation_failed');
+
+            return;
+        }
+        $ready = $this->emails->forUser((int) $recipient->id, function (User $user) use ($recipient, $attempt): bool {
+            $current = $this->store->find((int) $user->id, (int) $attempt->id);
+            if (! $this->ownsAttempt($current, $attempt)) {
+                return false;
+            }
+            $started = $current->email_last_attempt_at === null ? null : Carbon::parse($current->email_last_attempt_at);
+            if ($started === null || $started->lte(now()->subMinutes(NotificationDelivery::RESERVATION_MINUTES))
+                || $started->copy()->setTimezone(RoutineNotificationPolicy::TIMEZONE)->toDateString() !== now()->setTimezone(RoutineNotificationPolicy::TIMEZONE)->toDateString()) {
+                $this->store->update($current->id, ['email_last_error' => 'transport_uncertain', 'email_failed_at' => now()]);
+
+                return false;
+            }
+            $latest = $this->store->latestRecord((int) $user->id);
+            if ($user->email !== $recipient->email || $latest === null || (int) $latest->id !== (int) $current->health_record_id
+                || (int) $user->health_update_reminder_interval_days !== (int) $current->interval_days
+                || $this->dueCycle($user, $latest, now()) !== (int) $current->cycle_number) {
+                $this->store->update($current->id, ['email_last_error' => 'cancelled_before_transport', 'email_failed_at' => now()]);
+
+                return false;
+            }
+
+            return true;
+        });
+        if (! $ready) {
+            return;
+        }
+        try {
+            // Keep the existing mail class/content, outside every database transaction.
+            $this->emailDelivery->healthUpdateReminder($recipient);
+        } catch (Throwable) {
+            $this->finish($recipient, $attempt, 'transport_uncertain');
+
+            return;
+        }
+        // Failure to record SMTP acceptance propagates, leaving a non-retryable durable attempt.
+        $this->finish($recipient, $attempt, null);
+    }
+
+    private function ownsAttempt(stdClass $current, stdClass $attempt): bool
+    {
+        return $current->email_sent_at === null && $current->email_last_error === null
+            && (int) $current->email_attempts === (int) $attempt->email_attempts;
+    }
+
+    private function finish(User $user, stdClass $attempt, ?string $failure): void
+    {
+        $this->emails->forUser((int) $user->id, function (User $fresh) use ($attempt, $failure): void {
+            $current = $this->store->find((int) $fresh->id, $attempt->id);
+            if (! $this->ownsAttempt($current, $attempt)) {
+                return;
+            }
+            if ($failure === null) {
+                $this->store->update($current->id, ['email_sent_at' => now(), 'email_last_error' => null]);
+            } else {
+                $code = $failure === 'preparation_failed' && (int) $current->email_attempts >= NotificationDelivery::MAX_EMAIL_ATTEMPTS
+                    ? 'preparation_exhausted' : $failure;
+                $this->store->update($current->id, ['email_failed_at' => now(), 'email_last_error' => $code]);
+            }
+        });
+    }
+
+    private function isEligible(User $user): bool
+    {
+        return $user->health_update_reminders_enabled && $user->hasVerifiedEmail()
+            && in_array((int) $user->health_update_reminder_interval_days, User::HEALTH_UPDATE_REMINDER_INTERVALS, true);
     }
 
     private function dueCycle(User $user, HealthRecord $record, Carbon $at): ?int
     {
-        if (! $this->isEligible($user) || $record->created_at->gt($at)) {
+        if (! $this->isEligible($user) || $record->created_at->gt($at) || $record->health_information_submitted_at === null) {
             return null;
         }
-
-        $submittedAt = $record->health_information_submitted_at;
-        if ($submittedAt === null) {
-            return null;
-        }
-
-        $intervalSeconds = (int) $user->health_update_reminder_interval_days * 86400;
-        $elapsedSeconds = $submittedAt->diffInSeconds($at, false);
-        $cycle = intdiv((int) $elapsedSeconds, $intervalSeconds);
+        $elapsedSeconds = $record->health_information_submitted_at->diffInSeconds($at, false);
+        $cycle = intdiv((int) $elapsedSeconds, (int) $user->health_update_reminder_interval_days * 86400);
 
         return $cycle > 0 ? $cycle : null;
-    }
-
-    private function anotherRoutineEmailWasSentToday(int $userId, int $deliveryId, Carbon $at): bool
-    {
-        $localDate = $at->copy()
-            ->setTimezone(config('app.display_timezone'))
-            ->format('Y-m-d');
-        $startOfLocalDay = DisplayTime::localDayStartUtc($localDate);
-        $endOfLocalDay = DisplayTime::localDayEndExclusiveUtc($localDate);
-
-        return DB::table('health_update_reminder_deliveries')
-            ->where('user_id', $userId)
-            ->where('id', '<>', $deliveryId)
-            ->whereNotNull('email_sent_at')
-            ->where('email_sent_at', '>=', $startOfLocalDay)
-            ->where('email_sent_at', '<', $endOfLocalDay)
-            ->exists();
     }
 }

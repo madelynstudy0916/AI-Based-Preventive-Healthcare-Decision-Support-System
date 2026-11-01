@@ -60,3 +60,15 @@ Schedule::command('health-reminders:send')
     ->dailyAt('08:00')
     ->timezone(config('app.display_timezone'))
     ->withoutOverlapping();
+
+// Preparation only: both scheduled entries fail their filters while activation is disabled.
+Schedule::command('notifications:generate --limit=100')
+    ->everyMinute()->timezone('Asia/Kuala_Lumpur')
+    ->when(fn () => (bool) config('notifications.routine_delivery_enabled', false))
+    ->withoutOverlapping(60);
+
+Schedule::command('notifications:deliver --limit=100')
+    ->everyMinute()->timezone('Asia/Kuala_Lumpur')
+    ->when(fn () => (bool) config('notifications.routine_delivery_enabled', false)
+        && (bool) config('notifications.routine_email_enabled', false))
+    ->withoutOverlapping(60);

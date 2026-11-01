@@ -12,6 +12,7 @@ use App\Support\NotificationContent;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 // A persistence fake for service tests. It makes no claim about PostgreSQL locks or constraints.
@@ -26,6 +27,43 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
     public array $allowedSources = [];
 
     public array $legacyEmailDates = [];
+
+    public array $legacyDeliveries = [];
+
+    public bool $ledgerAvailable = true;
+
+    public function hasLedger(): bool
+    {
+        return $this->ledgerAvailable;
+    }
+
+    public function routineUsers(?int $userId, int $after, int $limit): Collection
+    {
+        return collect($this->users)->filter(fn ($user) => $user->hasVerifiedEmail() && $user->role !== 'admin'
+            && (int) $user->id > $after && ($userId === null || (int) $user->id === $userId))->sortBy('id')->take($limit)->values();
+    }
+
+    public function user(int $userId): ?User
+    {
+        return $this->users[$userId] ?? null;
+    }
+
+    public function pendingEmailDeliveries(?int $userId, int $after, int $limit): Collection
+    {
+        return collect($this->deliveries)->filter(function ($row) use ($userId, $after) {
+            if ((int) $row->id <= $after || ($userId !== null && (int) $row->user_id !== $userId)) {
+                return false;
+            }
+            if (in_array($row->email_state, ['pending', 'retryable'], true)) {
+                return $row->next_attempt_at === null || $row->next_attempt_at->lte(now())
+                    || $row->created_at->lte(now()->subHours(24));
+            }
+
+            return $row->email_state === 'sending' && ($row->email_last_attempt_at === null
+                || $row->email_last_attempt_at->lte(now()->subMinutes(15)) || $row->email_slot_date === null
+                || $row->email_slot_date->format('Y-m-d') < now()->setTimezone('Asia/Kuala_Lumpur')->toDateString());
+        })->sortBy('id')->take($limit)->values();
+    }
 
     public array $records = [];
 
@@ -181,10 +219,23 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
         return $this->articles($userId)->first(fn ($article) => (int) $article->id === $articleId);
     }
 
-    public function emailSlotTaken(User $user, string $localDate): bool
+    public function emailSlotTaken(User $user, string $localDate, ?int $exceptLegacyDelivery = null): bool
     {
         foreach ($this->deliveries as $delivery) {
             if ($delivery->user_id === $user->id && $delivery->email_slot_date?->format('Y-m-d') === $localDate) {
+                return true;
+            }
+        }
+
+        foreach ($this->legacyDeliveries as $row) {
+            if ((int) $row->user_id !== (int) $user->id || (int) $row->id === $exceptLegacyDelivery) {
+                continue;
+            }
+            $sent = $row->email_sent_at;
+            $attempted = $row->email_last_attempt_at ?? $row->updated_at ?? $row->created_at;
+            if (($sent !== null && Carbon::parse($sent)->setTimezone('Asia/Kuala_Lumpur')->toDateString() === $localDate)
+                || ((int) $row->email_attempts > 0 && ! in_array($row->email_last_error, self::RELEASED_LEGACY_ATTEMPTS, true)
+                    && Carbon::parse($attempted)->setTimezone('Asia/Kuala_Lumpur')->toDateString() === $localDate)) {
                 return true;
             }
         }
