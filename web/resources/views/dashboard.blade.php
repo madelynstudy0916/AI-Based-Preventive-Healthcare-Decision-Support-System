@@ -92,7 +92,7 @@
         <section aria-labelledby="latest-heading">
             <div class="section-heading">
                 <h2 id="latest-heading">Latest measurements</h2>
-                <span class="muted">Measured {{ $latestRecord->measured_at?->format('M j, Y g:i A') ?? $latestRecord->assessment_date->format('M j, Y g:i A') }}</span>
+                <span class="muted">Measured {{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }} Malaysia time (UTC+08:00)</span>
             </div>
             <div class="cards">
                 @foreach ([
@@ -150,12 +150,12 @@
         <p class="panel-intro">Rows are shown in date order so you can compare your measurements and the selected prototype estimate. Values are not grouped into medical risk categories.</p>
         <form class="filter" method="GET" action="{{ route('dashboard') }}">
             <label>
-                From date
+                From date (Malaysia time)
                 <input type="date" name="start_date" value="{{ $filters['start_date'] ?? '' }}">
                 @error('start_date')<span class="error">{{ $message }}</span>@enderror
             </label>
             <label>
-                To date
+                To date (Malaysia time)
                 <input type="date" name="end_date" value="{{ $filters['end_date'] ?? '' }}">
                 @error('end_date')<span class="error">{{ $message }}</span>@enderror
             </label>
@@ -212,15 +212,15 @@
                             $result = $record->predictionResults->first();
                         @endphp
                         <tr>
-                            <th scope="row">{{ $record->measured_at?->format('Y-m-d H:i:s') ?? $record->assessment_date->format('Y-m-d H:i:s') }}</th>
-                            <td>{{ $record->pregnancies }}</td>
-                            <td>{{ $record->glucose }}</td>
-                            <td>{{ $record->blood_pressure }}</td>
-                            <td>{{ $record->skin_thickness }}</td>
-                            <td>{{ $record->insulin }}</td>
-                            <td>{{ $record->bmi }}</td>
-                            <td>{{ $record->diabetes_pedigree_function }}</td>
-                            <td>{{ $record->age }}</td>
+                            <th scope="row">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i:s A') }} MYT</th>
+                            <td>{{ $record->pregnancies ?? 'Not provided' }}</td>
+                            <td>{{ $record->glucose ?? 'Not provided' }}</td>
+                            <td>{{ $record->blood_pressure ?? 'Not provided' }}</td>
+                            <td>{{ $record->skin_thickness ?? 'Not provided' }}</td>
+                            <td>{{ $record->insulin ?? 'Not provided' }}</td>
+                            <td>{{ $record->bmi ?? 'Not provided' }}</td>
+                            <td>{{ $record->diabetes_pedigree_function ?? 'Not provided' }}</td>
+                            <td>{{ $record->age ?? 'Not provided' }}</td>
                             <td>
                                 @if ($result)
                                     Outcome {{ $result->predicted_outcome }} · {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%

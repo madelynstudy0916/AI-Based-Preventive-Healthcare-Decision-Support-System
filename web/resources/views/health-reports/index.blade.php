@@ -53,7 +53,7 @@
         <div>
             <h1>My health report</h1>
             <p class="muted">A summary of your saved health assessments and one selected prototype result per assessment.</p>
-            <p class="muted">Report generated: {{ $generatedAt->format('j M Y, g:i A') }} MYT</p>
+            <p class="muted">Report generated: {{ \App\Support\DisplayTime::format($generatedAt) }} Malaysia time (UTC+08:00)</p>
         </div>
         @if ($hasDateRange)
             <div class="no-print">
@@ -64,7 +64,7 @@
     </header>
 
     <section class="panel filters-panel no-print" aria-labelledby="date-range-heading">
-        <h2 id="date-range-heading">Choose assessment date range</h2>
+        <h2 id="date-range-heading">Choose assessment date range (Malaysia time)</h2>
         <form class="filters" method="GET" action="{{ route('health-reports.index') }}">
             <label for="start_date">
                 From date
@@ -88,15 +88,15 @@
         <section class="panel" aria-labelledby="report-summary-heading">
             <div class="section-heading">
                 <h2 id="report-summary-heading">Assessment summary</h2>
-                <span>{{ $startDate }} to {{ $endDate }} · {{ $records->count() }} assessment(s)</span>
+                <span>{{ $startDate }} to {{ $endDate }} · {{ $records->count() }} health record(s)</span>
             </div>
             <p class="muted">The selected-model output is an experimental classification estimate for Pima dataset outcome class 1, not a medically validated personal risk percentage.</p>
         </section>
 
         @forelse ($records as $record)
             <article class="record">
-                <h2>Assessment {{ $record->assessment_date->format('M j, Y g:i A') }}</h2>
-                <p class="muted">Measured {{ $record->measured_at?->format('M j, Y g:i A') ?? $record->assessment_date->format('M j, Y g:i A') }}</p>
+                <h2>{{ $record->predictionResults->isEmpty() ? 'Health information update' : 'Assessment' }} {{ \App\Support\DisplayTime::format($record->assessment_date) }} MYT</h2>
+                <p class="muted">Measured {{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date) }} MYT</p>
                 @if ($isDemoAccount)
                     <p class="notice"><strong>Test/demo record:</strong> This assessment belongs to the seeded demo account.</p>
                 @endif
@@ -112,7 +112,7 @@
                         'Diabetes pedigree function (unit not specified)' => 'diabetes_pedigree_function',
                         'Age (years)' => 'age',
                     ] as $label => $field)
-                        <div class="measurement"><strong>{{ $label }}:</strong> {{ $record->{$field} }}</div>
+                        <div class="measurement"><strong>{{ $label }}:</strong> {{ $record->{$field} ?? 'Not provided' }}</div>
                     @endforeach
                 </div>
 
@@ -124,7 +124,7 @@
                         <div class="results">
                             <section class="result" aria-label="Selected prototype result">
                                 <h3>Selected prototype estimate</h3>
-                                <p><strong>Prediction assessment date:</strong> {{ $result->assessment_date->format('M j, Y g:i A') }}</p>
+                                <p><strong>Prediction assessment date:</strong> {{ \App\Support\DisplayTime::format($result->assessment_date) }} MYT</p>
                                 <p><strong>Pima dataset outcome classification:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
                                 <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
                                 @if ($result->hasTestOrDemoVersion())

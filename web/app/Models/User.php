@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -23,7 +23,7 @@ use Illuminate\Notifications\Notifiable;
     'health_update_reminders_enabled',
 ])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     public const DEMO_ACCOUNT_EMAIL = 'test@example.com';
 
@@ -89,6 +89,7 @@ class User extends Authenticatable
             'movement_interest' => 'string',
             'exercise_ability' => 'string',
             'health_update_reminders_enabled' => 'boolean',
+            'health_update_reminder_interval_days' => 'integer',
         ];
     }
 

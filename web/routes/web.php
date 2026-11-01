@@ -3,8 +3,10 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EducationalArticleController;
+use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HealthReportController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ModelEvaluationController;
 use App\Http\Controllers\NewPasswordController;
 use App\Http\Controllers\NotificationController;
@@ -23,60 +25,97 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegistrationForm'])
         ->name('register');
+
     Route::post('/register', [AuthController::class, 'register'])
         ->name('register.store');
+
     Route::get('/login', [AuthController::class, 'showLoginForm'])
         ->name('login');
+
     Route::post('/login', [AuthController::class, 'login'])
         ->name('login.store');
+
     Route::get('/forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
+
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('password.email');
+
     Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])
         ->name('password.reset');
+
     Route::post('/reset-password', [NewPasswordController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('password.store');
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])
+        ->name('verification.notice');
+
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+        ->middleware('signed')
+        ->name('verification.verify');
+
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->name('verification.send');
+
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 });
 
-Route::middleware(['auth', EnsureUserIsNotAdmin::class])->group(function () {
+Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(function () {
+    Route::get('/home', [HomeController::class, 'index'])->name('home');
+
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
+
     Route::get('/prediction', [PredictionController::class, 'create'])
         ->name('prediction.create');
+
     Route::post('/prediction', [PredictionController::class, 'store'])
         ->name('prediction.store');
+
+    Route::get('/health-records/create', [HealthRecordController::class, 'create'])
+        ->name('health-records.create');
+
+    Route::post('/health-records', [HealthRecordController::class, 'store'])
+        ->name('health-records.store');
+
     Route::get('/health-records', [HealthRecordController::class, 'index'])
         ->name('health-records.index');
+
     Route::get('/health-reports/pdf', [HealthReportController::class, 'download'])
         ->name('health-reports.pdf');
+
     Route::get('/health-reports', [HealthReportController::class, 'index'])
         ->name('health-reports.index');
+
     Route::get('/profile/preferences', [ProfilePreferenceController::class, 'edit'])
         ->name('profile.preferences.edit');
+
     Route::put('/profile/preferences', [ProfilePreferenceController::class, 'update'])
         ->name('profile.preferences.update');
     Route::get('/recommendations', [RecommendationController::class, 'index'])
         ->name('recommendations.index');
     Route::get('/notifications', [NotificationController::class, 'index'])
         ->name('notifications.index');
+
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
         ->name('notifications.read');
+
     Route::get('/health-education', [EducationalArticleController::class, 'index'])
         ->name('education.index');
+
     Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])
         ->name('education.show');
 });
 
-Route::middleware(['auth', EnsureUserIsAdmin::class])->group(function () {
-    Route::get('/admin', function () {
+Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(function () {
+    Route::get('/admin', fn () => redirect()->route('admin.dashboard'));
+
+    Route::get('/admin/dashboard', function () {
         return view('admin.dashboard');
     })->name('admin.dashboard');
 

@@ -48,7 +48,7 @@
             <div>
                 <h2>{{ $article->title }}</h2>
                 <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Uncategorized' }} · {{ $article->targetPreferenceLabel() }}</p>
-                <p class="muted">{{ $article->isPublished() ? 'Published ' . $article->published_at->format('M j, Y') : 'Draft' }}</p>
+                <p class="muted">{{ $article->isPublished() ? 'Published ' . \App\Support\DisplayTime::format($article->published_at) . ' Malaysia time (UTC+08:00)' : 'Draft' }}</p>
             </div>
             <div class="actions">
                 <a class="button secondary" href="{{ route('admin.articles.edit', $article) }}">Edit</a>

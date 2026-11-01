@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Services\AssessmentNotificationService;
 use App\Services\EmailDeliveryService;
 use App\Services\ModelSelection;
+use App\Support\DisplayTime;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
@@ -59,7 +59,7 @@ class PredictionController extends Controller
         EmailDeliveryService $emailDelivery,
     ) {
         $rules = array_fill_keys(self::FIELDS, ['required', 'numeric']);
-        $rules['measured_at'] = ['required', 'date'];
+        $rules['measured_at'] = ['required', 'date_format:Y-m-d\TH:i'];
         foreach (self::INTEGER_FIELDS as $field) {
             $rules[$field][] = 'integer';
         }
@@ -92,7 +92,7 @@ class PredictionController extends Controller
             }
         });
         $measurements = $validator->validate();
-        $measuredAt = Carbon::parse($measurements['measured_at']);
+        $measuredAt = DisplayTime::localToUtc($measurements['measured_at']);
         unset($measurements['measured_at']);
 
         try {
@@ -154,23 +154,29 @@ class PredictionController extends Controller
         $version = config('services.ml_api.model_version');
         $user = $request->user();
 
-        $assessment = DB::transaction(function () use (
+        $predictionResult = DB::transaction(function () use (
             $user,
             $measurements,
             $selectedModel,
             $outcome,
             $probability,
-            $threshold,
-            $alertsEligible,
             $assessmentDate,
             $measuredAt,
             $version,
-            $notifications,
         ) {
+            $existingRecord = $user->healthRecords()
+                ->where('measured_at', $measuredAt)
+                ->where($measurements)
+                ->orderBy('health_information_submitted_at')
+                ->orderBy('id')
+                ->first();
+
             $record = $user->healthRecords()->create([
                 ...$measurements,
                 'assessment_date' => $assessmentDate,
                 'measured_at' => $measuredAt,
+                'health_information_submitted_at' => $existingRecord?->health_information_submitted_at
+                    ?? $assessmentDate,
             ]);
 
             $prediction = $user->predictionResults()->create([
@@ -182,33 +188,26 @@ class PredictionController extends Controller
                 'probability_of_outcome_1' => $probability,
             ]);
 
-            $notifications->assessmentCompleted($user, $record);
-            $includesAlert = $alertsEligible && $probability >= $threshold;
-            if ($includesAlert) {
-                $notifications->higherEstimatedLikelihood($user, $record, $probability, $threshold);
-            }
-
-            return [
-                'record' => $record,
-                'prediction' => $prediction,
-            ];
+            return $prediction;
         });
-        $record = $assessment['record'];
 
-        $emailDelivery->assessmentReady(
-            $user,
-            $record,
-            $assessment['prediction'],
-            $alertsEligible && $probability >= $threshold,
-        );
+        DB::afterCommit(function () use (
+            $predictionResult,
+            $threshold,
+            $alertsEligible,
+            $notifications,
+            $emailDelivery,
+        ): void {
+            $includesAlert = $alertsEligible
+                && $predictionResult->probability_of_outcome_1 >= $threshold;
 
-        return view('prediction', [
-            'result' => [
-                'outcome' => $outcome,
-                'probability' => round($probability * 100, 1),
-                'higher_estimated_likelihood' => $alertsEligible && $probability >= $threshold,
-            ],
-            'record' => $record,
+            $notifications->assessmentCompleted($predictionResult, $includesAlert, $threshold);
+            $emailDelivery->assessmentReady($predictionResult);
+        });
+
+        return redirect()->route('health-reports.index', [
+            'start_date' => DisplayTime::format($predictionResult->assessment_date, 'Y-m-d'),
+            'end_date' => DisplayTime::format($predictionResult->assessment_date, 'Y-m-d'),
         ]);
     }
 }

@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Mail\AssessmentReadyMail;
 use App\Mail\HealthUpdateReminderMail;
-use App\Models\HealthRecord;
 use App\Models\PredictionResult;
 use App\Models\User;
+use App\Support\DisplayTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -15,11 +15,10 @@ use Throwable;
 class EmailDeliveryService
 {
     public function assessmentReady(
-        User $user,
-        HealthRecord $record,
         PredictionResult $prediction,
-        bool $includesAlert,
     ): void {
+        $user = $prediction->user;
+        $record = $prediction->healthRecord;
         $attemptedAt = now();
 
         try {
@@ -45,10 +44,10 @@ class EmailDeliveryService
 
         try {
             $reportUrl = route('health-reports.index', [
-                'start_date' => $record->assessment_date->toDateString(),
-                'end_date' => $record->assessment_date->toDateString(),
+                'start_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
+                'end_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
             ]);
-            Mail::to($user->email)->send(new AssessmentReadyMail($reportUrl, $includesAlert));
+            Mail::to($user->email)->send(new AssessmentReadyMail($reportUrl));
 
             DB::table('assessment_email_deliveries')
                 ->where('prediction_result_id', $prediction->id)
@@ -74,13 +73,8 @@ class EmailDeliveryService
 
     public function healthUpdateReminder(User $user): void
     {
-        try {
-            Mail::to($user->email)->send(new HealthUpdateReminderMail(route('login')));
-        } catch (Throwable $exception) {
-            Log::warning('Health-update reminder email delivery failed.', [
-                'user_id' => $user->id,
-                'exception' => $exception::class,
-            ]);
-        }
+        Mail::to($user->email)->send(
+            new HealthUpdateReminderMail(route('health-records.create'))
+        );
     }
 }

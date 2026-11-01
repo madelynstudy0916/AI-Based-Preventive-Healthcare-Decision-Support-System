@@ -3,13 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\UsesFreshInMemoryDatabase;
 use Tests\TestCase;
 
 class PredictionTest extends TestCase
 {
-    use RefreshDatabase;
+    use UsesFreshInMemoryDatabase;
 
     private const MEASUREMENTS = [
         'pregnancies' => 2,
@@ -50,6 +51,7 @@ class PredictionTest extends TestCase
 
     public function test_prediction_saves_only_the_selected_versioned_result_and_creates_assessment_alerts(): void
     {
+        Mail::fake();
         $user = User::factory()->create();
         $this->actingAs($user);
         config(['services.ml_api.model_version' => 'test-artifact-2']);
@@ -69,10 +71,15 @@ class PredictionTest extends TestCase
             ]),
         ]);
 
-        $this->post('/prediction', self::MEASUREMENTS)
+        $response = $this->post('/prediction', self::MEASUREMENTS);
+        $response->assertRedirect(route('health-reports.index', [
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->toDateString(),
+        ]));
+        $this->get($response->headers->get('Location'))
             ->assertOk()
             ->assertSee('Positive (1)')
-            ->assertSee('Selected prototype model')
+            ->assertSee('Selected prototype estimate')
             ->assertDontSee('Logistic Regression')
             ->assertDontSee('Random Forest')
             ->assertSee('Pima Indians Diabetes dataset')
@@ -98,16 +105,13 @@ class PredictionTest extends TestCase
             'user_id' => $user->id,
             'model_name' => 'random_forest',
         ]);
-        $this->assertDatabaseCount('in_app_notifications', 2);
+        $this->assertDatabaseCount('in_app_notifications', 1);
+        $predictionResult = $user->predictionResults()->firstOrFail();
         $this->assertDatabaseHas('in_app_notifications', [
             'user_id' => $user->id,
             'type' => 'assessment_completed',
-            'deduplication_key' => 'assessment-completed:1',
-        ]);
-        $this->assertDatabaseHas('in_app_notifications', [
-            'user_id' => $user->id,
-            'type' => 'higher_estimated_likelihood',
-            'deduplication_key' => 'higher-likelihood:1',
+            'prediction_result_id' => $predictionResult->id,
+            'deduplication_key' => "assessment-completed:{$predictionResult->id}",
         ]);
         Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:5001/predict'
             && ! array_key_exists('measured_at', $request->data()));
@@ -163,6 +167,23 @@ class PredictionTest extends TestCase
             ->assertDontSee('199')
             ->assertDontSee('secret-version')
             ->assertDontSee('mislinked-version');
+
+        $this->get(route('health-reports.index', [
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->toDateString(),
+        ]))
+            ->assertOk()
+            ->assertSee('120')
+            ->assertDontSee('199')
+            ->assertDontSee('secret-version');
+    }
+
+    public function test_result_page_requires_authentication(): void
+    {
+        $this->get(route('health-reports.index', [
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->toDateString(),
+        ]))->assertRedirect(route('login'));
     }
 
     public function test_invalid_measurements_are_rejected_without_calling_api_or_saving_records(): void
@@ -215,6 +236,7 @@ class PredictionTest extends TestCase
 
     public function test_zero_pregnancies_and_zero_missing_measurements_are_sent_to_the_api(): void
     {
+        Mail::fake();
         Http::fake([
             '127.0.0.1:5001/predict' => Http::response([
                 'predictions' => [
@@ -241,7 +263,7 @@ class PredictionTest extends TestCase
             'diabetes_pedigree_function' => 0.5,
             'age' => 21,
             'measured_at' => '2026-06-12T10:00',
-        ])->assertOk();
+        ])->assertRedirect();
 
         Http::assertSent(fn ($request) => $request->url() === 'http://127.0.0.1:5001/predict'
             && $request['pregnancies'] === 0
@@ -275,13 +297,15 @@ class PredictionTest extends TestCase
 
     public function test_registration_and_logout_use_the_existing_user_identity(): void
     {
+        Mail::fake();
+
         $this->post(route('register.store'), [
             'name' => 'Shared User',
             'email' => 'shared@example.test',
-            'password' => 'strong-password',
-            'password_confirmation' => 'strong-password',
+            'password' => 'Strong-password1!',
+            'password_confirmation' => 'Strong-password1!',
             'role' => 'admin',
-        ])->assertRedirect(route('prediction.create'));
+        ])->assertRedirect(route('verification.notice'));
 
         $user = User::where('email', 'shared@example.test')->firstOrFail();
         $this->assertAuthenticatedAs($user);
@@ -303,7 +327,7 @@ class PredictionTest extends TestCase
         $this->post(route('login.store'), [
             'email' => 'existing@example.test',
             'password' => 'existing-password',
-        ])->assertRedirect(route('dashboard'));
+        ])->assertRedirect(route('home'));
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame('user', $user->fresh()->role);

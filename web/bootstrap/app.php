@@ -12,7 +12,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->redirectUsersTo(function (Request $request): string {
+            if (! $request->user()->hasVerifiedEmail()) {
+                return route('verification.notice');
+            }
+
+            return route($request->user()->role === 'admin' ? 'admin.dashboard' : 'home');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

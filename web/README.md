@@ -75,9 +75,28 @@ To use Gmail SMTP:
 
    `MAIL_USERNAME` and `MAIL_FROM_ADDRESS` must use the dedicated sender account. These are the exact environment names read by `config/mail.php`.
 3. From the `web` directory, run `php artisan config:clear` so Laravel reads the local settings.
-4. Register or use a CarePulse account whose email address you can access. Sign out, open **Forgot your password?**, and request a reset. The generic confirmation is shown whether or not an account exists; check your mailbox for the expiring reset link. For an assessment message, sign in and submit a new assessment while the prediction API is available. An opted-in user receives reminder emails only when the existing scheduled reminder interval becomes due.
+4. Register or use a CarePulse account whose email address you can access and verify it. Sign out, open **Forgot your password?**, and request a reset. The generic confirmation is shown whether or not an account exists; check your mailbox for the expiring reset link. For an assessment message, sign in and submit a new assessment while the prediction API is available.
 
 For safe local development, leave `MAIL_MAILER=log` in place; messages are written to the configured Laravel log rather than sent externally.
+
+## Health-update reminders
+
+Users enable health-update reminders and separately choose a 7-, 14-, or 30-day interval in **Settings**. The daily scheduler checks the latest health-record submission time, not login, refresh, or prediction activity. It skips users without a record, users who have not enabled reminders, and users whose email is unverified. A reminder creates one in-app item and sends generic mail linking to the record-only update form; partial information is accepted without a prediction or new tests. A new record cancels the old overdue cycle. The routine-email rule allows at most one reminder email per user per local day.
+
+After you manually apply the pending migration, use these commands from the `web` directory:
+
+```powershell
+php artisan health-reminders:dry-run
+php artisan health-reminders:dry-run --user=YOUR_USER_ID
+php artisan schedule:run
+php artisan schedule:work
+```
+
+The dry-run only lists due user/record IDs, interval, cycle, and due time; with `--user`, it lists only that account. `schedule:run` performs one scheduler tick; the scheduled delivery is at 08:00 `Asia/Kuala_Lumpur`. `schedule:work` keeps checking the schedule. The delivery command is synchronous and does not need a queue worker. Health-update reminders are the only routine reminder email type at this stage and take the one-email-per-user-per-Malaysia-day slot; future routine reminder types must follow that priority/limit. A manually invoked `php artisan health-reminders:send` sends real messages to due users; use the dry-run first. To limit a deliberate manual send to just your verified account, use `php artisan health-reminders:send --user=YOUR_USER_ID`.
+
+The pending migration adds a per-user interval column defaulting to 30 (without changing the existing enabled/disabled setting), adds and backfills a health-information submission timestamp from existing record creation times, makes measurement fields and measurement time nullable so record-only partial updates can be stored, and creates per-cycle channel-attempt tracking. Existing measurements and prediction rows are not rewritten. Reversing the migration is blocked while any record has nullable/missing measurements or a missing measurement time.
+
+To test delivery to your own account, first verify the account's email, opt into reminders, select an interval, and save at least one health record. After it becomes due (or use an already-due record), find your ID in the signed-in account/database, then run `php artisan health-reminders:dry-run --user=YOUR_USER_ID`. Confirm it lists only your account and record before deliberately running `php artisan health-reminders:send --user=YOUR_USER_ID`. The app uses the existing Laravel mail transport: no reminder-specific mail settings are needed. If configuring SMTP locally, use the standard `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, and `MAIL_FROM_ADDRESS` settings; never add credentials to tracked files.
 
 ## License
 

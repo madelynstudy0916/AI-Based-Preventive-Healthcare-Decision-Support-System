@@ -136,6 +136,94 @@
 
         <button type="submit">Save preferences</button>
     </form>
+
+    <section class="email-section" aria-labelledby="email-heading">
+        <h2 id="email-heading">Change email address</h2>
+
+        <p>
+            Current email: <strong>{{ $user->email }}</strong>
+        </p>
+
+        <p class="muted">
+            First confirm your current CarePulse password.
+            This is the password you use to sign in to CarePulse,
+            not your email account password.
+            An incorrect password will prevent the email change.
+        </p>
+
+        <form method="POST" action="{{ route('profile.email.confirm-password') }}">
+            @csrf
+
+            <h3>Step 1: Confirm your password</h3>
+
+            <label for="email-change-password">Current CarePulse password</label>
+            <input
+                id="email-change-password"
+                name="password"
+                type="password"
+                required
+                autocomplete="current-password"
+                aria-describedby="password-description"
+            >
+
+            <p class="muted" id="password-description">
+                Confirmation unlocks email changes for five minutes.
+            </p>
+
+            @error('password', 'emailPassword')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+
+            <button type="submit">
+                {{ $emailChangeUnlocked ? 'Confirm password again' : 'Confirm password' }}
+            </button>
+        </form>
+
+        <form method="POST" action="{{ route('profile.email.update') }}">
+            @csrf
+            @method('PUT')
+
+            <h3>Step 2: Enter your new email</h3>
+
+            @if ($emailChangeUnlocked)
+                <p class="flash" role="status">
+                    Password confirmed. You can now enter your new email address.
+                </p>
+            @else
+                <p class="muted">
+                    This section is locked. Confirm your password above to continue.
+                </p>
+            @endif
+
+            <label for="email">New email address</label>
+            <input
+                id="email"
+                name="email"
+                type="email"
+                value="{{ old('email', $user->email) }}"
+                maxlength="255"
+                required
+                autocomplete="email"
+                aria-describedby="email-description"
+                @disabled(! $emailChangeUnlocked)
+            >
+
+            @error('email', 'emailUpdate')
+                <p class="error" role="alert">{{ $message }}</p>
+            @enderror
+
+            <p class="muted" id="email-description">
+                Check the address carefully and use an inbox you can access.
+                After updating, you must verify the new address before
+                continuing to use CarePulse. Your health records and
+                preferences will stay with your account.
+            </p>
+
+            <button type="submit" @disabled(! $emailChangeUnlocked)>
+                Update email address
+            </button>
+        </form>
+    </section>
 </main>
 </body>
 </html>

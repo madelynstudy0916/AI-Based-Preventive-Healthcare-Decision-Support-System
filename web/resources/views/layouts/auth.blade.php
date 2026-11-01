@@ -8,7 +8,7 @@
 </head>
 <body>
     <main class="auth-shell card" id="main-content">
-        <x-brand-link :href="url('/')" />
+        <x-brand-link />
         @yield('content')
     </main>
 </body>

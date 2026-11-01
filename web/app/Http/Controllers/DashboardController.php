@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\ModelSelection;
+use App\Support\DisplayTime;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -11,8 +12,8 @@ class DashboardController extends Controller
     {
         $selectedModel = $modelSelection->requireResults()['selection']['selected_model'];
         $filters = $request->validate([
-            'start_date' => ['nullable', 'date', 'before_or_equal:end_date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'start_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:end_date'],
+            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
         ]);
 
         $user = $request->user();
@@ -22,7 +23,7 @@ class DashboardController extends Controller
                     ->where('user_id', $user->id)
                     ->where('model_name', $selectedModel),
             ])
-            ->latest('measured_at')
+            ->orderByRaw('COALESCE(measured_at, assessment_date) DESC')
             ->latest('id')
             ->first();
 
@@ -34,15 +35,21 @@ class DashboardController extends Controller
             ]);
 
         if (! empty($filters['start_date'])) {
-            $historyQuery->whereDate('measured_at', '>=', $filters['start_date']);
+            $historyQuery->whereRaw(
+                'COALESCE(measured_at, assessment_date) >= ?',
+                [DisplayTime::localDayStartUtc($filters['start_date'])],
+            );
         }
 
         if (! empty($filters['end_date'])) {
-            $historyQuery->whereDate('measured_at', '<=', $filters['end_date']);
+            $historyQuery->whereRaw(
+                'COALESCE(measured_at, assessment_date) < ?',
+                [DisplayTime::localDayEndExclusiveUtc($filters['end_date'])],
+            );
         }
 
         $history = $historyQuery
-            ->orderBy('measured_at')
+            ->orderByRaw('COALESCE(measured_at, assessment_date)')
             ->orderBy('id')
             ->get();
 
@@ -50,7 +57,8 @@ class DashboardController extends Controller
             $result = $record->predictionResults->first();
 
             return [
-                'date' => $record->measured_at?->format('Y-m-d H:i') ?? $record->assessment_date->format('Y-m-d H:i'),
+                'date' => ($record->measured_at ?? $record->assessment_date)
+                    ->format('Y-m-d\TH:i:sP'),
                 'glucose' => (float) $record->glucose === 0.0 ? null : (float) $record->glucose,
                 'bmi' => (float) $record->bmi === 0.0 ? null : (float) $record->bmi,
                 'blood_pressure' => (float) $record->blood_pressure === 0.0
@@ -63,7 +71,7 @@ class DashboardController extends Controller
         });
 
         $hasMultipleMeasurementTimes = $history
-            ->map(fn ($record) => $record->measured_at?->format('Y-m-d H:i:s') ?? $record->assessment_date->format('Y-m-d H:i:s'))
+            ->map(fn ($record) => ($record->measured_at ?? $record->assessment_date)->getTimestamp())
             ->unique()
             ->count() >= 2;
 

@@ -31,6 +31,9 @@ class ProfilePreferenceTest extends TestCase
             ->assertSee('plant_forward')
             ->assertSee('pescatarian')
             ->assertSee('gardening')
+            ->assertSee('7 days')
+            ->assertSee('14 days')
+            ->assertSee('30 days')
             ->assertSee('used only to select published general education articles');
 
         $this->put(route('profile.preferences.update'), [
@@ -161,11 +164,34 @@ class ProfilePreferenceTest extends TestCase
             'health_update_reminders_enabled' => '1',
         ])->assertRedirect(route('profile.preferences.edit'));
         $this->assertTrue($user->fresh()->health_update_reminders_enabled);
+        $this->assertSame(30, $user->fresh()->health_update_reminder_interval_days);
 
         $this->put(route('profile.preferences.update'), [
             'health_update_reminders_enabled' => '0',
         ])->assertRedirect(route('profile.preferences.edit'));
         $this->assertFalse($user->fresh()->health_update_reminders_enabled);
+    }
+
+    public function test_users_can_select_only_supported_health_update_intervals(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->put(route('profile.preferences.update'), [
+                'health_update_reminder_interval_days' => '14',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'));
+
+        $this->assertSame(14, $user->fresh()->health_update_reminder_interval_days);
+
+        $this->from(route('profile.preferences.edit'))
+            ->put(route('profile.preferences.update'), [
+                'health_update_reminder_interval_days' => '10',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasErrors('health_update_reminder_interval_days');
+
+        $this->assertSame(14, $user->fresh()->health_update_reminder_interval_days);
     }
 
     public function test_guests_must_sign_in_to_view_or_update_preferences(): void
@@ -183,12 +209,13 @@ class ProfilePreferenceTest extends TestCase
         $this->post(route('register.store'), [
             'name' => 'New User',
             'email' => 'new-user@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+            'terms' => '1',
             'role' => 'admin',
             'food_pattern' => 'vegan',
             'movement_interest' => 'cycling',
-        ])->assertRedirect(route('prediction.create'));
+        ])->assertRedirect(route('verification.notice'));
 
         $user = User::where('email', 'new-user@example.test')->firstOrFail();
 

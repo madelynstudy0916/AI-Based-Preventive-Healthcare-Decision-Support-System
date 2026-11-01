@@ -9,6 +9,7 @@ class InAppNotification extends Model
 {
     protected $fillable = [
         'health_record_id',
+        'prediction_result_id',
         'type',
         'deduplication_key',
         'title',
@@ -34,5 +35,10 @@ class InAppNotification extends Model
     public function healthRecord(): BelongsTo
     {
         return $this->belongsTo(HealthRecord::class);
+    }
+
+    public function predictionResult(): BelongsTo
+    {
+        return $this->belongsTo(PredictionResult::class);
     }
 }
