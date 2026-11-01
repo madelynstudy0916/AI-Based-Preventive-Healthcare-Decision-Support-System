@@ -11,6 +11,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\PredictionController;
 use App\Http\Controllers\ProfilePreferenceController;
+use App\Http\Controllers\RecommendationController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsNotAdmin;
 use Illuminate\Support\Facades\Route;
@@ -62,6 +63,8 @@ Route::middleware(['auth', EnsureUserIsNotAdmin::class])->group(function () {
         ->name('profile.preferences.edit');
     Route::put('/profile/preferences', [ProfilePreferenceController::class, 'update'])
         ->name('profile.preferences.update');
+    Route::get('/recommendations', [RecommendationController::class, 'index'])
+        ->name('recommendations.index');
     Route::get('/notifications', [NotificationController::class, 'index'])
         ->name('notifications.index');
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])

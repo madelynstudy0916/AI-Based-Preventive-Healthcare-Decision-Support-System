@@ -285,6 +285,25 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .empty-state { padding: var(--cp-space-8); border: 1px dashed var(--cp-input-border); border-radius: var(--cp-radius-card); text-align: center; }
 .page-header { margin-bottom: var(--cp-space-6); }
 .page-header p { color: var(--cp-muted); }
+.profile-preferences { max-width: 52rem !important; }
+.profile-section + .profile-section { margin-top: var(--cp-space-8); }
+.profile-section h2 { margin-top: 0; margin-bottom: var(--cp-space-4); }
+.profile-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-4) var(--cp-space-8); margin: 0; }
+.profile-details dt { color: var(--cp-muted); font-size: .875rem; font-weight: 650; }
+.profile-details dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.profile-form { display: grid; gap: var(--cp-space-8); }
+.profile-form .form-field { margin-top: var(--cp-space-6); }
+.profile-form .form-field:first-of-type { margin-top: 0; }
+.section-intro { margin: -.5rem 0 var(--cp-space-6); color: var(--cp-muted); }
+.checkbox-fieldset { min-width: 0; border: 0; padding: 0; }
+.checkbox-fieldset legend { color: var(--cp-text); font-size: .875rem; font-weight: 650; }
+.checkbox-fieldset .field-help { margin: 0; }
+.checkbox-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-2) var(--cp-space-6); margin-top: var(--cp-space-2); }
+.checkbox-option { display: flex; align-items: flex-start; gap: var(--cp-space-2); min-height: 2.75rem; padding: .5rem 0; color: var(--cp-text) !important; font-weight: 400; }
+.checkbox-option input { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin-top: .125rem; }
+.reminder-option { display: grid; gap: var(--cp-space-2); }
+.reminder-option .checkbox-option { padding: 0; }
+.reminder-option .field-help { margin: 0; }
 .welcome-hero { max-width: 52rem; margin: clamp(2rem, 9vh, 6rem) auto !important; }
 .welcome-hero h1 { max-width: 22ch; font-size: clamp(2rem, 5vw, 3rem) !important; }
 .welcome-hero .note { margin-top: var(--cp-space-4); }
@@ -342,6 +361,7 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
     nav > div, .site-nav-links { gap: .25rem .75rem; }
     .welcome-hero { margin-top: var(--cp-space-8) !important; }
     .article-editor-form, .article-editor .publish-form { padding: var(--cp-space-4); }
+    .profile-details, .checkbox-list { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 24.375rem) {

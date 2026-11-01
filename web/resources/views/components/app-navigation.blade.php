@@ -6,6 +6,7 @@
             'prediction.create' => ['New assessment', route('prediction.create')],
             'health-records.index' => ['Health records', route('health-records.index')],
             'health-reports.index' => ['Reports', route('health-reports.index')],
+            'recommendations.index' => ['Recommendations', route('recommendations.index')],
             'education.index' => ['Education', route('education.index')],
             'profile.preferences.edit' => ['Settings', route('profile.preferences.edit')],
             'notifications.index' => ['Notifications', route('notifications.index')],

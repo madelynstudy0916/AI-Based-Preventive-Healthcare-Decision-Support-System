@@ -17,6 +17,8 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
 
+        $this->call(RecommendationRuleSeeder::class);
+
         User::factory()->create([
             'name' => 'Test User',
             'email' => User::DEMO_ACCOUNT_EMAIL,

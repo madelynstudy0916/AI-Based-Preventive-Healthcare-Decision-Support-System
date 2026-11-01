@@ -69,6 +69,7 @@ class AdminAccessTest extends TestCase
             route('health-reports.index'),
             route('health-reports.pdf'),
             route('profile.preferences.edit'),
+            route('recommendations.index'),
             route('education.index'),
         ];
 
