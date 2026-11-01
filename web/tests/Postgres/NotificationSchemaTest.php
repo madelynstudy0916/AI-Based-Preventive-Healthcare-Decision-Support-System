@@ -6,6 +6,7 @@ use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ApprovedSupabaseTestConnection;
 use Tests\Support\IsolatedPostgresTarget;
 
 // Prepared only. Not part of phpunit.xml's Unit/Feature suites. Never provisions schema.
@@ -18,10 +19,18 @@ class NotificationSchemaTest extends TestCase
 
     private int $userId;
 
+    private ?ApprovedSupabaseTestConnection $cloud = null;
+
     protected function setUp(): void
     {
-        if (getenv('CAREPULSE_PG_TEST_ACK') !== 'local-disposable-only') {
-            $this->markTestSkipped('Requires separate approval and a pre-provisioned disposable PostgreSQL fixture.');
+        if (getenv('CAREPULSE_PG_TEST_MODE') === 'supabase') {
+            $this->cloud = ApprovedSupabaseTestConnection::fromProcess();
+            $this->connect();
+
+            return;
+        }
+        if (getenv('CAREPULSE_PG_TEST_MODE') !== 'local' || getenv('CAREPULSE_PG_TEST_ACK') !== 'local-disposable-only') {
+            $this->markTestSkipped('Requires an explicit local/cloud test mode, approved target and synthetic fixture.');
         }
         $this->target = IsolatedPostgresTarget::validate([
             'ack' => getenv('CAREPULSE_PG_TEST_ACK'), 'host' => getenv('CAREPULSE_PG_TEST_HOST'),
@@ -38,6 +47,13 @@ class NotificationSchemaTest extends TestCase
 
     private function connect(): PDO
     {
+        if ($this->cloud !== null) {
+            [$connection, $userId] = $this->cloud->connect();
+            $this->userId = $userId;
+            $this->connections[] = $connection;
+
+            return $connection;
+        }
         try {
             $connection = new PDO('pgsql:host=127.0.0.1;port='.(int) $this->target['port'].';dbname=carepulse_notifications_test;sslmode=disable',
                 $this->target['username'], $this->target['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);

@@ -1,21 +1,43 @@
-# Prepared PostgreSQL checks - not executed in Phase 4A
+# Prepared PostgreSQL checks - explicit isolated target only
 
 These tests are outside the Unit/Feature directories selected by `phpunit.xml`.
 They do not bootstrap Laravel, read Dotenv, use application database settings or
-provision/migrate any schema. Do not execute them without separate approval to use
-an independently provisioned disposable local PostgreSQL fixture. Current task
-restrictions prohibit provisioning, migrations and database operations.
+provision/migrate any schema. Do not execute them without separate approval for an
+independently provisioned synthetic test target. The current cloud-preparation task
+authorizes no connections, provisioning, migrations or database-writing tests.
 
 The existing `TestEnvironmentSafety` remains unchanged and rejects PostgreSQL for
 normal application tests. This separate harness does not weaken that protection.
 
-## Target requirements after separate approval
+## Separate Supabase cloud test project (preferred project approach)
+
+Local PostgreSQL is not required for this mode and never replaces the application's
+shared Supabase configuration. Set the explicit test-only mode to `supabase` only
+after a separate project is created and reviewed. A project name containing "test"
+or a database named `postgres` is not proof of separation.
+
+The cloud connector requires a reviewed, fingerprint-pinned JSON approval record,
+independently confirmed protected/project references, both developers' confirmation,
+an approval ID/expiry, exact endpoint and custom role, verified TLS and a pinned
+public CA certificate. Its read-only preflight checks actual database/role identity,
+privileges, isolation, UTC session and an admin-owned project-bound synthetic marker
+before allowing fixture writes. The checked-in template is deliberately unapproved.
+Direct and session-pooler connections on port 5432 are supported; transaction
+pooling, arbitrary URLs and automatic endpoint/application fallbacks are rejected.
+
+See [the cloud test-project setup and approval guide](../../../docs/supabase-notification-test-project.md)
+for the process-only inputs, Dashboard preparation and remaining verification.
+No Management API, Dashboard automation or live database operation is performed by
+the preparation/validation unit tests.
+
+## Optional legacy local mode after separate approval
 
 The isolated database operator must prepare a disposable fixture with both reviewed
 notification migrations and the existing dependent tables, entirely outside shared
 Supabase. Required process-only inputs (never write them into `.env` files):
 
 - `CAREPULSE_PG_TEST_ACK`: exact `local-disposable-only` acknowledgement.
+- `CAREPULSE_PG_TEST_MODE`: exact `local`; no implicit mode selection.
 - `CAREPULSE_PG_TEST_HOST`: exact `127.0.0.1`; no remote hostname, URL or proxy target.
 - `CAREPULSE_PG_TEST_PORT`: numeric local port between 1024 and 65535.
 - `CAREPULSE_PG_TEST_DATABASE`: exact `carepulse_notifications_test`.
@@ -78,3 +100,9 @@ normal test guard's PostgreSQL rejection. Required matrix:
 The current fake-persistence tests cover state transitions and explicit worker
 interleavings only. They do not prove PostgreSQL transaction isolation, cross-table
 serialization, real unique constraints or concurrent-process correctness.
+
+For either mode, every existing test uses fully qualified fixture tables and rolls
+back its transaction. There is no generic cleanup, schema drop, truncation, data
+import or fixture provisioning inside this suite. Cloud mode never changes the
+application connection, uses `postgres` only inside the separately approved
+project, and does not set a persistent database search path.
