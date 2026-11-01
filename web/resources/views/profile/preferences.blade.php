@@ -138,7 +138,7 @@
     @include('layouts.partials.assets')
 </head>
 
-<body>
+<body class="carepulse-authenticated">
 
     <!-- Authenticated CarePulse navigation -->
     <x-app-navigation />
