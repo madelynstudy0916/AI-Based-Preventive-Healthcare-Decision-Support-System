@@ -72,6 +72,17 @@ serialize cooperating operations; database uniqueness is the final constraint.
 Email entry rejects an already-open outer transaction. Rendering and transport
 both run after the reservation transaction commits.
 
+Presentation is supplied by the protected `contentFor(NotificationDelivery)` hook,
+returning `NotificationContent` (title, message, application-generated action URL).
+The store uses that content for the in-app notice; email preparation uses its URL.
+All current generic notices fall back to the notification centre, not profile
+preferences. No URL is accepted from a request or event key. Future approved
+implementations can select existing named routes for activity/home, monthly
+reports, an owned assessment report, or a published education article. They must
+keep ownership/publication checks and generic email wording. Higher estimated risk
+follow-ups remain unsupported until their consent, content and type are approved.
+No destination hook implements due-event generation or changes article management.
+
 ## Email states and recovery
 
 | State | Behaviour |
@@ -83,19 +94,36 @@ both run after the reservation transaction commits.
 | `failed` | Three preparation attempts exhausted; no automatic retry. |
 | `uncertain` | SMTP call threw, or a reservation was interrupted; no automatic retry. |
 | `cancelled` | Consent, verification, recipient or source became ineligible before transport. |
+| `expired` | Pending/retryable event is at least 24 hours old; no automatic send. |
 
 Preparation backoff is five minutes after attempt one and thirty minutes after
 attempt two. At most three attempts are permitted. A known preparation failure
 releases its daily slot. Sent/uncertain outcomes retain the slot for that local day.
 Only fixed codes (`preparation_failed`, `transport_uncertain`, `interrupted`,
-`attempt_limit`, `not_eligible`) are stored, never exception text or SMTP credentials.
+`attempt_limit`, `not_eligible`, `delivery_disabled`, `event_expired`) are stored,
+never exception text or SMTP credentials.
 
-A `sending` reservation older than fifteen minutes (or without an attempt time)
-becomes `uncertain` when inspected again. It is never reclaimed for automatic
+A `sending` reservation at least fifteen minutes old, without an attempt time,
+without a slot date, or for a previous Malaysia date becomes `uncertain` when
+inspected again. These checks run again after preparation, before transport. Both
+activation gates are also rechecked there; disabling a gate cancels the attempt
+and releases its slot. A reservation is never reclaimed for automatic
 resending. If final tracking fails after transport, the error propagates and the
 durable reservation remains; a later inspection follows this same safe recovery.
 Uncertain outcomes require operator review rather than a blind retry or reset.
 No exactly-once SMTP/inbox guarantee is claimed.
+
+Pending/retryable work expires at 24 hours from creation (also fail-closed if its
+creation timestamp is missing), independently of attempt count or backoff. This
+conservative infrastructure limit prevents stale backlog delivery; any future
+type-specific lifetime requires review. Terminal records are retained for audit.
+Recovery/expiry is lazy: it runs when a row is inspected. No cleanup scheduler is
+added in Phase 2. An untouched abandoned row can remain labelled `sending`, but
+its dated slot cannot block future Malaysia days. Future bounded recovery selection
+must inspect old reservations without invoking transport. There remains an
+unavoidable pause/race between the final check and SMTP: opt-out or midnight after
+that check cannot recall an in-flight send. Do not describe this as an atomic
+consent or actual-send-calendar-day guarantee.
 
 ## Proposed cross-type policy and required legacy bridge
 
@@ -115,17 +143,68 @@ will not send after a recorded health-update email that day. The existing
 alone does NOT enforce the global cap in the opposite order. New email activation
 is blocked by default pending this dependency; the legacy service was not modified.
 
-Minimal proposed compatible change, requiring review:
+## Phase 2 review: legacy compatibility correction deferred
+
+A symmetric new-ledger lookup inside the existing legacy user lock would block
+the straightforward new-then-legacy order. It is insufficient for safe activation:
+
+- Legacy SMTP executes inside the transaction holding the user/delivery locks.
+  A process failure after SMTP acceptance can roll back the attempt and sent marker,
+  allowing a later duplicate. A reverse lookup cannot recover a rolled-back marker.
+- Legacy transport exceptions set `email_failed_at` but remain retryable without a
+  bound or distinction between preparation and uncertain acceptance. The generic
+  store only checks legacy **sent** times, so failed/uncertain attempts are not a
+  shared reservation. Even legacy-then-generic can therefore exceed the intended cap.
+- Legacy timestamps/day checks use the batch's supplied `$at`, potentially stale
+  across midnight, rather than the actual transport time. A simple reverse lookup
+  would not establish a consistent boundary.
+- With cooperating workers, both paths take the user row first. Generic operations
+  then lock their delivery row; legacy locks its own delivery row and sends while
+  still holding both locks. Separate connections, rollback and long SMTP waits
+  require PostgreSQL tests; the in-memory store does not emulate these semantics.
+
+The existing legacy service remains byte-for-byte unchanged to preserve its
+working behaviour. No partial bridge is represented as a complete correction.
+The smallest *sufficient* bridge needs review/approval for these legacy changes:
 
 1. Keep legacy eligibility, interval/cycle calculation, content and existing tracking.
-2. While holding the same existing user-row lock, consult/reserve the shared daily
-   slot for the legacy cycle before transport. Keep old sent-record checks during
-   transition; do not backfill or resend historical records automatically.
+2. Under the same user-first lock order, reserve a durable shared ledger event/day
+   for the legacy cycle, and commit **before** SMTP. Do not call generic `sendEmail`
+   from the existing legacy transaction: it deliberately rejects outer transactions.
+   Recheck eligibility/recipient after preparation. Record legacy/new outcomes
+   together in a subsequent short transaction; keep post-transport failure uncertain
+   and non-retryable, with no historical backfill/resend. This changes existing
+   failure/retry semantics and is outside a lookup-only compatibility correction.
 3. Have future routine selection honour the agreed health-update priority before a
    lower-priority slot is consumed, including reminder times earlier than 08:00.
 4. Test both execution orders and simultaneous workers against isolated PostgreSQL.
-   Any later change to the legacy SMTP transaction/retry behaviour needs its own
-   regression review; it is not silently included in this phase.
+   This requires separate approval to provision/use an isolated PostgreSQL test
+   database and apply schema there. Current instructions prohibit migrations and
+   the existing safety guard intentionally rejects PostgreSQL. Do not loosen it or
+   substitute shared Supabase. A separately reviewed fail-closed PostgreSQL harness
+   and legacy regression fixtures are prerequisites for implementing this bridge.
+
+## Schema review (no migration executed)
+
+The proposed migration uses Laravel 13 Blueprint methods supported by the installed
+PostgreSQL grammar. Nullable modifiers precede constrained foreign keys. `users.id`
+and `in_app_notifications.id` are existing bigint IDs; the ledger uses matching
+foreign IDs and correct `cascadeOnDelete` / `nullOnDelete` relationships. Model
+timestamps and date-only slot casts match those columns and the existing UTC
+storage convention. No additional table or column is needed for the review fixes.
+
+The event unique constraint is non-null and scoped by user/type/key. The date unique
+constraint covers only the generic ledger, not legacy rows. PostgreSQL's default
+unique semantics treat NULLs as distinct, so multiple unreserved rows are intended;
+do not change this constraint to `NULLS NOT DISTINCT`. See
+[PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)
+and [Laravel 13 migrations](https://laravel.com/docs/13.x/migrations).
+Existing event/day indexes support scoped lookup and the retry index supports state
+selection. PostgreSQL does not give unsigned integer columns a nonnegative check;
+positive source IDs, allowlisted states and the three-attempt bound are enforced by
+the service, not new database CHECK constraints. Ownership of the in-app foreign key
+also depends on the scoped store. These are source/grammar findings, not a claim
+that constraints, relationships or concurrent transactions were exercised in PostgreSQL.
 
 ## Verification boundary
 
@@ -144,6 +223,10 @@ Still required before activation, in a separately provisioned isolated PostgreSQ
 - Verify that SMTP is outside all transactions and that a post-acceptance database
   failure cannot trigger another send.
 - Verify both legacy/new execution orders and local-midnight daily-slot boundaries.
+- Verify retry slot release allows multiple NULL dates, while equal non-null dates
+  conflict; exercise 24-hour expiry and stale leases using separate worker sessions.
+- Pause a worker after preparation, recover its stale lease elsewhere, then resume
+  it; test post-SMTP tracking failure, process termination and rollback independently.
 - Run the existing database-backed assessment, reminder, authentication, education
   and dashboard regression suites after authorising their isolated setup.
 

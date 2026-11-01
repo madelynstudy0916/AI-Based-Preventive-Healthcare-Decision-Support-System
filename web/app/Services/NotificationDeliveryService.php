@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\RoutineNotificationMail;
 use App\Models\NotificationDelivery;
 use App\Models\User;
+use App\Support\NotificationContent;
 use Illuminate\Support\Facades\Mail;
 use InvalidArgumentException;
 use LogicException;
@@ -44,7 +45,7 @@ class NotificationDeliveryService
                 throw new InvalidArgumentException('A delivery event identifier cannot be reused for a different source.');
             }
             if ($delivery->in_app_state !== 'created') {
-                $notification = $this->store->createInApp($freshUser, $delivery, self::TYPES[$type][1]);
+                $notification = $this->store->createInApp($freshUser, $delivery, $this->contentFor($delivery));
                 $delivery->fill([
                     'in_app_notification_id' => $notification->id,
                     'in_app_state' => 'created',
@@ -70,9 +71,8 @@ class NotificationDeliveryService
             $delivery = $this->store->find($freshUser, $deliveryId);
             if ($delivery->email_state === 'sending') {
                 // A lost process may have reached SMTP. Never automatically reclaim its send.
-                if ($delivery->email_last_attempt_at === null || $delivery->email_last_attempt_at->lte(now()->subMinutes(15))) {
-                    $delivery->fill(['email_state' => 'uncertain', 'failure_code' => 'interrupted', 'email_failed_at' => now()]);
-                    $this->store->save($delivery);
+                if ($this->reservationExpired($delivery)) {
+                    return $this->interrupt($delivery);
                 }
 
                 return $delivery->email_state;
@@ -84,8 +84,15 @@ class NotificationDeliveryService
                 || ! $this->store->sourceIsAvailable($freshUser, $delivery->source_type, $delivery->source_id)) {
                 return $this->cancel($delivery);
             }
+            // Bound abandoned/rate-limited work without generating a stale-email backlog.
+            if ($delivery->created_at === null || $delivery->created_at->lte(now()->subHours(NotificationDelivery::EMAIL_LIFETIME_HOURS))) {
+                $delivery->fill(['email_state' => 'expired', 'email_slot_date' => null, 'next_attempt_at' => null, 'failure_code' => 'event_expired']);
+                $this->store->save($delivery);
+
+                return 'expired';
+            }
             if ($delivery->email_attempts >= NotificationDelivery::MAX_EMAIL_ATTEMPTS) {
-                $delivery->fill(['email_state' => 'failed', 'failure_code' => 'attempt_limit', 'next_attempt_at' => null]);
+                $delivery->fill(['email_state' => 'failed', 'failure_code' => 'attempt_limit', 'next_attempt_at' => null, 'email_slot_date' => null]);
                 $this->store->save($delivery);
 
                 return 'failed';
@@ -118,7 +125,7 @@ class NotificationDeliveryService
 
         // Rendering is the only automatically retryable stage; transport has not been called.
         try {
-            $mail = $this->prepareEmail();
+            $mail = $this->prepareEmail($delivery);
         } catch (Throwable) {
             return $this->finish($user, $delivery, 'preparation_failed');
         }
@@ -128,6 +135,13 @@ class NotificationDeliveryService
             $current = $this->store->find($freshUser, $delivery->id);
             if ($current->email_state !== 'sending' || $current->email_attempts !== $delivery->email_attempts) {
                 return $current->email_state;
+            }
+            // A slow or resumed worker cannot send using an old lease or yesterday's slot.
+            if ($this->reservationExpired($current)) {
+                return $this->interrupt($current);
+            }
+            if (! config('notifications.routine_delivery_enabled', false) || ! config('notifications.routine_email_enabled', false)) {
+                return $this->cancel($current, 'delivery_disabled');
             }
             if ($freshUser->email !== $email || ! $this->eligible($freshUser, $current->type)
                 || ! $this->store->sourceIsAvailable($freshUser, $current->source_type, $current->source_id)) {
@@ -151,9 +165,20 @@ class NotificationDeliveryService
         return $this->finish($user, $delivery, null);
     }
 
-    protected function prepareEmail(): RoutineNotificationMail
+    protected function contentFor(NotificationDelivery $delivery): NotificationContent
     {
-        $mail = new RoutineNotificationMail(route('notifications.index'));
+        // Future approved types can select an owned/published destination here.
+        // Until those features exist, the notification centre is the safe fallback.
+        return new NotificationContent(
+            self::TYPES[$delivery->type][1],
+            'Open CarePulse to review your notifications.',
+            route('notifications.index'),
+        );
+    }
+
+    protected function prepareEmail(NotificationDelivery $delivery): RoutineNotificationMail
+    {
+        $mail = new RoutineNotificationMail($this->contentFor($delivery)->actionUrl);
         $mail->render();
 
         return $mail;
@@ -165,9 +190,24 @@ class NotificationDeliveryService
             && $user->hasVerifiedEmail() && (bool) $user->getAttribute(self::TYPES[$type][0]);
     }
 
-    private function cancel(NotificationDelivery $delivery): string
+    private function reservationExpired(NotificationDelivery $delivery): bool
     {
-        $delivery->fill(['email_state' => 'cancelled', 'email_slot_date' => null, 'next_attempt_at' => null, 'failure_code' => 'not_eligible']);
+        return $delivery->email_last_attempt_at === null
+            || $delivery->email_last_attempt_at->lte(now()->subMinutes(NotificationDelivery::RESERVATION_MINUTES))
+            || $delivery->email_slot_date?->format('Y-m-d') !== now()->setTimezone(config('app.display_timezone'))->format('Y-m-d');
+    }
+
+    private function interrupt(NotificationDelivery $delivery): string
+    {
+        $delivery->fill(['email_state' => 'uncertain', 'failure_code' => 'interrupted', 'email_failed_at' => now(), 'next_attempt_at' => null]);
+        $this->store->save($delivery);
+
+        return 'uncertain';
+    }
+
+    private function cancel(NotificationDelivery $delivery, string $reason = 'not_eligible'): string
+    {
+        $delivery->fill(['email_state' => 'cancelled', 'email_slot_date' => null, 'next_attempt_at' => null, 'failure_code' => $reason]);
         $this->store->save($delivery);
 
         return 'cancelled';

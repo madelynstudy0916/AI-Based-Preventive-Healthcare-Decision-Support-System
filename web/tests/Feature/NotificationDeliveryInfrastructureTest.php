@@ -6,6 +6,7 @@ use App\Mail\RoutineNotificationMail;
 use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Services\NotificationDeliveryService;
+use App\Support\NotificationContent;
 use Closure;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
@@ -238,6 +239,119 @@ class NotificationDeliveryInfrastructureTest extends TestCase
         Mail::assertSentTimes(RoutineNotificationMail::class, 1);
     }
 
+    public function test_preparation_failure_releases_the_day_for_another_type(): void
+    {
+        $this->enable();
+        $first = $this->create();
+        $this->service->failPreparation = true;
+        $this->assertSame('retryable', $this->service->sendEmail($this->user, $first->id));
+        $this->assertNull($this->store->deliveries[$first->id]->email_slot_date);
+
+        $this->service->failPreparation = false;
+        $second = $this->service->create($this->user, 'monthly_health_summary', 'month:2026-10');
+        $this->assertSame('sent', $this->service->sendEmail($this->user, $second->id));
+        $this->travel(5)->minutes();
+        $this->assertSame('rate_limited', $this->service->sendEmail($this->user, $first->id));
+        $this->assertSame(1, $this->store->deliveries[$first->id]->email_attempts);
+        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
+    }
+
+    #[DataProvider('abandonedStates')]
+    public function test_abandoned_pending_and_retryable_events_expire_without_transport(string $state): void
+    {
+        $this->enable();
+        $delivery = $this->create();
+        $delivery->fill(['email_state' => $state, 'next_attempt_at' => now()->addDays(2)]);
+        $this->store->save($delivery);
+        $this->travel(24)->hours();
+
+        $this->assertSame('expired', $this->service->sendEmail($this->user, $delivery->id));
+        $this->travel(2)->days();
+        $this->assertSame('expired', $this->service->sendEmail($this->user, $delivery->id));
+        $stored = $this->store->deliveries[$delivery->id];
+        $this->assertSame('event_expired', $stored->failure_code);
+        $this->assertSame(0, $stored->email_attempts);
+        $this->assertNull($stored->next_attempt_at);
+        $this->assertNull($stored->email_slot_date);
+        Mail::assertNothingOutgoing();
+    }
+
+    public static function abandonedStates(): array
+    {
+        return [['pending'], ['retryable']];
+    }
+
+    public function test_an_event_just_before_its_lifetime_boundary_can_still_send(): void
+    {
+        $this->enable();
+        $delivery = $this->create();
+        $this->travel(24 * 60 * 60 - 1)->seconds();
+        $this->assertSame('sent', $this->service->sendEmail($this->user, $delivery->id));
+        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
+    }
+
+    public function test_a_reservation_that_crosses_malaysia_midnight_cannot_send_using_yesterdays_slot(): void
+    {
+        $this->enable();
+        $this->travelTo(Carbon::parse('2026-11-01 15:59:59', 'UTC'));
+        $delivery = $this->create();
+        $this->service->beforePreparation = fn () => $this->travel(1)->seconds();
+
+        $this->assertSame('uncertain', $this->service->sendEmail($this->user, $delivery->id));
+        $this->assertSame('2026-11-01', $this->store->deliveries[$delivery->id]->email_slot_date->format('Y-m-d'));
+        Mail::assertNothingOutgoing();
+
+        $this->service->beforePreparation = null;
+        $today = $this->service->create($this->user, 'daily_activity_reminder', 'day:2026-11-02');
+        $this->assertSame('sent', $this->service->sendEmail($this->user, $today->id));
+        $this->assertSame('2026-11-02', $this->store->deliveries[$today->id]->email_slot_date->format('Y-m-d'));
+        $this->assertSame('uncertain', $this->service->sendEmail($this->user, $delivery->id));
+        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
+    }
+
+    public function test_a_worker_that_takes_the_entire_lease_to_prepare_cannot_send_or_retry(): void
+    {
+        $this->enable();
+        $delivery = $this->create();
+        $this->service->beforePreparation = fn () => $this->travel(15)->minutes();
+        $this->assertSame('uncertain', $this->service->sendEmail($this->user, $delivery->id));
+        $this->assertSame('uncertain', $this->service->sendEmail($this->user, $delivery->id));
+        $this->assertSame(1, $this->store->deliveries[$delivery->id]->email_attempts);
+        $other = $this->service->create($this->user, 'monthly_health_summary', 'month:2026-10');
+        $this->assertSame('rate_limited', $this->service->sendEmail($this->user, $other->id));
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_disabling_email_during_preparation_cancels_and_releases_the_slot(): void
+    {
+        $this->enable();
+        $delivery = $this->create();
+        $this->service->beforePreparation = fn () => config(['notifications.routine_email_enabled' => false]);
+        $this->assertSame('cancelled', $this->service->sendEmail($this->user, $delivery->id));
+        $this->assertSame('delivery_disabled', $this->store->deliveries[$delivery->id]->failure_code);
+        $this->assertNull($this->store->deliveries[$delivery->id]->email_slot_date);
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_default_content_opens_the_centre_and_application_content_can_choose_a_destination(): void
+    {
+        $this->enable();
+        $default = $this->create();
+        $notice = $this->store->notifications['1:'.$default->inAppKey()];
+        $this->assertSame(route('notifications.index'), $notice->action_url);
+        $this->assertSame('Daily activity reminder', $notice->title);
+
+        // Demonstrate the extension point without implementing a future notification type.
+        $this->service->content = new NotificationContent('Review CarePulse', 'Sign in to review your information.', route('health-reports.index'));
+        $custom = $this->service->create($this->user, 'monthly_health_summary', 'month:2026-10');
+        $notice = $this->store->notifications['1:'.$custom->inAppKey()];
+        $this->assertSame('Review CarePulse', $notice->title);
+        $this->assertSame('Sign in to review your information.', $notice->message);
+        $this->assertSame(route('health-reports.index'), $notice->action_url);
+        $this->assertSame('sent', $this->service->sendEmail($this->user, $custom->id));
+        Mail::assertSent(RoutineNotificationMail::class, fn ($mail) => $mail->notificationUrl === $notice->action_url);
+    }
+
     public function test_transport_failure_is_uncertain_and_never_automatically_retried(): void
     {
         $this->enable();
@@ -381,7 +495,14 @@ class PreparationTestDeliveryService extends NotificationDeliveryService
 
     public ?Closure $beforePreparation = null;
 
-    protected function prepareEmail(): RoutineNotificationMail
+    public ?NotificationContent $content = null;
+
+    protected function contentFor(NotificationDelivery $delivery): NotificationContent
+    {
+        return $this->content ?? parent::contentFor($delivery);
+    }
+
+    protected function prepareEmail(NotificationDelivery $delivery): RoutineNotificationMail
     {
         if ($this->beforePreparation !== null) {
             ($this->beforePreparation)();
@@ -390,6 +511,6 @@ class PreparationTestDeliveryService extends NotificationDeliveryService
             throw new RuntimeException('PRIVATE_ERROR_DETAILS');
         }
 
-        return parent::prepareEmail();
+        return parent::prepareEmail($delivery);
     }
 }

@@ -8,6 +8,7 @@ use App\Models\InAppNotification;
 use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Support\DisplayTime;
+use App\Support\NotificationContent;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -53,15 +54,15 @@ class NotificationDeliveryStore
         $delivery->save();
     }
 
-    public function createInApp(User $user, NotificationDelivery $delivery, string $title): InAppNotification
+    public function createInApp(User $user, NotificationDelivery $delivery, NotificationContent $content): InAppNotification
     {
         return $user->inAppNotifications()->firstOrCreate([
             'deduplication_key' => $delivery->inAppKey(),
         ], [
             'type' => $delivery->type,
-            'title' => $title,
-            'message' => 'Open CarePulse to review your saved information and notification preferences.',
-            'action_url' => route('profile.preferences.edit'),
+            'title' => $content->title,
+            'message' => $content->message,
+            'action_url' => $content->actionUrl,
             'data' => ['notification_delivery_id' => $delivery->id],
             // prediction_result_id deliberately remains NULL; its existing unique constraint is preserved.
         ]);

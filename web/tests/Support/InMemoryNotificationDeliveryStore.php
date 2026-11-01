@@ -6,6 +6,7 @@ use App\Models\InAppNotification;
 use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Services\NotificationDeliveryStore;
+use App\Support\NotificationContent;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
@@ -60,6 +61,7 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
             'user_id' => $user->id, 'type' => $type, 'deduplication_key' => $key,
             'source_type' => $sourceType, 'source_id' => $sourceId,
             'in_app_state' => 'pending', 'email_state' => 'pending', 'email_attempts' => 0,
+            'created_at' => now(),
         ]);
         $this->save($delivery);
 
@@ -84,12 +86,15 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
         $this->deliveries[$delivery->id] = clone $delivery;
     }
 
-    public function createInApp(User $user, NotificationDelivery $delivery, string $title): InAppNotification
+    public function createInApp(User $user, NotificationDelivery $delivery, NotificationContent $content): InAppNotification
     {
         $key = $user->id.':'.$delivery->inAppKey();
         if (! isset($this->notifications[$key])) {
             $notification = new InAppNotification;
-            $notification->forceFill(['id' => count($this->notifications) + 1, 'user_id' => $user->id, 'title' => $title]);
+            $notification->forceFill([
+                'id' => count($this->notifications) + 1, 'user_id' => $user->id,
+                'title' => $content->title, 'message' => $content->message, 'action_url' => $content->actionUrl,
+            ]);
             $this->notifications[$key] = $notification;
         }
 

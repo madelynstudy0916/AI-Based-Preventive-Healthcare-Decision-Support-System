@@ -10,6 +10,10 @@ class NotificationDelivery extends Model
 {
     public const MAX_EMAIL_ATTEMPTS = 3;
 
+    public const EMAIL_LIFETIME_HOURS = 24;
+
+    public const RESERVATION_MINUTES = 15;
+
     protected $fillable = [
         'user_id', 'type', 'deduplication_key', 'source_type', 'source_id',
         'in_app_notification_id', 'in_app_state', 'in_app_created_at',

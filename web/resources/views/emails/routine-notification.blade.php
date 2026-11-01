@@ -5,5 +5,5 @@
 @section('content')
     <h1>An update from CarePulse</h1>
     <p>You have an update in CarePulse. Sign in to review your notifications.</p>
-    <p><a href="{{ $notificationUrl }}">Open CarePulse notifications</a></p>
+    <p><a href="{{ $notificationUrl }}">Open CarePulse</a></p>
 @endsection
