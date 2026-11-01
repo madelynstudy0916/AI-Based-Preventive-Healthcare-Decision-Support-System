@@ -17,6 +17,7 @@ class NotificationDeliveryService
         'daily_activity_reminder' => ['daily_activity_reminders_enabled', 'Daily activity reminder'],
         'monthly_health_summary' => ['monthly_summaries_enabled', 'Monthly health summary'],
         'education_update' => ['education_notifications_enabled', 'Health education update'],
+        'assessment_follow_up' => ['assessment_followups_enabled', 'Review your saved assessment'],
     ];
 
     public function __construct(private readonly NotificationDeliveryStore $store) {}
@@ -31,12 +32,14 @@ class NotificationDeliveryService
             throw new InvalidArgumentException('Use a supported routine notification type and a stable event identifier.');
         }
         if (($sourceType === null) !== ($sourceId === null)
-            || ($sourceType !== null && (! in_array($sourceType, ['health_record', 'educational_article'], true) || $sourceId < 1))) {
+            || ($sourceType !== null && (! in_array($sourceType, ['health_record', 'educational_article', 'prediction_result'], true) || $sourceId < 1))) {
             throw new InvalidArgumentException('Use a supported source type and positive source identifier together.');
         }
 
         return $this->store->forUser((int) $user->id, function (User $freshUser) use ($type, $key, $sourceType, $sourceId) {
-            if (! $this->eligible($freshUser, $type) || ! $this->store->sourceIsAvailable($freshUser, $sourceType, $sourceId)) {
+            $event = new NotificationDelivery(['user_id' => $freshUser->id, 'type' => $type,
+                'deduplication_key' => $key, 'source_type' => $sourceType, 'source_id' => $sourceId]);
+            if (! $this->eligible($freshUser, $type) || ! $this->store->deliveryIsAvailable($freshUser, $event)) {
                 return null;
             }
 
@@ -45,6 +48,10 @@ class NotificationDeliveryService
                 throw new InvalidArgumentException('A delivery event identifier cannot be reused for a different source.');
             }
             if ($delivery->in_app_state !== 'created') {
+                if ($type === 'assessment_follow_up') {
+                    // Dedicated consent permits in-app follow-ups only, regardless of email gates.
+                    $delivery->email_state = 'in_app_only';
+                }
                 $notification = $this->store->createInApp($freshUser, $delivery, $this->contentFor($delivery));
                 $delivery->fill([
                     'in_app_notification_id' => $notification->id,
@@ -69,6 +76,9 @@ class NotificationDeliveryService
 
         $reservation = $this->store->forUser((int) $user->id, function (User $freshUser) use ($deliveryId) {
             $delivery = $this->store->find($freshUser, $deliveryId);
+            if ($delivery->type === 'assessment_follow_up') {
+                return 'in_app_only';
+            }
             if ($delivery->email_state === 'sending') {
                 // A lost process may have reached SMTP. Never automatically reclaim its send.
                 if ($this->reservationExpired($delivery)) {
@@ -80,8 +90,7 @@ class NotificationDeliveryService
             if (! in_array($delivery->email_state, ['pending', 'retryable'], true)) {
                 return $delivery->email_state;
             }
-            if (! $this->eligible($freshUser, $delivery->type)
-                || ! $this->store->sourceIsAvailable($freshUser, $delivery->source_type, $delivery->source_id)) {
+            if (! $this->eligible($freshUser, $delivery->type)) {
                 return $this->cancel($delivery);
             }
             // Bound abandoned/rate-limited work without generating a stale-email backlog.
@@ -90,6 +99,9 @@ class NotificationDeliveryService
                 $this->store->save($delivery);
 
                 return 'expired';
+            }
+            if (! $this->store->deliveryIsAvailable($freshUser, $delivery)) {
+                return $this->cancel($delivery);
             }
             if ($delivery->email_attempts >= NotificationDelivery::MAX_EMAIL_ATTEMPTS) {
                 $delivery->fill(['email_state' => 'failed', 'failure_code' => 'attempt_limit', 'next_attempt_at' => null, 'email_slot_date' => null]);
@@ -144,7 +156,7 @@ class NotificationDeliveryService
                 return $this->cancel($current, 'delivery_disabled');
             }
             if ($freshUser->email !== $email || ! $this->eligible($freshUser, $current->type)
-                || ! $this->store->sourceIsAvailable($freshUser, $current->source_type, $current->source_id)) {
+                || ! $this->store->deliveryIsAvailable($freshUser, $current)) {
                 return $this->cancel($current);
             }
 
@@ -167,8 +179,12 @@ class NotificationDeliveryService
 
     protected function contentFor(NotificationDelivery $delivery): NotificationContent
     {
-        // Future approved types can select an owned/published destination here.
-        // Until those features exist, the notification centre is the safe fallback.
+        $content = (new RoutineNotificationContentFactory($this->store))->forDelivery($delivery);
+        if ($content !== null) {
+            return $content;
+        }
+
+        // Preserve the notification-centre fallback for noncanonical infrastructure events.
         return new NotificationContent(
             self::TYPES[$delivery->type][1],
             'Open CarePulse to review your notifications.',

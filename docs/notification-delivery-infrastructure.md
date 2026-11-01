@@ -2,6 +2,10 @@
 
 ## Activation boundary
 
+Phase 3 generation, presentation and dedicated in-app follow-up consent are
+described in [routine-notification-generation.md](routine-notification-generation.md).
+The Phase 2 safety and legacy email activation blockers below still apply.
+
 `web/config/notifications.php` defaults both `routine_delivery_enabled` and
 `routine_email_enabled` to `false`. The service returns before touching storage
 when its gate is closed. No HTTP route, scheduler entry, command or model event

@@ -65,15 +65,21 @@ class ProfilePreferenceController extends Controller
             ],
             'monthly_summaries_enabled' => ['sometimes', 'required', 'boolean'],
             'education_notifications_enabled' => ['sometimes', 'required', 'boolean'],
+            // Keep requests compatible with the unapplied consent migration while inactive.
+            'assessment_followups_enabled' => config('notifications.routine_delivery_enabled', false)
+                ? ['sometimes', 'required', 'boolean'] : ['missing'],
             'daily_activity_reminders_enabled_at' => ['missing'],
             'monthly_summaries_enabled_at' => ['missing'],
             'education_notifications_enabled_at' => ['missing'],
+            'assessment_followups_enabled_at' => ['missing'],
         ], [
             'daily_activity_reminder_time.required' => 'Choose a daily reminder time before enabling daily activity reminders.',
             'daily_activity_reminder_time.date_format' => 'Enter a valid 24-hour time, such as 08:30 or 18:45.',
             'daily_activity_reminders_enabled_at.missing' => 'Activation times are managed by CarePulse and cannot be submitted.',
             'monthly_summaries_enabled_at.missing' => 'Activation times are managed by CarePulse and cannot be submitted.',
             'education_notifications_enabled_at.missing' => 'Activation times are managed by CarePulse and cannot be submitted.',
+            'assessment_followups_enabled_at.missing' => 'Activation times are managed by CarePulse and cannot be submitted.',
+            'assessment_followups_enabled.missing' => 'Assessment follow-up preferences are not available yet.',
         ]);
 
         $user->fill($validated);
@@ -82,6 +88,7 @@ class ProfilePreferenceController extends Controller
             'daily_activity_reminders_enabled' => 'daily_activity_reminders_enabled_at',
             'monthly_summaries_enabled' => 'monthly_summaries_enabled_at',
             'education_notifications_enabled' => 'education_notifications_enabled_at',
+            'assessment_followups_enabled' => 'assessment_followups_enabled_at',
         ] as $preference => $activatedAt) {
             if (array_key_exists($preference, $validated) && $user->isDirty($preference)) {
                 $user->setAttribute($activatedAt, $user->getAttribute($preference) ? now() : null);

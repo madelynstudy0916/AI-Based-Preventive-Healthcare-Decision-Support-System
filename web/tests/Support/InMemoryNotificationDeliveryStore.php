@@ -2,13 +2,17 @@
 
 namespace Tests\Support;
 
+use App\Models\EducationalArticle;
 use App\Models\InAppNotification;
 use App\Models\NotificationDelivery;
+use App\Models\PredictionResult;
 use App\Models\User;
 use App\Services\NotificationDeliveryStore;
 use App\Support\NotificationContent;
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Collection;
 
 // A persistence fake for service tests. It makes no claim about PostgreSQL locks or constraints.
 class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
@@ -22,6 +26,14 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
     public array $allowedSources = [];
 
     public array $legacyEmailDates = [];
+
+    public array $records = [];
+
+    public array $predictions = [];
+
+    public array $articles = [];
+
+    public array $alerts = [];
 
     public int $operations = 0;
 
@@ -103,8 +115,70 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
 
     public function sourceIsAvailable(User $user, ?string $sourceType, ?int $sourceId): bool
     {
+        if ($sourceType === 'prediction_result') {
+            $prediction = $this->prediction((int) $user->id, (int) $sourceId);
+
+            return $prediction !== null && $this->recordedHigherLikelihood((int) $user->id, $prediction);
+        }
+        if ($sourceType === 'educational_article' && isset($this->articles[$sourceId])) {
+            return $this->article((int) $user->id, (int) $sourceId) !== null;
+        }
+
         return $sourceType === null && $sourceId === null
             || in_array($user->id.':'.$sourceType.':'.$sourceId, $this->allowedSources, true);
+    }
+
+    public function monthlyRecords(int $userId, CarbonInterface $start, CarbonInterface $end): Collection
+    {
+        return collect($this->records)->filter(fn ($record) => (int) $record->user_id === $userId
+            && $record->assessment_date !== null && $record->assessment_date->gte($start) && $record->assessment_date->lt($end))
+            ->map(function ($record) use ($userId, $start, $end) {
+                $record = clone $record;
+                $record->setRelation('predictionResults', collect($this->predictions)->filter(fn ($prediction) => (int) $prediction->user_id === $userId
+                    && (int) $prediction->health_record_id === (int) $record->id
+                    && $prediction->assessment_date !== null && $prediction->assessment_date->gte($start) && $prediction->assessment_date->lt($end))->values());
+
+                return $record;
+            })->values();
+    }
+
+    public function prediction(int $userId, int $predictionId): ?PredictionResult
+    {
+        $prediction = $this->predictions[$predictionId] ?? null;
+        if ($prediction === null || (int) $prediction->user_id !== $userId) {
+            return null;
+        }
+        $prediction = clone $prediction;
+        $record = $this->records[$prediction->health_record_id] ?? null;
+        $prediction->setRelation('healthRecord', $record !== null && (int) $record->user_id === $userId ? $record : null);
+
+        return $prediction;
+    }
+
+    public function followUpPredictions(int $userId, CarbonInterface $at): Collection
+    {
+        return collect($this->predictions)->filter(fn ($prediction) => (int) $prediction->user_id === $userId)
+            ->map(fn ($prediction) => $this->prediction($userId, (int) $prediction->id))->values();
+    }
+
+    public function recordedHigherLikelihood(int $userId, PredictionResult $prediction): bool
+    {
+        return (int) $prediction->user_id === $userId && $prediction->healthRecord !== null
+            && (int) $prediction->healthRecord->user_id === $userId && ($this->alerts[$prediction->id] ?? null) === true;
+    }
+
+    public function articles(int $userId): Collection
+    {
+        $user = $this->users[$userId];
+
+        return collect($this->articles)->filter(fn ($article) => $article->isPublished()
+            && in_array($article->category, ['diet', 'activity'], true)
+            && ($article->target_preference === null || $article->target_preference === ($article->category === 'diet' ? $user->food_pattern : $user->movement_interest)))->values();
+    }
+
+    public function article(int $userId, int $articleId): ?EducationalArticle
+    {
+        return $this->articles($userId)->first(fn ($article) => (int) $article->id === $articleId);
     }
 
     public function emailSlotTaken(User $user, string $localDate): bool

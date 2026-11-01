@@ -284,7 +284,7 @@ class NotificationDeliveryInfrastructureTest extends TestCase
     public function test_an_event_just_before_its_lifetime_boundary_can_still_send(): void
     {
         $this->enable();
-        $delivery = $this->create();
+        $delivery = $this->service->create($this->user, 'daily_activity_reminder', 'event:lifetime');
         $this->travel(24 * 60 * 60 - 1)->seconds();
         $this->assertSame('sent', $this->service->sendEmail($this->user, $delivery->id));
         Mail::assertSentTimes(RoutineNotificationMail::class, 1);
@@ -336,7 +336,7 @@ class NotificationDeliveryInfrastructureTest extends TestCase
     public function test_default_content_opens_the_centre_and_application_content_can_choose_a_destination(): void
     {
         $this->enable();
-        $default = $this->create();
+        $default = $this->service->create($this->user, 'daily_activity_reminder', 'event:default');
         $notice = $this->store->notifications['1:'.$default->inAppKey()];
         $this->assertSame(route('notifications.index'), $notice->action_url);
         $this->assertSame('Daily activity reminder', $notice->title);
@@ -482,6 +482,8 @@ class NotificationDeliveryInfrastructureTest extends TestCase
         $user->forceFill([
             'id' => $id, 'email' => 'user'.$id.'@example.test', 'email_verified_at' => now(), 'role' => 'user',
             'daily_activity_reminders_enabled' => true, 'monthly_summaries_enabled' => true, 'education_notifications_enabled' => true,
+            'daily_activity_reminders_enabled_at' => '2026-10-01 00:00:00', 'daily_activity_reminder_time' => '00:00',
+            'monthly_summaries_enabled_at' => '2026-09-01 00:00:00', 'education_notifications_enabled_at' => '2026-10-01 00:00:00',
         ]);
         $this->store->users[$id] = $user;
 

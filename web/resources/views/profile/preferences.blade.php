@@ -61,6 +61,9 @@
             <h2 id="notification-preferences-heading">Notification Preferences</h2>
             <x-preference-toggle name="monthly_summaries_enabled" label="Monthly health summaries" :value="$user->monthly_summaries_enabled" description="Notify me when a monthly summary of my saved health information is available." />
             <x-preference-toggle name="education_notifications_enabled" label="Health education updates" :value="$user->education_notifications_enabled" description="Notify me about published health education that matches my saved preferences." />
+            @if (config('notifications.routine_delivery_enabled', false))
+                <x-preference-toggle name="assessment_followups_enabled" label="Assessment follow-up notices (in app only)" :value="$user->assessment_followups_enabled" description="For future assessments with a saved higher estimated likelihood alert, remind me in CarePulse about seven days later to review the result. This is optional and does not send follow-up emails." />
+            @endif
         </x-card>
 
         <p class="field-help" id="routine-delivery-description">Daily reminders, monthly summaries and education updates are coming in a later update. Saving preferences does not send a notification.</p>

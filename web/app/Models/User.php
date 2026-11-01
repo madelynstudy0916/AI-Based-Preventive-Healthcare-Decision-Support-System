@@ -24,6 +24,7 @@ use Illuminate\Notifications\Notifiable;
     'daily_activity_reminder_time',
     'monthly_summaries_enabled',
     'education_notifications_enabled',
+    'assessment_followups_enabled',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
@@ -72,6 +73,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'monthly_summaries_enabled_at' => 'datetime',
             'education_notifications_enabled' => 'boolean',
             'education_notifications_enabled_at' => 'datetime',
+            'assessment_followups_enabled' => 'boolean',
+            'assessment_followups_enabled_at' => 'datetime',
         ];
     }
 

@@ -51,6 +51,8 @@ class RoutineNotificationPreferenceTest extends TestCase
             'monthly_summaries_enabled_at' => null,
             'education_notifications_enabled' => false,
             'education_notifications_enabled_at' => null,
+            'assessment_followups_enabled' => false,
+            'assessment_followups_enabled_at' => null,
         ], true);
         $this->user->exists = true;
         $this->user->persist = function (): bool {
@@ -168,6 +170,9 @@ class RoutineNotificationPreferenceTest extends TestCase
     #[DataProvider('preferences')]
     public function test_preferences_can_be_enabled_disabled_and_reenabled_with_server_activation_times(string $preference, string $timestamp): void
     {
+        if ($preference === 'assessment_followups_enabled') {
+            config(['notifications.routine_delivery_enabled' => true]);
+        }
         $this->travelTo(now()->startOfSecond());
         $firstActivation = now()->copy();
         $enabledPayload = [$preference => '1'];
@@ -202,6 +207,7 @@ class RoutineNotificationPreferenceTest extends TestCase
             'daily' => ['daily_activity_reminders_enabled', 'daily_activity_reminders_enabled_at'],
             'monthly' => ['monthly_summaries_enabled', 'monthly_summaries_enabled_at'],
             'education' => ['education_notifications_enabled', 'education_notifications_enabled_at'],
+            'follow-up' => ['assessment_followups_enabled', 'assessment_followups_enabled_at'],
         ];
     }
 
@@ -330,6 +336,25 @@ class RoutineNotificationPreferenceTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertFalse($this->user->health_update_reminders_enabled);
         $this->assertTrue($this->user->monthly_summaries_enabled);
+    }
+
+    public function test_followup_consent_is_hidden_and_rejected_while_delivery_is_inactive(): void
+    {
+        $this->get(route('profile.preferences.edit'))->assertOk()->assertDontSee('name="assessment_followups_enabled"', false);
+        $this->put(route('profile.preferences.update'), ['assessment_followups_enabled' => '1'])
+            ->assertSessionHasErrors('assessment_followups_enabled');
+        $this->assertFalse($this->user->assessment_followups_enabled);
+        $this->assertSame([], $this->saves);
+    }
+
+    public function test_followup_control_explains_separate_optional_in_app_consent_when_available(): void
+    {
+        config(['notifications.routine_delivery_enabled' => true]);
+        $this->get(route('profile.preferences.edit'))->assertOk()
+            ->assertSee('Assessment follow-up notices (in app only)')
+            ->assertSee('does not send follow-up emails')
+            ->assertDontSee('name="assessment_followups_enabled_at"', false);
+        $this->assertSame([], $this->saves);
     }
 }
 
