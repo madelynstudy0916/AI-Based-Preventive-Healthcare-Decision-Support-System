@@ -125,14 +125,15 @@ button, .button, .button-link, [type="submit"] {
     transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
 
-button:not(.secondary):not(.danger):not(.print-button),
+/* Authenticated header disclosures have their own text-only presentation. */
+button:where(:not(.cp-header button, .cp-mobile-heading)):not(.secondary):not(.danger):not(.print-button),
 .button:not(.secondary):not(.danger), .button-link:not(.secondary),
 [type="submit"]:not(.secondary):not(.danger) {
     background: var(--cp-primary) !important;
     color: #fff !important;
 }
 
-button:not(:disabled):not(.secondary):not(.danger):hover,
+button:where(:not(.cp-header button, .cp-mobile-heading)):not(:disabled):not(.secondary):not(.danger):hover,
 .button:not(.secondary):not(.danger):hover,
 [type="submit"]:not(:disabled):not(.secondary):not(.danger):hover {
     background: var(--cp-primary-hover) !important;
@@ -532,4 +533,185 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
     .monitor-panel, .floating-label { animation: none; }
     .feature-card:hover { transform: none; }
     .next-action:hover { transform: none; }
+}
+
+/* Approved compact authenticated header. Keep its rules scoped to user navigation. */
+.carepulse-authenticated {
+    --cp-header-height: 4.875rem;
+    padding-top: var(--cp-header-height) !important;
+}
+.carepulse-authenticated [id] { scroll-margin-top: calc(var(--cp-header-height) + 1rem); }
+.carepulse-authenticated .skip-link { z-index: 150; }
+.cp-navigation {
+    --cp-nav-teal: #2e8179;
+    --cp-nav-teal-dark: #1b605d;
+    --cp-nav-ink: #172e41;
+    --cp-nav-shadow: 0 24px 70px rgb(25 59 67 / 15%);
+    color: var(--cp-nav-ink);
+    font: 15px/1.5 Inter, "Segoe UI", Arial, sans-serif;
+}
+.cp-navigation [hidden] { display: none !important; }
+.cp-navigation a { text-decoration: none; }
+.cp-navigation button {
+    min-height: 2.75rem !important;
+    margin: 0;
+    border: 0;
+    border-radius: .5625rem !important;
+    padding: .75rem .8125rem !important;
+    background: transparent !important;
+    color: #234d51 !important;
+    font: inherit !important;
+    font-weight: 650 !important;
+    box-shadow: none;
+}
+.cp-navigation a:focus-visible, .cp-navigation button:focus-visible {
+    outline-color: #559cdd !important;
+}
+.cp-navigation button:where(:not(.cp-header button, .cp-mobile-heading)):not(:disabled):hover { background: #eff7f5 !important; color: var(--cp-nav-teal-dark) !important; }
+.cp-navigation .cp-header {
+    display: block;
+    position: fixed;
+    z-index: 100;
+    inset: 0 0 auto;
+    height: var(--cp-header-height);
+    margin: 0;
+    padding: 0;
+    background: rgb(255 255 255 / 98%);
+    border-bottom: 1px solid #e6eeef;
+    box-shadow: 0 2px 12px rgb(28 62 63 / 4%);
+}
+.cp-header-inner { max-width: 90rem; height: 100%; margin: auto; padding: 0 2.625rem; display: flex; align-items: center; gap: 2.1875rem; }
+.cp-navigation .cp-brand { display: inline-flex; align-items: center; gap: .1875rem; flex-shrink: 0; }
+.cp-brand-art { position: relative; display: block; width: 3.3125rem; height: 3.3125rem; overflow: hidden; flex-shrink: 0; }
+/* Show the existing logo's heart artwork; preserve its colours and proportions. */
+.cp-brand-art img { position: absolute; width: 320%; height: auto; max-width: none; max-height: none; left: -110%; top: -51%; }
+.cp-brand-name { font-size: 1.5625rem; font-weight: 800; letter-spacing: -1.1px; white-space: nowrap; }
+.cp-brand-name > span:first-child { color: #368c7b; }
+.cp-brand-name > span:last-child { color: #3872c0; }
+.cp-navigation .cp-desktop-nav { display: flex; flex: 1; flex-wrap: nowrap; align-items: center; justify-content: center; gap: .3125rem; margin: 0; padding: 0; }
+.cp-navigation .cp-nav-link, .cp-navigation .cp-nav-trigger {
+    --cp-nav-inline-padding: .8125rem;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem .8125rem !important;
+    border-radius: .5625rem !important;
+    color: #234d51 !important;
+    font-size: .875rem !important;
+    font-weight: 700 !important;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color .15s;
+}
+.cp-navigation .cp-nav-link::after, .cp-navigation .cp-nav-trigger::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--cp-nav-inline-padding);
+    bottom: .375rem;
+    border-bottom: 1px solid var(--cp-nav-teal);
+    opacity: 0;
+    pointer-events: none;
+}
+.cp-navigation .cp-nav-trigger[aria-expanded="true"]::after,
+.cp-navigation .cp-nav-trigger.cp-current::after,
+.cp-navigation .cp-nav-link[aria-current="page"]::after { opacity: 1; }
+.cp-navigation .cp-desktop-nav:has([aria-expanded="true"]) :is(.cp-current, [aria-current="page"]):not([aria-expanded="true"])::after { opacity: 0; }
+.cp-chevron { display: inline-block; transition: transform .15s; }
+.cp-navigation [aria-expanded="true"] > .cp-chevron { transform: rotate(180deg); }
+.cp-navigation .header-actions { display: flex; align-items: center; flex-shrink: 0; gap: .625rem; margin-left: auto; }
+.cp-navigation .cp-icon-button { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0 !important; border: 1px solid transparent; border-radius: .8125rem !important; color: #355564 !important; }
+.cp-icon-button svg { width: 1.375rem; height: 1.375rem; }
+.cp-unread-count { position: absolute; top: -.125rem; right: -.125rem; display: grid; place-items: center; min-width: 1.125rem; height: 1.125rem; padding-inline: .2rem; border: 2px solid white; border-radius: 1rem; background: #b44741; color: white; font-size: .625rem; font-weight: 750; }
+.cp-navigation .cp-avatar-button { display: flex; align-items: center; gap: .5625rem; padding: .25rem .625rem .25rem .25rem !important; border: 1px solid transparent; border-radius: 1.5625rem !important; color: #234d51 !important; }
+/* Filled-button rules above explicitly exclude these controls. One base rule
+   resets background images and native button appearance for every state. */
+.cp-navigation .cp-header :is(.cp-nav-link, .cp-nav-trigger, .cp-icon-button, .cp-avatar-button),
+.cp-navigation .cp-mobile-heading {
+    appearance: none;
+    background: none;
+    border-color: transparent;
+    border-radius: 0 !important;
+    box-shadow: none;
+}
+.cp-navigation .cp-header :is(.cp-nav-link, .cp-nav-trigger, .cp-icon-button, .cp-avatar-button):hover,
+.cp-navigation .cp-nav-trigger:is(.cp-current, [aria-expanded="true"]),
+.cp-navigation .cp-nav-link[aria-current="page"],
+.cp-navigation .cp-mobile-heading:hover { color: var(--cp-nav-teal) !important; }
+.cp-navigation .cp-mobile-heading[aria-expanded="true"] {
+    text-decoration: underline;
+    text-decoration-color: var(--cp-nav-teal);
+    text-decoration-thickness: 1px;
+    text-underline-offset: .5rem;
+}
+.cp-avatar { display: grid; place-items: center; width: 2.125rem; height: 2.125rem; flex-shrink: 0; border-radius: 50%; background: linear-gradient(130deg, #3e9288, #6aa7c3); color: white; font-weight: 750; font-size: .75rem; }
+.cp-navigation .cp-mobile-toggle { display: none; }
+.cp-overlay { position: fixed; inset: var(--cp-header-height) 0 0; z-index: 90; background: rgb(17 35 44 / 20%); backdrop-filter: blur(2px); }
+.cp-mega-menu { position: fixed; z-index: 110; top: calc(var(--cp-header-height) + .5rem); left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 1fr .86fr; gap: 1.25rem; width: min(calc(100% - 4.5rem), 69.375rem); max-height: calc(100dvh - var(--cp-header-height) - 1.375rem); overflow-y: auto; overscroll-behavior: contain; padding: 1.375rem; background: var(--cp-surface); border: 1px solid #dbeae7; border-radius: 1.125rem; box-shadow: var(--cp-nav-shadow); }
+.cp-menu-label { margin: .1875rem 0 .5625rem .5rem; color: #58767a; font-size: .625rem; font-weight: 850; letter-spacing: .11em; text-transform: uppercase; }
+.cp-navigation .cp-menu-title { margin: 0 0 .375rem .5rem; color: var(--cp-nav-ink) !important; font-size: 1.4375rem !important; font-weight: 750; letter-spacing: -.7px !important; }
+.cp-navigation .cp-menu-description { margin: 0 0 .9375rem .5rem; color: #526e78; font-size: .8125rem; }
+.cp-menu-list { display: grid; gap: .1875rem; }
+.cp-menu-item { display: flex; align-items: center; gap: .8125rem; min-height: 4.25rem; padding: .75rem; border-radius: .75rem; }
+.cp-menu-item:hover, .cp-menu-item:focus-visible { background: #f0f8f6; }
+.cp-menu-icon { display: grid; place-items: center; width: 2.5625rem; height: 2.5625rem; flex-shrink: 0; border-radius: .75rem; background: #eaf5f0; color: #32827b; }
+.cp-menu-copy { flex: 1; min-width: 0; }
+.cp-menu-item-title { display: block; color: #203f48; font-size: .875rem; font-weight: 750; }
+.cp-menu-item-subtitle { display: block; color: #5e7079; font-size: .75rem; }
+.cp-menu-arrow { margin-left: auto; color: #6a8a89; font-size: 1.1875rem; }
+.cp-menu-art { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 19.6875rem; padding: 1.75rem; overflow: hidden; border-radius: .9375rem; background: linear-gradient(120deg, #e9f7f1, #e5f1f9); }
+.cp-menu-art::after { content: ""; position: absolute; right: -5rem; bottom: -10.625rem; width: 26.25rem; height: 26.25rem; background: rgb(255 255 255 / 45%); border-radius: 50%; }
+.cp-art-copy { position: relative; z-index: 2; padding-bottom: 9rem; }
+.cp-art-tag { color: #2d7d73; font-size: .625rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+.cp-art-headline { max-width: 18.75rem; margin: .5625rem 0; color: var(--cp-nav-ink); font-size: 1.5625rem; line-height: 1.2; font-weight: 820; letter-spacing: -.8px; }
+.cp-navigation .cp-art-small { max-width: 17.5rem; margin: .75rem 0; color: #577981; font-size: .75rem; }
+.cp-art-image { position: absolute; z-index: 2; right: 1.25rem; bottom: .625rem; width: 13.75rem; height: 12.1875rem; }
+.cp-navigation .cp-mega-close { position: absolute; z-index: 5; top: .8125rem; right: .8125rem; width: 2rem; min-height: 2rem !important; height: 2rem; padding: 0 !important; border-radius: .5625rem !important; background: rgb(255 255 255 / 85%) !important; color: #486d67 !important; font-size: 1.375rem !important; }
+.cp-popover { position: fixed; z-index: 120; top: calc(var(--cp-header-height) + .5rem); right: max(25px, calc((100% - 1390px) / 2 + 28px)); width: 20.375rem; max-height: calc(100dvh - var(--cp-header-height) - 1.375rem); overflow-y: auto; overscroll-behavior: contain; padding: .625rem; border: 1px solid #dbeae7; border-radius: .9375rem; background: var(--cp-surface); box-shadow: var(--cp-nav-shadow); }
+.cp-navigation .cp-popover h2 { margin: .75rem; color: var(--cp-nav-ink) !important; font-size: 1rem !important; font-weight: 750; }
+.cp-navigation .cp-popover p { margin: .4375rem .75rem; color: #617986; font-size: .8125rem; }
+.cp-navigation .cp-popover-row { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .75rem !important; border: 0; border-radius: .625rem !important; background: transparent !important; color: var(--cp-nav-ink) !important; text-align: left; font-size: .875rem !important; font-weight: 400 !important; line-height: 1.5 !important; }
+.cp-navigation a.cp-popover-row:hover, .cp-navigation button.cp-popover-row:hover { background: #f3f8f6 !important; }
+.cp-popover-divider { height: 1px; margin: .3125rem; background: #edf2f3; }
+.cp-notification-copy, .cp-account-copy { min-width: 0; overflow-wrap: anywhere; }
+.cp-notification-copy strong { display: block; font-weight: 750; }
+.cp-notification-text { display: block; color: #5c727b; font-size: .75rem; }
+.cp-notification-new { margin-left: auto; flex-shrink: 0; padding: .125rem .4375rem; border-radius: .5625rem; background: #edf4f9; color: #346396; font-size: .625rem; }
+.cp-navigation .cp-popover form { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.cp-navigation .cp-sign-out { color: #aa4f4f !important; }
+.cp-navigation .cp-mobile-nav { display: none; }
+@media (max-width: 1050px) {
+    .cp-header-inner { padding: 0 1.5625rem; gap: 1rem; }
+    .cp-navigation .cp-nav-link, .cp-navigation .cp-nav-trigger { --cp-nav-inline-padding: .5rem; padding: .625rem .5rem !important; font-size: .8125rem !important; }
+    .cp-brand-name { font-size: 1.4375rem; }
+    .cp-brand-art { width: 3rem; height: 3rem; }
+    .cp-mega-menu { width: calc(100% - 1.875rem); }
+}
+@media (max-width: 900px) {
+    .carepulse-authenticated { --cp-header-height: 4.375rem; }
+    .cp-header-inner { padding: 0 1.0625rem; gap: .625rem; }
+    .cp-navigation .cp-desktop-nav { display: none; }
+    .cp-navigation .cp-mobile-toggle { display: grid; }
+    .cp-navigation .header-actions { gap: .125rem; margin-left: auto; }
+    .cp-brand-name { font-size: 1.375rem; }
+    .cp-brand-art { width: 2.6875rem; height: 2.6875rem; }
+    .cp-navigation .cp-avatar-button { padding: .1875rem !important; }
+    .cp-avatar-button .cp-chevron { display: none; }
+    .cp-mega-menu { display: none !important; }
+    .cp-navigation .cp-mobile-nav { position: fixed; z-index: 112; top: var(--cp-header-height); left: 0; right: 0; display: block; max-height: calc(100dvh - var(--cp-header-height)); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: .9375rem; background: var(--cp-surface); box-shadow: var(--cp-nav-shadow); }
+    .cp-navigation .cp-mobile-group { display: block; border-bottom: 1px solid #eaf0ef; }
+    .cp-navigation .cp-mobile-heading { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 1rem .625rem !important; border: 0; background: transparent; color: #294d50 !important; text-align: left; font-weight: 730 !important; }
+    .cp-mobile-items { display: grid; padding: 0 .4375rem .75rem; }
+    .cp-navigation .cp-mobile-items a { display: block; min-height: 2.75rem; padding: .5625rem .8125rem; border-radius: .5rem; color: #537273 !important; font-size: .875rem; font-weight: 500; }
+    .cp-mobile-items a:hover { background: #eff7f5; }
+    .cp-popover { left: .875rem; right: .875rem; width: auto; }
+}
+@media (max-width: 360px) {
+    .cp-header-inner { padding-inline: .625rem; gap: .25rem; }
+    .cp-brand-name { font-size: 1.1875rem; letter-spacing: -.7px; }
+    .cp-brand-art { width: 2.375rem; height: 2.375rem; }
+}
+@media print {
+    .carepulse-authenticated { padding-top: 0 !important; }
+    .cp-navigation { display: none !important; }
 }

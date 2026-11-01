@@ -7,11 +7,15 @@
     <title>@yield('title', 'Your health, thoughtfully connected') | CarePulse</title>
     @include('layouts.partials.assets')
 </head>
-<body class="carepulse-experience @yield('body-class')">
+<body class="carepulse-experience @yield('body-class') @hasSection('authenticated-navigation') carepulse-authenticated @endif">
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="experience-header">
-        <div class="experience-container">@yield('navigation')</div>
-    </header>
+    @hasSection('authenticated-navigation')
+        @yield('navigation')
+    @else
+        <header class="experience-header">
+            <div class="experience-container">@yield('navigation')</div>
+        </header>
+    @endif
     <main id="main-content" class="experience-main">@yield('content')</main>
     <footer class="experience-footer experience-container">
         <x-brand-link />
