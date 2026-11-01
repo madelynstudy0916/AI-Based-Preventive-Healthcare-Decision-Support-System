@@ -2,6 +2,7 @@
 
 @section('title', 'Your home')
 @section('body-class', 'personal-home')
+@section('authenticated-navigation', 'true')
 
 @section('navigation')
     <x-app-navigation />

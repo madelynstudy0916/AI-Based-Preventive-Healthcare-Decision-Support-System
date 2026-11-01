@@ -1,3 +1,5 @@
+import './navigation';
+
 // Reveal content once, with a fully visible fallback when motion or observers are unavailable.
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const revealElements = document.querySelectorAll('.carepulse-experience [data-reveal]');

@@ -45,9 +45,9 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
+<body class="carepulse-authenticated">
+<x-app-navigation />
 <main>
-    <div class="no-print"><x-app-navigation /></div>
 
     <header>
         <div>

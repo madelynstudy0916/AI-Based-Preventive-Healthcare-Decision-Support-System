@@ -57,18 +57,9 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
+<body class="carepulse-authenticated">
+<x-app-navigation />
 <main class="page">
-    <nav class="topbar" aria-label="Account navigation">
-        <x-brand-link />
-        <a href="{{ route('home') }}">Home</a>
-        <a href="{{ route('dashboard') }}">Dashboard</a>
-        <a href="{{ route('health-records.index') }}">My health records</a>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button type="submit">Sign out</button>
-        </form>
-    </nav>
     <header>
         <div class="eyebrow">Preventive health · prototype</div>
         <h1>Health estimate</h1>

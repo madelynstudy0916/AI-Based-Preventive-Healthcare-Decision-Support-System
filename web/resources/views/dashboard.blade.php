@@ -71,9 +71,9 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
-<main>
+<body class="carepulse-authenticated">
     <x-app-navigation :unread-notification-count="$unreadNotificationCount" />
+<main>
 
     <header class="heading">
         <div>
@@ -84,6 +84,7 @@
         <a class="button-link" href="{{ route('prediction.create') }}">Enter a new assessment</a>
     </header>
 
+    <div id="latest-assessment-result"></div>
     @if (! $latestRecord)
         <x-empty-state id="empty-heading" title="No saved assessments yet" description="Submit a health assessment to see your latest measurements and saved model estimates here.">
             <a class="button-link" href="{{ route('prediction.create') }}">Start an assessment</a>
@@ -142,7 +143,7 @@
         </div>
     @endif
 
-    <section class="panel" aria-labelledby="history-heading">
+    <section class="panel" id="assessment-history" aria-labelledby="history-heading">
         <div class="section-heading">
             <h2 id="history-heading">Assessment history and trends</h2>
             <span class="muted">{{ $history->count() }} assessment(s) in selected range</span>
@@ -167,8 +168,9 @@
             <p class="empty">No assessments were found in this date range.</p>
         @endif
 
+        <div id="health-indicator-trends"></div>
         @if (! $hasMultipleMeasurementTimes)
-            <p class="notice">At least two different measurement times in the selected range are needed to draw visual trends. Add another real assessment at a different time, or broaden the date filter. No sample data is added.</p>
+            <p class="notice" id="risk-trends">At least two different measurement times in the selected range are needed to draw visual trends. Add another real assessment at a different time, or broaden the date filter. No sample data is added.</p>
         @else
             <section class="charts" aria-labelledby="visual-trends-heading">
                 <div>
@@ -180,7 +182,7 @@
                         @include('components.line-chart', ['chart' => $chart])
                     @endforeach
                 </div>
-                <article class="chart-card">
+                <article class="chart-card" id="risk-trends">
                     <h3>{{ $predictionChart['title'] }}</h3>
                     <p class="chart-description">{{ $predictionChart['description'] }} The Pima dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established.</p>
                     @include('components.line-chart-plot', ['chart' => $predictionChart])
