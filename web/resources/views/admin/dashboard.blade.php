@@ -31,6 +31,7 @@
         <p>Signed in as {{ auth()->user()->name }} ({{ auth()->user()->email }}).</p>
         <p>Manage general educational content for signed-in users. Keep articles educational and avoid diagnoses or personal medical treatment advice.</p>
         <p><a href="{{ route('admin.model-evaluation') }}">View model evaluation results</a></p>
+        <p><a href="{{ route('research.model-evaluation') }}">View CDC research evaluation</a></p>
         <p><a href="{{ route('admin.articles.index') }}">Manage health education articles</a></p>
         <p><a href="{{ route('education.index') }}">View published education articles</a></p>
     </section>

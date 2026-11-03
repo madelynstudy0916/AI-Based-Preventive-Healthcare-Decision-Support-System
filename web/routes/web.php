@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CdcModelEvaluationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\EmailVerificationController;
@@ -127,6 +128,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
 
     Route::get('/admin/model-evaluation', [ModelEvaluationController::class, 'index'])
         ->name('admin.model-evaluation');
+
+    Route::get('/research/model-evaluation', [CdcModelEvaluationController::class, 'index'])
+        ->name('research.model-evaluation');
 
     Route::prefix('admin/articles')
         ->name('admin.articles.')

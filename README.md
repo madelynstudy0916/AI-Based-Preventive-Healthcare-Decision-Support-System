@@ -42,6 +42,10 @@ The system is an undergraduate preventive-health decision-support prototype. It 
 
 The current diabetes prototype uses the Pima Indians Diabetes dataset, whose participants are Pima Indian women aged 21 and older. Its training population is limited to that cohort, and the model's applicability to other populations has not been established. The model output is experimental and must not be presented as a medically validated risk or diagnosis.
 
+### Separate CDC dataset research evaluation
+
+The CDC BRFSS experiment is isolated from the Pima prediction system. Its setup, audit, reproducible training command, outputs, and interpretation notes are documented in [the CDC experiment README](ml_experiments/cdc/README.md). Place the manually downloaded `diabetes_binary_health_indicators_BRFSS2015.csv` in the documented raw-data directory, then run `audit` or `train` explicitly from the repository root. The verified-administrator research page is `/research/model-evaluation`; it only reads saved results and never triggers training or production predictions.
+
 The disease target and corresponding assessment features must be confirmed before the prediction form, database fields and model are finalised. The current report uses broad lifestyle-related-disease wording, while the moderator’s feedback suggests focusing on a specific health condition. The selected target must be consistent across the report, dataset, application and model.
 
 ### Development Approach

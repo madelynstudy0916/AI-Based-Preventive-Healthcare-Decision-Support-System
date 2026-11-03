@@ -1,1 +1,4 @@
 .venv/
+__pycache__/
+*.py[cod]
+ml_experiments/cdc/data/raw/diabetes_binary_health_indicators_BRFSS2015.csv

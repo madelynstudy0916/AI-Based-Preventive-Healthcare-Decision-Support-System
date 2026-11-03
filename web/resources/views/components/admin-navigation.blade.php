@@ -3,6 +3,7 @@
     <div class="site-nav-links">
         <a href="{{ route('admin.dashboard') }}" @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif>Admin dashboard</a>
         <a href="{{ route('admin.model-evaluation') }}" @if (request()->routeIs('admin.model-evaluation')) aria-current="page" @endif>Model evaluation</a>
+        <a href="{{ route('research.model-evaluation') }}" @if (request()->routeIs('research.model-evaluation')) aria-current="page" @endif>CDC research evaluation</a>
         <a href="{{ route('admin.articles.index') }}" @if (request()->routeIs('admin.articles.*')) aria-current="page" @endif>Education articles</a>
         <a href="{{ route('education.index') }}">View education</a>
     </div>
