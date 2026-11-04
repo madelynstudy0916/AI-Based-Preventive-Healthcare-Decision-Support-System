@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CdcAssessment;
 use App\Services\ModelSelection;
 use App\Support\DisplayTime;
 use Illuminate\Http\Request;
@@ -10,7 +11,7 @@ class DashboardController extends Controller
 {
     public function index(Request $request, ModelSelection $modelSelection)
     {
-        $selectedModel = $modelSelection->requireResults()['selection']['selected_model'];
+        $selectedModel = $modelSelection->results()['selection']['selected_model'] ?? 'logistic_regression';
         $filters = $request->validate([
             'start_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:end_date'],
             'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
@@ -20,8 +21,7 @@ class DashboardController extends Controller
         $latestRecord = $user->healthRecords()
             ->with([
                 'predictionResults' => fn ($query) => $query
-                    ->where('user_id', $user->id)
-                    ->where('model_name', $selectedModel),
+                    ->where('user_id', $user->id),
             ])
             ->orderByRaw('COALESCE(measured_at, assessment_date) DESC')
             ->latest('id')
@@ -30,8 +30,7 @@ class DashboardController extends Controller
         $historyQuery = $user->healthRecords()
             ->with([
                 'predictionResults' => fn ($query) => $query
-                    ->where('user_id', $user->id)
-                    ->where('model_name', $selectedModel),
+                    ->where('user_id', $user->id),
             ]);
 
         if (! empty($filters['start_date'])) {
@@ -53,8 +52,11 @@ class DashboardController extends Controller
             ->orderBy('id')
             ->get();
 
-        $historyRows = $history->map(function ($record): array {
-            $result = $record->predictionResults->first();
+        $legacyVersion = $history->flatMap->predictionResults
+            ->where('model_name', $selectedModel)->last()?->model_version;
+        $historyRows = $history->map(function ($record) use ($selectedModel, $legacyVersion): array {
+            $result = $record->predictionResults->where('model_name', $selectedModel)
+                ->where('model_version', $legacyVersion)->first();
 
             return [
                 'date' => ($record->measured_at ?? $record->assessment_date)
@@ -122,8 +124,8 @@ class DashboardController extends Controller
         ];
 
         $predictionChart = [
-            'title' => 'Prototype outcome estimate over assessment dates',
-            'description' => 'The selected model’s estimate for the Pima dataset outcome class 1. This is not a medically validated personal risk.',
+            'title' => 'Legacy Pima scores over assessment dates',
+            'description' => "Historical {$selectedModel} ({$legacyVersion}) only. CDC scores are excluded; open a CDC assessment for compatible-version comparisons. This is not a medically validated personal risk.",
             'axis_label' => 'Probability of outcome 1 (%)',
             'unit' => '%',
             'fixed_min' => 0,
@@ -146,6 +148,9 @@ class DashboardController extends Controller
             'hasMultipleMeasurementTimes' => $hasMultipleMeasurementTimes,
             'measurementCharts' => $measurementCharts,
             'predictionChart' => $predictionChart,
+            'latestCdcAssessment' => $user->predictionResults()->where('model_name', CdcAssessment::MODEL)
+                ->whereHas('healthRecord', fn ($query) => $query->where('user_id', $user->id))
+                ->latest('assessment_date')->latest('id')->first(),
             'filters' => $filters,
             'unreadNotificationCount' => $user->inAppNotifications()->whereNull('read_at')->count(),
         ]);

@@ -86,14 +86,14 @@ class AuthenticatedNavigationTest extends TestCase
             ->assertDontSee('<img src=x onerror=alert(1)>', false);
     }
 
-    public function test_public_authentication_and_admin_pages_keep_their_existing_headers(): void
+    public function test_public_authentication_and_admin_pages_keep_their_respective_headers(): void
     {
         foreach (['/', route('login'), route('register')] as $url) {
             $this->get($url)->assertOk()->assertDontSee('data-carepulse-navigation', false);
         }
         $admin = User::factory()->create(['role' => 'admin']);
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
-            ->assertDontSee('data-carepulse-navigation', false);
+            ->assertSee('cp-admin-navigation')->assertDontSee('cp-account');
         $this->actingAs(User::factory()->create())->get('/')->assertOk()
             ->assertDontSee('data-carepulse-navigation', false);
     }

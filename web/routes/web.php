@@ -72,10 +72,28 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
         ->name('dashboard');
 
     Route::get('/prediction', [PredictionController::class, 'create'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
         ->name('prediction.create');
 
     Route::post('/prediction', [PredictionController::class, 'store'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
         ->name('prediction.store');
+
+    Route::post('/prediction/review', [PredictionController::class, 'review'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('prediction.review');
+
+    Route::get('/prediction/review', [PredictionController::class, 'reviewDraft'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('prediction.review.show');
+
+    Route::get('/prediction/existing-care', fn () => view('prediction-diagnosed'))
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('prediction.existing-care');
+
+    Route::get('/prediction/results/{predictionResult}', [PredictionController::class, 'show'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->whereNumber('predictionResult')->name('prediction.show');
 
     Route::get('/health-records/create', [HealthRecordController::class, 'create'])
         ->name('health-records.create');
@@ -131,6 +149,13 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
 
     Route::get('/research/model-evaluation', [CdcModelEvaluationController::class, 'index'])
         ->name('research.model-evaluation');
+
+    // Read-only previews reuse the published education views under admin access.
+    Route::get('/admin/education', [EducationalArticleController::class, 'index'])
+        ->name('admin.education.index');
+
+    Route::get('/admin/education/{article}', [EducationalArticleController::class, 'show'])
+        ->name('admin.education.show');
 
     Route::prefix('admin/articles')
         ->name('admin.articles.')

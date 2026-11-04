@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class HealthRecord extends Model
 {
     protected $fillable = [
+        'assessment_type',
         'assessment_date',
         'measured_at',
         'health_information_submitted_at',
@@ -34,6 +35,11 @@ class HealthRecord extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function isCdc(): bool
+    {
+        return $this->assessment_type === 'cdc';
     }
 
     public function predictionResults(): HasMany

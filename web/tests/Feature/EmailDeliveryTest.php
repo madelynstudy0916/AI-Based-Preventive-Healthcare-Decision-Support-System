@@ -13,12 +13,13 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use RuntimeException;
+use Tests\Concerns\InteractsWithCdcAssessments;
 use Tests\Concerns\UsesFreshInMemoryDatabase;
 use Tests\TestCase;
 
 class EmailDeliveryTest extends TestCase
 {
-    use UsesFreshInMemoryDatabase;
+    use InteractsWithCdcAssessments, UsesFreshInMemoryDatabase;
 
     private const MEASUREMENTS = [
         'pregnancies' => 2,
@@ -34,14 +35,15 @@ class EmailDeliveryTest extends TestCase
 
     public function test_completed_assessment_sends_one_generic_email_linked_to_the_authenticated_report(): void
     {
+        $this->freezeTime();
         Mail::fake();
         $user = User::factory()->create(['email' => 'carepulse-user@example.test']);
         Http::fake([
-            '127.0.0.1:5001/predict' => Http::response($this->predictionResponse(0.73)),
+            '127.0.0.1:5001/predict/cdc' => Http::response($this->cdcResponse(0.73)),
         ]);
 
         $this->actingAs($user)
-            ->post(route('prediction.store'), self::MEASUREMENTS)
+            ->submitCdc()
             ->assertRedirect();
 
         $record = $user->healthRecords()->firstOrFail();
@@ -88,11 +90,11 @@ class EmailDeliveryTest extends TestCase
 
         $user = User::factory()->create(['email' => 'carepulse-user@example.test']);
         Http::fake([
-            '127.0.0.1:5001/predict' => Http::response($this->predictionResponse(0.73)),
+            '127.0.0.1:5001/predict/cdc' => Http::response($this->cdcResponse(0.73)),
         ]);
 
         $this->actingAs($user)
-            ->post(route('prediction.store'), self::MEASUREMENTS)
+            ->submitCdc()
             ->assertRedirect();
 
         $this->assertDatabaseCount('health_records', 1);
@@ -113,14 +115,14 @@ class EmailDeliveryTest extends TestCase
         Mail::fake();
         $user = User::factory()->create(['email' => 'carepulse-user@example.test']);
         Http::fake([
-            '127.0.0.1:5001/predict' => Http::response($this->predictionResponse(0.73)),
+            '127.0.0.1:5001/predict/cdc' => Http::response($this->cdcResponse(0.73)),
         ]);
 
         $connection = DB::connection();
         $connection->beginTransaction();
         try {
             $this->actingAs($user)
-                ->post(route('prediction.store'), self::MEASUREMENTS)
+                ->submitCdc()
                 ->assertRedirect();
 
             $this->assertDatabaseCount('prediction_results', 1);

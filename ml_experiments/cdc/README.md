@@ -1,5 +1,16 @@
 # CDC Diabetes Model Evaluation
 
+**User assessment V2:** this directory remains the original research evaluation
+of all four candidates. The separate `ML/cdc_model.py export` deterministically
+reproduces the **10-feature Logistic Regression** procedure and saves its fitted
+pipeline in `ML/models/cdc-10/`. The original evaluated estimator was not retained;
+the new fit reproduces its validation threshold and held-out metrics. The
+21-feature artifacts in `ML/models/cdc/` and research JSON remain unchanged.
+See [CDC user assessment V2](../../docs/cdc-user-assessment-v2.md) for setup,
+provenance, input restrictions, verification and the pending migration approval.
+Statements below about evaluation-only output refer to `experiment.py`, not the
+separate exporter. This remains an experimental prototype, not a clinical deployment.
+
 This directory contains a separate, evaluation-only experiment for the prepared
 `diabetes_binary_health_indicators_BRFSS2015.csv` dataset. It does not modify the
 existing `ML` Pima training code, Flask API, production assessments, or health

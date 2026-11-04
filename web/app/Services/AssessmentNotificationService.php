@@ -20,6 +20,10 @@ class AssessmentNotificationService
             'start_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
             'end_date' => DisplayTime::format($record->assessment_date, 'Y-m-d'),
         ]);
+        if ($prediction->isCdc()) {
+            $actionUrl = route('prediction.show', $prediction->id);
+            $includesAlert = false;
+        }
 
         $message = $includesAlert
             ? 'This alert appeared because this assessment’s prototype model score met the training-selected threshold for the Pima dataset’s positive outcome. This is not a diagnosis or a clinically validated risk category. Consider discussing the result with a qualified healthcare professional.'

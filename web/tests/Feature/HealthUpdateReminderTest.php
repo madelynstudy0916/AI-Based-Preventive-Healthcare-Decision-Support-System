@@ -14,12 +14,13 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Mockery;
 use RuntimeException;
+use Tests\Concerns\InteractsWithCdcAssessments;
 use Tests\Concerns\UsesFreshInMemoryDatabase;
 use Tests\TestCase;
 
 class HealthUpdateReminderTest extends TestCase
 {
-    use UsesFreshInMemoryDatabase;
+    use InteractsWithCdcAssessments, UsesFreshInMemoryDatabase;
 
     public function test_reminder_timing_uses_each_users_selected_interval_and_only_sends_when_due(): void
     {
@@ -360,60 +361,22 @@ class HealthUpdateReminderTest extends TestCase
         ]);
     }
 
-    public function test_rerunning_the_same_prediction_does_not_reset_health_update_due_time(): void
+    public function test_resubmitting_a_reviewed_assessment_does_not_reset_health_update_due_time(): void
     {
         Mail::fake();
-        Http::fake([
-            '127.0.0.1:5001/predict' => Http::response([
-                'predictions' => [
-                    'logistic_regression' => [
-                        'predicted_outcome' => 0,
-                        'probability_of_outcome_1' => 0.1,
-                    ],
-                ],
-            ]),
-        ]);
-        $user = User::factory()->create([
-            'health_update_reminders_enabled' => true,
-            'health_update_reminder_interval_days' => 7,
-        ]);
-        $submittedAt = Carbon::parse('2026-10-01 08:00:00');
-        $measurements = [
-            'pregnancies' => 2,
-            'glucose' => 120,
-            'blood_pressure' => 70,
-            'skin_thickness' => 20,
-            'insulin' => 80,
-            'bmi' => 25.5,
-            'diabetes_pedigree_function' => 0.5,
-            'age' => 35,
-            'measured_at' => '2026-10-01T08:00',
-        ];
-        Carbon::setTestNow($submittedAt);
-
-        try {
-            $this->actingAs($user)
-                ->post(route('prediction.store'), $measurements)
-                ->assertRedirect();
-            $originalSubmissionTime = $user->healthRecords()->firstOrFail()
-                ->health_information_submitted_at;
-
-            Carbon::setTestNow($submittedAt->copy()->addDays(8));
-            $this->actingAs($user)
-                ->post(route('prediction.store'), $measurements)
-                ->assertRedirect();
-
-            $this->assertDatabaseCount('health_records', 2);
-            $this->assertDatabaseCount('prediction_results', 2);
-            $this->assertSame(
-                $originalSubmissionTime->toDateTimeString(),
-                $user->healthRecords()->orderByDesc('id')->firstOrFail()
-                    ->health_information_submitted_at->toDateTimeString(),
-            );
-            $this->assertSame(1, app(HealthUpdateReminderService::class)
-                ->dueReminders(now())->count());
-        } finally {
-            Carbon::setTestNow();
-        }
+        $this->fakeCdc(0.1);
+        $user = User::factory()->create(['health_update_reminders_enabled' => true, 'health_update_reminder_interval_days' => 7]);
+        $this->travelTo(Carbon::parse('2026-10-01 08:00:00'));
+        $this->actingAs($user);
+        $token = $this->reviewCdc();
+        $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+        $originalSubmissionTime = $user->healthRecords()->firstOrFail()->health_information_submitted_at;
+        $this->travel(8)->days();
+        $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+        $this->assertDatabaseCount('health_records', 1);
+        $this->assertDatabaseCount('prediction_results', 1);
+        Http::assertSentCount(1);
+        $this->assertSame($originalSubmissionTime->toDateTimeString(), $user->healthRecords()->firstOrFail()->health_information_submitted_at->toDateTimeString());
+        $this->assertSame(1, app(HealthUpdateReminderService::class)->dueReminders(now())->count());
     }
 }
