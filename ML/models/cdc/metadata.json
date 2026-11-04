@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "model_family": "cdc_logistic_regression",
+  "model_version": "cdc-lr-21-v1.0.0",
+  "algorithm": "Logistic Regression",
+  "feature_configuration": "full_21",
+  "features": [
+    "HighBP",
+    "HighChol",
+    "CholCheck",
+    "BMI",
+    "Smoker",
+    "Stroke",
+    "HeartDiseaseorAttack",
+    "PhysActivity",
+    "Fruits",
+    "Veggies",
+    "HvyAlcoholConsump",
+    "AnyHealthcare",
+    "NoDocbcCost",
+    "GenHlth",
+    "MentHlth",
+    "PhysHlth",
+    "DiffWalk",
+    "Sex",
+    "Age",
+    "Education",
+    "Income"
+  ],
+  "target": "Diabetes_binary",
+  "class_labels": {
+    "0": "No diabetes reported",
+    "1": "Prediabetes or diabetes reported"
+  },
+  "dataset": "diabetes_binary_health_indicators_BRFSS2015.csv",
+  "dataset_identifier": "sha256:19f367e3e3350768f0c144c5d73ee5b355f67a57eaaa86ca7bd8aec594d8b1d0",
+  "trained_at_utc": "2026-11-03T08:12:44.605601+00:00",
+  "scikit_learn_version": "1.9.1",
+  "numpy_version": "2.5.4",
+  "pandas_version": "3.0.6",
+  "threshold": 0.5740720171728746,
+  "threshold_selection": "Validation positive-class F1; ties: sensitivity, then higher threshold.",
+  "random_seed": 42,
+  "partitions": {
+    "train": {
+      "rows": 175759,
+      "index_sha256": "10e04901cb37d9e3d8c5ed9240089a2749e4d1cb7805154eb4381731a9363e60"
+    },
+    "validation": {
+      "rows": 38970,
+      "index_sha256": "a5138d3d522e6ec40bedb7f152a0a75820be9798b32d849ae248bf7c2952bc20"
+    },
+    "test": {
+      "rows": 38951,
+      "index_sha256": "34a164a1ce32cc107f6cc75f32a9266fca1e9520ab6181852036e4e9b3910815"
+    }
+  },
+  "methodology": "Original experiment.partition_indices; identical simplified-feature groups stay together. Training-only median imputer and StandardScaler. No refit on validation/test.",
+  "bmi_encoding": "BMI in kg/m\u00b2 rounded to nearest integer, ties to even, as in the prepared CSV; not multiplied by 100.",
+  "valid_ranges": {
+    "HighBP": [
+      0,
+      1
+    ],
+    "HighChol": [
+      0,
+      1
+    ],
+    "CholCheck": [
+      0,
+      1
+    ],
+    "BMI": [
+      12,
+      98
+    ],
+    "Smoker": [
+      0,
+      1
+    ],
+    "Stroke": [
+      0,
+      1
+    ],
+    "HeartDiseaseorAttack": [
+      0,
+      1
+    ],
+    "PhysActivity": [
+      0,
+      1
+    ],
+    "Fruits": [
+      0,
+      1
+    ],
+    "Veggies": [
+      0,
+      1
+    ],
+    "HvyAlcoholConsump": [
+      0,
+      1
+    ],
+    "AnyHealthcare": [
+      0,
+      1
+    ],
+    "NoDocbcCost": [
+      0,
+      1
+    ],
+    "GenHlth": [
+      1,
+      5
+    ],
+    "MentHlth": [
+      0,
+      30
+    ],
+    "PhysHlth": [
+      0,
+      30
+    ],
+    "DiffWalk": [
+      0,
+      1
+    ],
+    "Sex": [
+      0,
+      1
+    ],
+    "Age": [
+      1,
+      13
+    ],
+    "Education": [
+      1,
+      6
+    ],
+    "Income": [
+      1,
+      8
+    ]
+  },
+  "artifact_test_metrics": {
+    "accuracy": 0.8404405535159559,
+    "precision": 0.43646485734168405,
+    "recall_sensitivity": 0.5914749151263674,
+    "specificity": 0.8796695295551131,
+    "f1": 0.5022823736686154,
+    "roc_auc": 0.8574609808747525,
+    "precision_recall_auc": 0.5084420795844474,
+    "brier_score": 0.1256756548698338,
+    "confusion_matrix": [
+      [
+        29600,
+        4049
+      ],
+      [
+        2166,
+        3136
+      ]
+    ]
+  },
+  "metrics_provenance": "Computed on the held-out partition for this export. Prior cdc_evaluation.json is unchanged and is not a fitted model.",
+  "limitations": [
+    "Cross-sectional 2015 US survey; no defined future-onset horizon.",
+    "Not clinically validated or individually calibrated; not validated for Malaysia.",
+    "Sensitive US socioeconomic categories have no validated Malaysian mapping.",
+    "Linear contributions describe the model log-odds, not medical causes."
+  ],
+  "artifact_id": "9eae90bd3b79c9fd64119453d13e51d0fbf9e51a8e29402784ec33879a71e8d3",
+  "artifact_sha256": "327fdfdbf0fae9124708c101e7ff2c9b3d33f795a4fcf446015dba60aa334272"
+}

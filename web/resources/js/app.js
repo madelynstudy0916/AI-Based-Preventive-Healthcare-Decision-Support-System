@@ -1,4 +1,5 @@
 import './navigation';
+import './assessment';
 
 // Reveal content once, with a fully visible fallback when motion or observers are unavailable.
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -55,15 +56,41 @@ document.addEventListener('submit', (event) => {
     }
 }, true);
 
-document.querySelectorAll('form .error, form .error-text, form .field-error').forEach((message) => {
-    const control = message.previousElementSibling;
-    if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)) return;
+const connectFormErrors = (root) => {
+    root.querySelectorAll('form .error, form .error-text, form .field-error').forEach((message) => {
+        const previousElement = message.previousElementSibling;
+        const control = previousElement?.matches('input, select, textarea')
+            ? previousElement
+            : previousElement?.matches('.password-input-wrap')
+                ? previousElement.querySelector('input, select, textarea')
+                : null;
+        if (!(control instanceof HTMLInputElement || control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement)) return;
 
-    if (!message.id) message.id = `${control.id || control.name}-error`;
-    control.setAttribute('aria-invalid', 'true');
-    const describedBy = new Set((control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
-    describedBy.add(message.id);
-    control.setAttribute('aria-describedby', [...describedBy].join(' '));
+        if (!message.id) message.id = `${control.id || control.name}-error`;
+        control.setAttribute('aria-invalid', 'true');
+        const describedBy = new Set((control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+        describedBy.add(message.id);
+        control.setAttribute('aria-describedby', [...describedBy].join(' '));
+    });
+};
+
+connectFormErrors(document);
+
+document.addEventListener('click', (event) => {
+    const toggle = event.target instanceof Element
+        ? event.target.closest('[data-password-visibility-toggle]')
+        : null;
+    if (!(toggle instanceof HTMLButtonElement)) return;
+
+    const inputId = toggle.getAttribute('aria-controls');
+    const input = inputId ? document.getElementById(inputId) : null;
+    if (!(input instanceof HTMLInputElement)) return;
+
+    const visible = input.type === 'password';
+    const fieldLabel = toggle.dataset.passwordVisibilityLabel || 'password';
+    input.type = visible ? 'text' : 'password';
+    toggle.setAttribute('aria-pressed', String(visible));
+    toggle.setAttribute('aria-label', `${visible ? 'Hide' : 'Show'} ${fieldLabel}`);
 });
 
 const passwordRuleChecks = (value) => ({
@@ -74,8 +101,10 @@ const passwordRuleChecks = (value) => ({
     special: /[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/.test(value),
 });
 
-document.querySelectorAll('[data-password-policy]').forEach((passwordInput) => {
+const initializePasswordPolicies = (root) => root.querySelectorAll('[data-password-policy]').forEach((passwordInput) => {
     if (!(passwordInput instanceof HTMLInputElement)) return;
+    if (passwordInput.dataset.passwordPolicyInitialized === 'true') return;
+    passwordInput.dataset.passwordPolicyInitialized = 'true';
 
     const form = passwordInput.form;
     const checklist = form?.querySelector('[data-password-checklist]');
@@ -177,3 +206,210 @@ document.querySelectorAll('[data-password-policy]').forEach((passwordInput) => {
 
     updatePassword();
 });
+
+initializePasswordPolicies(document);
+
+const authPage = document.querySelector('[data-auth-page]');
+if (authPage instanceof HTMLElement) {
+    const authModes = new Set(['login', 'register', 'forgot', 'reset']);
+    const authTransitionDuration = 360;
+    let transitionInProgress = false;
+    let queuedHistoryUrl = null;
+
+    window.history.replaceState(
+        { ...(window.history.state || {}), carePulseAuth: true },
+        '',
+        window.location.href,
+    );
+
+    const wait = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+
+    const processQueuedHistory = () => {
+        if (!queuedHistoryUrl) return;
+
+        const nextUrl = queuedHistoryUrl;
+        queuedHistoryUrl = null;
+        void installAuthPage(nextUrl);
+    };
+
+    const installAuthPage = async (url, { addHistoryEntry = false } = {}) => {
+        if (transitionInProgress) return;
+
+        const sourceUrl = window.location.href;
+        const target = new URL(url, window.location.href);
+        if (target.origin !== window.location.origin) {
+            window.location.assign(target.href);
+            return;
+        }
+
+        transitionInProgress = true;
+        authPage.setAttribute('aria-busy', 'true');
+
+        let response;
+        try {
+            response = await fetch(target.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+        } catch {
+            if (addHistoryEntry) {
+                window.location.assign(target.href);
+            } else {
+                window.location.reload();
+            }
+            return;
+        }
+
+        const responseUrl = new URL(response.url, target.href);
+        if (!response.ok || responseUrl.origin !== window.location.origin) {
+            if (addHistoryEntry) {
+                window.location.assign(target.href);
+            } else {
+                window.location.reload();
+            }
+            return;
+        }
+
+        const responseHtml = await response.text();
+        const nextDocument = new DOMParser().parseFromString(responseHtml, 'text/html');
+        const nextPage = nextDocument.querySelector('[data-auth-page]');
+        const nextFrame = nextPage?.querySelector('.auth-form-frame');
+        const nextMode = nextPage?.getAttribute('data-auth-mode');
+        const currentFrame = authPage.querySelector('.auth-form-frame');
+        const currentMode = authPage.getAttribute('data-auth-mode');
+
+        if (!(nextPage instanceof HTMLElement)
+            || !(nextFrame instanceof HTMLElement)
+            || !nextMode
+            || !authModes.has(nextMode)
+            || !(currentFrame instanceof HTMLElement)) {
+            if (addHistoryEntry) {
+                window.location.assign(target.href);
+            } else {
+                window.location.reload();
+            }
+            return;
+        }
+
+        if (addHistoryEntry && window.location.href !== sourceUrl) {
+            transitionInProgress = false;
+            processQueuedHistory();
+            return;
+        }
+
+        if (addHistoryEntry) {
+            window.history.pushState({ carePulseAuth: true }, '', responseUrl.href);
+        } else if (responseUrl.href !== window.location.href) {
+            window.history.replaceState({ carePulseAuth: true }, '', responseUrl.href);
+        }
+
+        if (nextDocument.title) document.title = nextDocument.title;
+
+        const isGoingToForgot = nextMode === 'forgot' && currentMode !== 'forgot';
+        const isReturningFromForgot = currentMode === 'forgot' && nextMode !== 'forgot';
+        const reducedMotion = motionPreference.matches;
+        const totalDuration = reducedMotion ? 0 : authTransitionDuration;
+        const swapDelay = reducedMotion ? 0 : 170;
+
+        authPage.classList.remove(...[...authModes].map((mode) => `auth-page--${mode}`));
+        authPage.classList.add(`auth-page--${nextMode}`);
+        authPage.dataset.authMode = nextMode;
+
+        currentFrame.classList.remove(
+            'auth-form-frame--leaving',
+            'auth-form-frame--leaving-up',
+            'auth-form-frame--leaving-down',
+        );
+        currentFrame.classList.add(
+            isGoingToForgot
+                ? 'auth-form-frame--leaving-up'
+                : isReturningFromForgot
+                    ? 'auth-form-frame--leaving-down'
+                    : 'auth-form-frame--leaving',
+        );
+
+        const outgoingHeight = currentFrame.getBoundingClientRect().height;
+        if (!reducedMotion) {
+            currentFrame.style.minHeight = `${outgoingHeight}px`;
+        }
+
+        await wait(swapDelay);
+
+        currentFrame.innerHTML = nextFrame.innerHTML;
+        currentFrame.className = nextFrame.className;
+        if (isGoingToForgot) {
+            currentFrame.classList.add('auth-form-frame--enter-from-below');
+        } else if (isReturningFromForgot) {
+            currentFrame.classList.add('auth-form-frame--enter-from-above');
+        } else {
+            currentFrame.classList.add('auth-form-frame--entering');
+        }
+
+        let incomingHeight = outgoingHeight;
+        if (!reducedMotion) {
+            currentFrame.style.minHeight = '0px';
+            incomingHeight = currentFrame.getBoundingClientRect().height;
+            currentFrame.style.minHeight = `${outgoingHeight}px`;
+            void currentFrame.offsetHeight;
+        }
+
+        connectFormErrors(currentFrame);
+        initializePasswordPolicies(currentFrame);
+
+        requestAnimationFrame(() => {
+            if (!reducedMotion) {
+                currentFrame.style.minHeight = `${incomingHeight}px`;
+            }
+            currentFrame.classList.remove(
+                'auth-form-frame--entering',
+                'auth-form-frame--enter-from-above',
+                'auth-form-frame--enter-from-below',
+            );
+        });
+
+        await wait(Math.max(0, totalDuration - swapDelay));
+        currentFrame.style.minHeight = '';
+        authPage.removeAttribute('aria-busy');
+        const heading = currentFrame.querySelector('h1');
+        if (heading instanceof HTMLElement) {
+            heading.setAttribute('tabindex', '-1');
+            heading.focus({ preventScroll: true });
+        }
+        transitionInProgress = false;
+        processQueuedHistory();
+    };
+
+    document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const link = event.target.closest('a[data-auth-transition-link]');
+        if (!(link instanceof HTMLAnchorElement)
+            || event.defaultPrevented
+            || event.button !== 0
+            || event.metaKey
+            || event.ctrlKey
+            || event.shiftKey
+            || event.altKey
+            || link.target
+            || link.hasAttribute('download')) return;
+
+        const target = new URL(link.href, window.location.href);
+        if (target.origin !== window.location.origin || target.href === window.location.href) return;
+
+        event.preventDefault();
+        void installAuthPage(target.href, { addHistoryEntry: true });
+    });
+
+    window.addEventListener('popstate', () => {
+        if (!document.querySelector('[data-auth-page]')) {
+            window.location.reload();
+            return;
+        }
+
+        if (transitionInProgress) {
+            queuedHistoryUrl = window.location.href;
+            return;
+        }
+
+        void installAuthPage(window.location.href);
+    });
+}

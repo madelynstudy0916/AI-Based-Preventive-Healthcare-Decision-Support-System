@@ -6,6 +6,8 @@ import pandas as pd
 from flask import Flask, request
 from joblib import load
 
+from cdc_model import CdcModel, validate_features
+
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_DIR = BASE_DIR / "models"
@@ -41,28 +43,50 @@ ZERO_MEANS_MISSING = [
     "BMI",
 ]
 
-with SELECTION_PATH.open(encoding="utf-8") as selection_file:
-    selection_results = json.load(selection_file)
-
-selected_model = selection_results["selection"]["selected_model"]
-if selected_model not in {"logistic_regression", "random_forest"}:
-    raise ValueError(f"Unsupported selected model in {SELECTION_PATH}: {selected_model}")
-
-models = {
-    "logistic_regression": load(MODEL_DIR / "logistic_regression.joblib"),
-    "random_forest": load(MODEL_DIR / "random_forest.joblib"),
-}
+models = {}
+try:
+    with SELECTION_PATH.open(encoding="utf-8") as selection_file:
+        selection_results = json.load(selection_file)
+    selected_model = selection_results["selection"]["selected_model"]
+    if selected_model not in {"logistic_regression", "random_forest"}:
+        raise ValueError("Unsupported legacy Pima selection.")
+    models = {
+        "logistic_regression": load(MODEL_DIR / "logistic_regression.joblib"),
+        "random_forest": load(MODEL_DIR / "random_forest.joblib"),
+    }
+except Exception:
+    # Legacy artifact setup must not prevent the separate CDC pipeline starting.
+    models = {}
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
+cdc_model = CdcModel()
+
+
+@app.post("/predict/cdc")
+def predict_cdc():
+    data = request.get_json(silent=True)
+    try:
+        validate_features(data)
+    except ValueError as error:
+        return {"error": str(error)}, 422
+    if cdc_model.pipeline is None:
+        return {"error": cdc_model.error, "code": "cdc_setup_required"}, 503
+    try:
+        return cdc_model.predict(data)
+    except RuntimeError:
+        return {"error": "CDC inference is unavailable; no assessment was generated."}, 503
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "cdc_ready": cdc_model.pipeline is not None}
 
 
 @app.post("/predict")
 def predict():
+    if not models:
+        return {"error": "Legacy Pima models unavailable. Run ML/train_model.py explicitly and restart."}, 503
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):

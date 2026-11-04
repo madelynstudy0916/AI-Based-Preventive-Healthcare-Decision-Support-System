@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "model_family": "cdc_logistic_regression",
+  "model_version": "cdc-lr-10-v2.0.0",
+  "algorithm": "Logistic Regression",
+  "feature_configuration": "simplified_10",
+  "features": [
+    "HighBP",
+    "HighChol",
+    "BMI",
+    "Smoker",
+    "PhysActivity",
+    "Fruits",
+    "Veggies",
+    "GenHlth",
+    "Sex",
+    "Age"
+  ],
+  "preprocessing": [
+    "training-only median imputation",
+    "training-only StandardScaler"
+  ],
+  "model_parameters": {
+    "C": 1.0,
+    "class_weight": "balanced",
+    "dual": false,
+    "fit_intercept": true,
+    "intercept_scaling": 1,
+    "l1_ratio": 0.0,
+    "max_iter": 1000,
+    "n_jobs": null,
+    "penalty": "deprecated",
+    "random_state": 42,
+    "solver": "lbfgs",
+    "tol": 0.0001,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "target": "Diabetes_binary",
+  "class_labels": {
+    "0": "No diabetes reported",
+    "1": "Prediabetes or diabetes reported"
+  },
+  "dataset": "diabetes_binary_health_indicators_BRFSS2015.csv",
+  "dataset_identifier": "sha256:19f367e3e3350768f0c144c5d73ee5b355f67a57eaaa86ca7bd8aec594d8b1d0",
+  "trained_at_utc": "2026-11-04T03:15:35.720717+00:00",
+  "scikit_learn_version": "1.9.1",
+  "numpy_version": "2.5.4",
+  "pandas_version": "3.0.6",
+  "joblib_version": "1.6.0",
+  "python_version": "3.14.5",
+  "threshold": 0.5435921636671758,
+  "threshold_selection": "Validation positive-class F1; ties: sensitivity, then higher threshold.",
+  "random_seed": 42,
+  "partitions": {
+    "train": {
+      "rows": 175759,
+      "index_sha256": "10e04901cb37d9e3d8c5ed9240089a2749e4d1cb7805154eb4381731a9363e60"
+    },
+    "validation": {
+      "rows": 38970,
+      "index_sha256": "a5138d3d522e6ec40bedb7f152a0a75820be9798b32d849ae248bf7c2952bc20"
+    },
+    "test": {
+      "rows": 38951,
+      "index_sha256": "34a164a1ce32cc107f6cc75f32a9266fca1e9520ab6181852036e4e9b3910815"
+    }
+  },
+  "methodology": "Original experiment.partition_indices; identical simplified-feature groups stay together. Training-only median imputer and StandardScaler. No refit on validation/test.",
+  "bmi_encoding": "BMI in kg/m\u00b2 rounded to nearest integer, ties to even, as in the prepared CSV; not multiplied by 100.",
+  "valid_ranges": {
+    "HighBP": [
+      0,
+      1
+    ],
+    "HighChol": [
+      0,
+      1
+    ],
+    "BMI": [
+      12,
+      98
+    ],
+    "Smoker": [
+      0,
+      1
+    ],
+    "PhysActivity": [
+      0,
+      1
+    ],
+    "Fruits": [
+      0,
+      1
+    ],
+    "Veggies": [
+      0,
+      1
+    ],
+    "GenHlth": [
+      1,
+      5
+    ],
+    "Sex": [
+      0,
+      1
+    ],
+    "Age": [
+      1,
+      13
+    ]
+  },
+  "artifact_test_metrics": {
+    "accuracy": 0.8212112654360607,
+    "precision": 0.4010714285714286,
+    "recall_sensitivity": 0.6354205960015089,
+    "specificity": 0.8504858985408185,
+    "f1": 0.49175302875492627,
+    "roc_auc": 0.8524499274406265,
+    "precision_recall_auc": 0.5060070129135409,
+    "brier_score": 0.12834873900967686,
+    "confusion_matrix": [
+      [
+        28618,
+        5031
+      ],
+      [
+        1933,
+        3369
+      ]
+    ]
+  },
+  "metrics_provenance": "Computed on the held-out partition for this export. Prior cdc_evaluation.json is unchanged and is not a fitted model.",
+  "limitations": [
+    "Cross-sectional 2015 US survey; no defined future-onset horizon.",
+    "Not clinically validated or individually calibrated; not validated for Malaysia.",
+    "A simpler questionnaire does not establish validity for Malaysian users.",
+    "Linear contributions describe the model log-odds, not medical causes."
+  ],
+  "research_reproduction": {
+    "status": "reproduced",
+    "original_fitted_estimator_available": false,
+    "reference_candidate": "logistic_regression_simplified",
+    "reference_threshold": 0.5435921636671758,
+    "threshold_delta": 0.0,
+    "held_out_metrics_match": true,
+    "note": "New deterministic fit; original fitted estimator was not retained. Held-out metrics verify reproduction only, never select model or threshold."
+  },
+  "artifact_id": "4abedb594d798ded398f9bfd4971324ca30bc2462e21139584d9d978b85a10ee",
+  "artifact_sha256": "35721c1d3bf62b65eb4939953dae45a19cc9e720064ac67e4f152c9256b16bba"
+}

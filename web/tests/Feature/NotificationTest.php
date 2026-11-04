@@ -8,14 +8,14 @@ use App\Models\PredictionResult;
 use App\Models\User;
 use App\Services\AssessmentNotificationService;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Tests\Concerns\InteractsWithCdcAssessments;
 use Tests\Concerns\UsesFreshInMemoryDatabase;
 use Tests\TestCase;
 
 class NotificationTest extends TestCase
 {
-    use UsesFreshInMemoryDatabase;
+    use InteractsWithCdcAssessments, UsesFreshInMemoryDatabase;
 
     private const MEASUREMENTS = [
         'pregnancies' => 2,
@@ -89,13 +89,13 @@ class NotificationTest extends TestCase
             ->assertSee('Read');
     }
 
-    public function test_higher_likelihood_notification_requires_selected_score_to_meet_threshold_and_evaluation_gate(): void
+    public function test_cdc_completion_notices_stay_generic_regardless_of_score_or_legacy_pima_gate(): void
     {
         Mail::fake();
         $user = User::factory()->create();
-        Http::fake(['127.0.0.1:5001/predict' => $this->predictionResponse(0.29)]);
+        $this->fakeCdc(0.29);
 
-        $this->actingAs($user)->post('/prediction', self::MEASUREMENTS)->assertRedirect();
+        $this->actingAs($user)->submitCdc()->assertRedirect();
         $this->assertDatabaseCount('in_app_notifications', 1);
         $notification = $user->inAppNotifications()->firstOrFail();
         $this->assertFalse($notification->data['higher_estimated_likelihood']);
@@ -111,8 +111,8 @@ class NotificationTest extends TestCase
         config(['model_evaluation.results_path' => $temporaryPath]);
 
         try {
-            Http::fake(['127.0.0.1:5001/predict' => $this->predictionResponse(0.9)]);
-            $this->actingAs(User::factory()->create())->post('/prediction', self::MEASUREMENTS)->assertRedirect();
+            $this->fakeCdc(0.9);
+            $this->actingAs(User::factory()->create())->submitCdc()->assertRedirect();
             $this->assertDatabaseCount('health_records', 2);
             $this->assertDatabaseCount('in_app_notifications', 2);
             $this->assertDatabaseMissing('in_app_notifications', ['title' => 'Assessment completed: higher estimated likelihood alert']);

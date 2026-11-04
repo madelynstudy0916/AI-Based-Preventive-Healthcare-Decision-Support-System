@@ -40,7 +40,6 @@ class HealthReportController extends Controller
      */
     private function reportData(Request $request, bool $requireDateRange, ModelSelection $modelSelection): array
     {
-        $selectedModel = $modelSelection->requireResults()['selection']['selected_model'];
         $validated = $request->validate([
             'start_date' => [
                 $requireDateRange ? 'required' : 'nullable',
@@ -70,8 +69,7 @@ class HealthReportController extends Controller
             $records = $user->healthRecords()
                 ->with([
                     'predictionResults' => fn ($query) => $query
-                        ->where('user_id', $user->id)
-                        ->where('model_name', $selectedModel),
+                        ->where('user_id', $user->id),
                 ])
                 ->where('assessment_date', '>=', DisplayTime::localDayStartUtc($startDate))
                 ->where('assessment_date', '<', DisplayTime::localDayEndExclusiveUtc($endDate))

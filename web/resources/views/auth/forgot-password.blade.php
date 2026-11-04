@@ -1,10 +1,12 @@
 @extends('layouts.auth')
 
 @section('title', 'Reset your password')
+@section('auth-mode', 'forgot')
 
 @section('content')
-    <h1>Reset your password</h1>
-    <p>Enter the email address registered to your CarePulse account. If an account uses it, we will email you a reset link.</p>
+    <p class="auth-form-eyebrow">Account recovery</p>
+    <h1>Forgot your password?</h1>
+    <p>Enter the email address associated with your CarePulse account. If it is registered, we will send you a secure reset link.</p>
     @if (session('status'))
         <p role="status">{{ session('status') }}</p>
     @endif
@@ -14,7 +16,7 @@
     <form method="POST" action="{{ route('password.email') }}">
         @csrf
         <x-field name="email" label="Email" type="email" :value="old('email')" required autocomplete="email" autofocus />
-        <button type="submit">Email password reset link</button>
+        <button type="submit">Send reset link</button>
     </form>
-    <p><a href="{{ route('login') }}">Return to sign in</a></p>
+    <p><a href="{{ route('login') }}" data-auth-transition-link>Back to Sign In</a></p>
 @endsection

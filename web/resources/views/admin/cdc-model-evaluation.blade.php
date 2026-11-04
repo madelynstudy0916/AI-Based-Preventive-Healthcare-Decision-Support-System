@@ -2,7 +2,8 @@
 
 @section('title', 'CDC Diabetes Model Evaluation')
 @section('description', 'Evaluation-only comparison of four models trained on the prepared CDC BRFSS diabetes health indicators dataset.')
-@section('body-class', 'cdc-evaluation')
+@section('body-class', 'cdc-evaluation carepulse-admin')
+@section('authenticated-navigation', 'true')
 
 @section('navigation')
     <x-admin-navigation />

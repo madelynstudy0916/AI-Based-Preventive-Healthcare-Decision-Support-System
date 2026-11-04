@@ -24,7 +24,7 @@
     <h1>My health report</h1>
     <p class="muted">Assessment date range: {{ $startDate }} to {{ $endDate }}</p>
     <p class="muted">Report generated: {{ \App\Support\DisplayTime::format($generatedAt) }} Malaysia time (UTC+08:00)</p>
-    <p class="muted">One selected prototype-model result is shown per assessment. It is an experimental estimate for the Pima dataset outcome class 1, not a medically validated personal risk percentage.</p>
+    <p class="muted">Saved CDC and legacy Pima results retain their model identities. Their experimental scores are not comparable or clinically validated disease probabilities.</p>
 
     <div class="summary">
         <strong>{{ $records->count() }} assessment(s)</strong> in the selected date range.
@@ -41,7 +41,7 @@
 
             <table class="measurements">
                 <tbody>
-                @foreach ([
+                @foreach ($record->isCdc() ? ['BMI (kg/m²)' => 'bmi', 'Age (years)' => 'age'] : [
                     'Pregnancies (count)' => 'pregnancies',
                     'Glucose (mg/dL)' => 'glucose',
                     'Blood pressure (mm Hg; type not specified)' => 'blood_pressure',
@@ -61,20 +61,24 @@
             @if ($record->predictionResults->isEmpty())
                 <p class="muted">No selected-model result is available for this historical assessment.</p>
             @else
-                @php($result = $record->predictionResults->first())
-                @if ($result)
+                @foreach ($record->predictionResults as $result)
                     <table class="results">
                         <tbody><tr><td>
-                            <h3>Selected prototype estimate</h3>
+                            <h3>{{ $result->modelLabel() }} · {{ $result->model_version }}</h3>
                             <p><strong>Prediction assessment date:</strong> {{ \App\Support\DisplayTime::format($result->assessment_date) }} MYT</p>
-                            <p><strong>Pima dataset outcome classification:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
-                            <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
+                            <p>{{ $result->classificationLabel() }}</p>
+                            @if ($result->isCdc())
+                                <p>CDC ({{ $result->configurationLabel() }}) experimental classification score: {{ $result->model_score === null ? 'Not recorded' : number_format($result->model_score, 4) }}; validation threshold: {{ $result->classification_threshold === null ? 'Not recorded' : number_format($result->classification_threshold, 6) }}.</p>
+                                <p>US survey-reported status; not a clinical probability. Inputs and explanation can be reviewed in the signed-in assessment result.</p>
+                            @else
+                                <p>Legacy Pima score: {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%.</p>
+                            @endif
                             @if ($result->hasTestOrDemoVersion())
                                 <p class="marker"><strong>Test/demo result:</strong> this result is marked {{ $result->model_version }}.</p>
                             @endif
                         </td></tr></tbody>
                     </table>
-                @endif
+                @endforeach
             @endif
         </article>
     @empty
@@ -82,7 +86,7 @@
     @endforelse
 
     <aside class="disclaimer">
-        <strong>Prototype disclaimer:</strong> These experimental results classify the Pima Indians Diabetes dataset outcome. The dataset represents Pima Indian women aged 21 and older. Applicability to other populations has not been established. Results are not medically validated, are not a diagnosis, and are not personal medical advice.
+        <strong>Prototype disclaimer:</strong> CDC results classify reported status in a US survey and are not validated for Malaysia. Legacy Pima results concern Pima Indian women aged 21 and older. The scores are not comparable, not diagnoses and not future-onset predictions. Results are not personal medical advice.
     </aside>
 </body>
 </html>

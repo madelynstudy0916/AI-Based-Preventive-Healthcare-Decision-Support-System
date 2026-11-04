@@ -1,166 +1,113 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Health Estimate | {{ config('app.name', 'Laravel') }}</title>
-    <style>
-        :root {
-            color-scheme: light;
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            color: #18332d;
-            background: #f2f7f4;
-        }
-        * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; }
-        .page { width: min(100% - 32px, 960px); margin: 0 auto; padding: 48px 0 64px; }
-        .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 32px; }
-        .topbar a { color: #28745d; font-size: .9rem; font-weight: 700; text-decoration: none; }
-        .topbar form { margin: 0; }
-        .topbar button { width: auto; min-height: auto; margin: 0; padding: 8px 12px; background: transparent; color: #28745d; }
-        .eyebrow { color: #28745d; font-size: .76rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
-        h1 { margin: 10px 0 12px; font-size: clamp(2rem, 5vw, 3.1rem); letter-spacing: -.045em; line-height: 1.05; }
-        .intro { max-width: 660px; margin: 0; color: #5b7069; line-height: 1.65; }
-        .layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 22px; margin-top: 30px; align-items: start; }
-        .card, .notice { border: 1px solid #dce9e2; border-radius: 18px; background: #fff; box-shadow: 0 12px 34px #194a3510; }
-        .card { padding: 26px; }
-        h2 { margin: 0 0 6px; font-size: 1.12rem; letter-spacing: -.02em; }
-        .helper { margin: 0 0 22px; color: #73847e; font-size: .9rem; line-height: 1.5; }
-        .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px 16px; }
-        label { display: block; margin-bottom: 7px; color: #40564f; font-size: .83rem; font-weight: 700; }
-        input { width: 100%; height: 46px; border: 1px solid #d6e2dc; border-radius: 10px; padding: 0 12px; color: #18332d; font: inherit; background: #fcfefd; }
-        input:focus { outline: 3px solid #cce9dc; border-color: #358365; }
-        .error-text { margin: 6px 0 0; color: #a33f3f; font-size: .8rem; }
-        button { width: 100%; min-height: 48px; margin-top: 23px; border: 0; border-radius: 10px; background: #18704f; color: white; font: inherit; font-weight: 750; cursor: pointer; }
-        button:hover { background: #115b40; }
-        .notice { padding: 19px; }
-        .notice h2 { margin-bottom: 8px; }
-        .notice p { margin: 0; color: #677a73; font-size: .88rem; line-height: 1.55; }
-        .alert { margin-top: 22px; padding: 14px 16px; border: 1px solid #f0c8c5; border-radius: 12px; background: #fff5f4; color: #853b37; line-height: 1.5; }
-        .results { margin-top: 22px; }
-        .results-heading { margin-bottom: 12px; }
-        .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-        .result { padding: 19px; border: 1px solid #dce9e2; border-radius: 14px; background: #fff; }
-        .result-name { color: #62766e; font-size: .82rem; font-weight: 700; }
-        .outcome { margin: 12px 0 5px; font-size: 1.2rem; font-weight: 800; }
-        .probability { color: #28745d; font-size: .91rem; }
-        .disclaimer { margin: 14px 0 0; color: #73847e; font-size: .83rem; line-height: 1.5; }
-        @media (max-width: 720px) {
-            .page { padding-top: 32px; }
-            .layout { grid-template-columns: 1fr; }
-            .fields { gap: 14px 12px; }
-        }
-        @media (max-width: 480px) {
-            .fields, .result-grid { grid-template-columns: 1fr; }
-            .card { padding: 20px; }
-        }
-    </style>
-    @include('layouts.partials.assets')
-</head>
-<body class="carepulse-authenticated">
-<x-app-navigation />
-<main class="page">
-    <header>
-        <div class="eyebrow">Preventive health · prototype</div>
-        <h1>Health estimate</h1>
-        <p class="intro">Enter the measurements below to view estimates from two machine-learning models. A successful assessment is saved to your account's health record history.</p>
-        <p class="disclaimer">The Pima Indians Diabetes dataset represents Pima Indian women aged 21 and older. The model has not been established as applicable to other populations; its output is an experimental estimate, not a diagnosis.</p>
-    </header>
+@extends('layouts.experience')
+@section('title', 'Health Risk Assessment')
+@section('authenticated-navigation', 'true')
+@section('navigation')<x-app-navigation />@endsection
 
-    @if (isset($apiError))
-        <div class="alert" role="alert">{{ $apiError }}</div>
-    @endif
-
-    <div class="layout">
-        <section class="card" aria-labelledby="measurements-heading">
-            <h2 id="measurements-heading">Measurements</h2>
-            <p class="helper">Enter the actual measurement date and time in Malaysia time (UTC+08:00), then values within the observed training-data ranges shown below. Pregnancies can be zero. A zero for glucose, blood pressure, skin thickness, insulin, or BMI is treated as a missing measurement, just as it is during model training.</p>
-
-            <form method="POST" action="{{ route('prediction.store') }}">
-                @csrf
-                <div style="margin-bottom: 18px">
-                    <label for="measured_at">Measurement date and time</label>
-                    <input
-                        id="measured_at"
-                        name="measured_at"
-                        type="datetime-local"
-                        value="{{ old('measured_at', \App\Support\DisplayTime::localInput(now())) }}"
-                        required
-                        aria-describedby="measured_at-error"
-                    >
-                    @error('measured_at')
-                        <p class="error-text" id="measured_at-error">{{ $message }}</p>
-                    @enderror
-                </div>
-                <div class="fields">
-                    @foreach ([
-                        'pregnancies' => ['Pregnancies', 'Whole number · observed 0–17'],
-                        'glucose' => ['Glucose', 'mg/dL · observed 44–199 or 0 = missing'],
-                        'blood_pressure' => ['Blood pressure', 'mm Hg · observed 24–122 or 0 = missing'],
-                        'skin_thickness' => ['Skin thickness', 'mm · observed 7–99 or 0 = missing'],
-                        'insulin' => ['Insulin', 'mu U/mL · observed 14–846 or 0 = missing'],
-                        'bmi' => ['BMI', 'Observed 18.2–67.1 or 0 = missing'],
-                        'diabetes_pedigree_function' => ['Diabetes pedigree function', 'Observed 0.078–2.42'],
-                        'age' => ['Age', 'Whole number · observed 21–81 years'],
-                    ] as $field => [$label, $hint])
-                        <div>
-                            <label for="{{ $field }}">{{ $label }} <span aria-hidden="true">·</span> <span style="font-weight: 400">{{ $hint }}</span></label>
-                            <input
-                                id="{{ $field }}"
-                                name="{{ $field }}"
-                                type="number"
-                                step="{{ in_array($field, ['pregnancies', 'age'], true) ? '1' : 'any' }}"
-                                min="{{ $field === 'pregnancies' || in_array($field, ['glucose', 'blood_pressure', 'skin_thickness', 'insulin', 'bmi'], true) ? '0' : match ($field) {
-                                    'diabetes_pedigree_function' => '0.078',
-                                    'age' => '21',
-                                    default => '0',
-                                } }}"
-                                max="{{ match ($field) {
-                                    'pregnancies' => '17',
-                                    'glucose' => '199',
-                                    'blood_pressure' => '122',
-                                    'skin_thickness' => '99',
-                                    'insulin' => '846',
-                                    'bmi' => '67.1',
-                                    'diabetes_pedigree_function' => '2.42',
-                                    'age' => '81',
-                                } }}"
-                                value="{{ old($field) }}"
-                                required
-                                aria-describedby="{{ $field }}-error"
-                            >
-                            @error($field)
-                                <p class="error-text" id="{{ $field }}-error">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    @endforeach
-                </div>
-                <button type="submit">Get prototype estimate</button>
-            </form>
-        </section>
-
-        <aside class="notice">
-            <h2>Important note</h2>
-            <p>This prototype outcome estimate is for demonstration and research purposes only. It is not a diagnosis, medical advice, or a substitute for care from a qualified health professional.</p>
-        </aside>
+@section('content')
+    <x-page-header eyebrow="A thoughtful check-in" title="Health Risk Assessment" description="Answer four sections about your health indicators, then review your answers before generating an experimental assessment." />
+    <div class="assessment-intro">
+        <p class="assessment-callout">CarePulse uses patterns from a US health survey. This assessment cannot diagnose diabetes or predict when it might develop, and has not been clinically validated for Malaysia.</p>
+        <details class="assessment-privacy">
+            <summary>How your information is used</summary>
+            <p>Your answers, age, height and weight produce ten coded model inputs. After successful inference and saving, your signed-in account holds the answers, exact inputs, model version, score and explanation. Questionnaire snapshots are encrypted at rest. The local Python service receives the model inputs without your name or account ID. Your reviewed draft stays in your session for editing or retry and is cleared after saving.</p>
+            <p>You can pause or leave at any point and continue using your health records and education without a score.</p>
+        </details>
     </div>
+    @if (session('status'))<x-alert>{{ session('status') }}</x-alert>@endif
+    @if (isset($apiError))<x-alert type="error" role="alert">{{ $apiError }}</x-alert>@endif
+    <noscript><p>All four sections are shown together without JavaScript. Select Review Answers to validate them before any model request.</p></noscript>
 
-    @if (isset($result))
-        <section class="results" aria-labelledby="results-heading">
-            <h2 class="results-heading" id="results-heading">Prototype outcome estimate</h2>
-            <div class="result-grid">
-                <article class="result">
-                    <div class="result-name">Selected prototype model</div>
-                    <div class="outcome">Pima dataset outcome classification: {{ $result['outcome'] === 1 ? 'Positive (1)' : 'Negative (0)' }}</div>
-                    <div class="probability">Estimated probability of dataset outcome class 1: {{ number_format($result['probability'], 1) }}%</div>
-                </article>
+    <form method="POST" action="{{ route('prediction.review') }}" data-cdc-assessment data-start-section="{{ request('section', '') }}" novalidate>
+        @csrf
+        <section class="assessment-error-summary" id="assessment-error-summary" data-error-summary role="alert" tabindex="-1" @if (! $errors->any()) hidden @endif>
+            <div class="assessment-error-heading">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z M12 9v5 M12 17v1" /></svg>
+                <h2>Please complete the required questions</h2>
             </div>
-            @if ($result['higher_estimated_likelihood'])
-                <p class="notice" role="status">Higher estimated likelihood of the dataset’s positive outcome: this prototype model score met its training-selected threshold. This is not a diagnosis or a clinically validated risk category. Consider discussing the result with a qualified healthcare professional.</p>
-            @endif
-            <p class="disclaimer">Assessment saved {{ \App\Support\DisplayTime::format($record->assessment_date) }} Malaysia time (UTC+08:00). The Pima dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established. This is an experimental estimate, not a diagnosis.</p>
+            <p data-error-count>{{ count($errors->keys()) }} question(s) still need your attention. Review the highlighted questions before continuing.</p>
+            <ul data-error-links>
+                @foreach ($errors->messages() as $field => $messages)
+                    <li><a href="#question-{{ $field }}" data-error-target="{{ $field }}">{{ $messages[0] }}</a></li>
+                @endforeach
+            </ul>
         </section>
-    @endif
-</main>
-</body>
-</html>
+        <div class="assessment-progress" data-assessment-progress hidden>
+            <div><strong data-progress-label aria-live="polite">Before you begin</strong><span class="muted">4 sections · then review</span></div>
+            <progress value="0" max="4" aria-label="Questionnaire sections reached" data-progress-bar></progress>
+            <ol class="assessment-step-list">
+                @foreach ($sections as $key => $section)<li data-step-label="{{ $key }}">{{ $section['title'] }}</li>@endforeach
+            </ol>
+        </div>
+        <section class="assessment-step" data-assessment-step="intro" aria-labelledby="assessment-intro-heading">
+            <div class="assessment-layout">
+                <x-card class="assessment-question-card">
+                    <p class="eyebrow">Before you begin</p>
+                    <h2 id="assessment-intro-heading" tabindex="-1">A quick check before we start</h2>
+                    <div id="question-diagnosed" data-question="diagnosed" data-label="Previous diagnosis" tabindex="-1" @class(['assessment-question', 'assessment-question-invalid' => $errors->has('diagnosed')])>
+                        <fieldset>
+                            <legend>Have you already been diagnosed with diabetes or prediabetes by a healthcare professional? <span class="assessment-required">Required</span></legend>
+                            <div class="assessment-options">
+                                @foreach (['no' => 'No', 'yes' => 'Yes', 'unknown' => 'Not sure'] as $value => $label)
+                                    <label class="assessment-option"><input type="radio" name="diagnosed" value="{{ $value }}" @checked((string) old('diagnosed', $answers['diagnosed'] ?? '') === $value) required aria-describedby="error-diagnosed"><span>{{ $label }}</span></label>
+                                @endforeach
+                            </div>
+                        </fieldset>
+                        <p class="assessment-field-error" id="error-diagnosed" data-input-error @if (! $errors->has('diagnosed')) hidden @endif>@error('diagnosed'){{ $message }}@enderror</p>
+                    </div>
+                    <div data-diagnosed-guidance hidden>
+                        <h3>Your existing care comes first</h3>
+                        <p>This classifier cannot confirm an existing diagnosis or replace professional care. Continue your agreed care and use your existing health information and education.</p>
+                        <a href="{{ route('health-records.index') }}">My health information</a> · <a href="{{ route('education.index') }}">Health education</a>
+                    </div>
+                    <p class="assessment-help" data-unknown-guidance hidden>You can continue if you are unsure. This assessment cannot confirm whether you have diabetes; a healthcare professional may recommend appropriate testing.</p>
+                    <a class="button secondary" href="{{ route('prediction.existing-care') }}" data-existing-care>Already diagnosed? View existing-care guidance</a>
+                    <div class="assessment-controls" data-step-controls hidden><button type="button" data-continue>Begin questionnaire <x-icon size="16" /></button></div>
+                </x-card>
+                <aside class="assessment-guidance"><span class="icon-tile tone-teal"><x-icon name="shield" /></span><h3>Before your check-in</h3><p>Choose No or Not sure to begin. If you already have a diagnosis, your existing care and health information are the appropriate next step.</p><p>This preliminary answer provides context and is not a model input.</p></aside>
+            </div>
+        </section>
+        @foreach ($sections as $key => $section)
+            <section class="assessment-step" id="section-{{ $key }}" data-assessment-step="{{ $key }}" aria-labelledby="heading-{{ $key }}">
+                <div class="assessment-layout">
+                    <x-card class="assessment-question-card">
+                        <p class="eyebrow">Section {{ $loop->iteration }} of {{ count($sections) }}</p>
+                        <h2 id="heading-{{ $key }}" tabindex="-1">{{ $section['title'] }}</h2>
+                        @foreach ($section['questions'] as $name => $question)
+                            <div id="question-{{ $name }}" data-question="{{ $name }}" data-label="{{ $question['label'] }}" data-guidance="{{ $question['help'] }}" tabindex="-1" @class(['assessment-question', 'assessment-question-invalid' => $errors->has($name)])>
+                                @if (isset($question['options']) && count($question['options']) === 2)
+                                    <fieldset>
+                                        <legend>{{ $question['label'] }} <span class="assessment-required">Required</span></legend>
+                                        <div class="assessment-options">
+                                            @foreach ($question['options'] as $value => $label)
+                                                <label class="assessment-option"><input id="input-{{ $name }}-{{ $value }}" type="radio" name="{{ $name }}" value="{{ $value }}" @checked((string) old($name, $answers[$name] ?? '') === (string) $value) required aria-describedby="help-{{ $name }} error-{{ $name }}" @if ($errors->has($name)) aria-invalid="true" @endif><span>{{ $label }}</span></label>
+                                            @endforeach
+                                        </div>
+                                    </fieldset>
+                                @elseif (isset($question['options']))
+                                    <label for="input-{{ $name }}">{{ $question['label'] }} <span class="assessment-required">Required</span></label>
+                                    <select id="input-{{ $name }}" name="{{ $name }}" required aria-describedby="help-{{ $name }} error-{{ $name }}" @if ($errors->has($name)) aria-invalid="true" @endif>
+                                        <option value="">Select an answer</option>
+                                        @foreach ($question['options'] as $value => $label)<option value="{{ $value }}" @selected((string) old($name, $answers[$name] ?? '') === (string) $value)>{{ $label }}</option>@endforeach
+                                    </select>
+                                @else
+                                    <label for="input-{{ $name }}">{{ $question['label'] }} ({{ $question['unit'] }}) <span class="assessment-required">Required</span></label>
+                                    <input id="input-{{ $name }}" name="{{ $name }}" type="number" inputmode="{{ $question['step'] === 1 ? 'numeric' : 'decimal' }}" min="{{ $question['min'] }}" max="{{ $question['max'] }}" step="{{ $question['step'] }}" value="{{ old($name, $answers[$name] ?? '') }}" required aria-describedby="help-{{ $name }} error-{{ $name }}" @if ($errors->has($name)) aria-invalid="true" @endif>
+                                @endif
+                                <p class="assessment-help" id="help-{{ $name }}">{{ $question['help'] }}</p>
+                                <details class="assessment-question-help"><summary>{{ $name === 'Sex' ? 'Prefer not to share this information?' : 'Not sure what to answer?' }}</summary><p>Check the definition above or your available records. You do not have to guess: you can <a href="{{ route('health-records.index') }}">pause and view your health records</a> or <a href="{{ route('education.index') }}">explore education</a> without generating a score. Keep this page open to retain answers while you check.</p></details>
+                                <p class="assessment-field-error" id="error-{{ $name }}" data-input-error @if (! $errors->has($name)) hidden @endif>@error($name){{ $message }}@enderror</p>
+                            </div>
+                        @endforeach
+                        @if ($key === 'about')<output class="assessment-callout" data-bmi-output aria-live="polite">Enter height and weight to see your calculated BMI.</output>@endif
+                        <div class="assessment-controls" data-step-controls hidden>
+                            <button type="button" class="secondary" data-back>Back</button>
+                            @if (! $loop->last)<button type="button" data-continue>Continue <x-icon size="16" /></button>@endif
+                        </div>
+                        @if ($loop->last)<button class="assessment-review-button" type="submit" data-review-submit>Review Answers <x-icon size="16" /></button>@endif
+                    </x-card>
+                    <aside class="assessment-guidance"><span class="icon-tile tone-blue"><x-icon name="book" /></span><h3>Why we ask</h3><p>{{ $section['guidance'] }}</p><div class="assessment-context"><h4>How to answer</h4><p data-context-text>Focus on a question to see its specific guidance here.</p></div></aside>
+                </div>
+            </section>
+        @endforeach
+    </form>
+@endsection

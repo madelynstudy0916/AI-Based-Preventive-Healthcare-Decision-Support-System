@@ -3,211 +3,188 @@
 namespace App\Http\Controllers;
 
 use App\Services\AssessmentNotificationService;
+use App\Services\CdcAssessment;
+use App\Services\CdcPredictionService;
 use App\Services\EmailDeliveryService;
-use App\Services\ModelSelection;
-use App\Support\DisplayTime;
-use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 use RuntimeException;
 
 class PredictionController extends Controller
 {
-    private const FIELDS = [
-        'pregnancies',
-        'glucose',
-        'blood_pressure',
-        'skin_thickness',
-        'insulin',
-        'bmi',
-        'diabetes_pedigree_function',
-        'age',
-    ];
-
-    private const DATASET_RANGES = [
-        'pregnancies' => [0, 17],
-        'glucose' => [44, 199],
-        'blood_pressure' => [24, 122],
-        'skin_thickness' => [7, 99],
-        'insulin' => [14, 846],
-        'bmi' => [18.2, 67.1],
-        'diabetes_pedigree_function' => [0.078, 2.42],
-        'age' => [21, 81],
-    ];
-
-    private const ZERO_MEANS_MISSING = [
-        'glucose',
-        'blood_pressure',
-        'skin_thickness',
-        'insulin',
-        'bmi',
-    ];
-
-    private const INTEGER_FIELDS = ['pregnancies', 'age'];
-
-    public function create()
+    public function create(Request $request, CdcAssessment $assessment): View
     {
-        return view('prediction');
+        $draft = $request->session()->get('cdc_assessment', []);
+
+        return view('prediction', [
+            'sections' => $assessment->sections(),
+            'answers' => ($draft['owner_id'] ?? null) === $request->user()->id ? ($draft['inputs'] ?? []) : [],
+        ]);
+    }
+
+    public function review(Request $request, CdcAssessment $assessment): View
+    {
+        if ($request->input('diagnosed') === 'yes') {
+            $request->session()->forget('cdc_assessment');
+
+            return view('prediction-diagnosed');
+        }
+        $validated = $assessment->validate($request->all());
+        $draft = [...$validated, 'model_version' => CdcAssessment::VERSION, 'owner_id' => $request->user()->id, 'token' => (string) Str::uuid()];
+        $request->session()->put('cdc_assessment', $draft);
+
+        return view('prediction-review', ['draft' => $draft, 'summary' => $assessment->summary($draft['inputs'])]);
     }
 
     public function store(
         Request $request,
-        ModelSelection $modelSelection,
+        CdcPredictionService $service,
+        CdcAssessment $assessment,
         AssessmentNotificationService $notifications,
         EmailDeliveryService $emailDelivery,
-    ) {
-        $rules = array_fill_keys(self::FIELDS, ['required', 'numeric']);
-        $rules['measured_at'] = ['required', 'date_format:Y-m-d\TH:i'];
-        foreach (self::INTEGER_FIELDS as $field) {
-            $rules[$field][] = 'integer';
+    ): RedirectResponse|View|Response {
+        $validated = $request->validate(['assessment_token' => ['required', 'uuid'], 'confirmed' => ['accepted']]);
+        $user = $request->user();
+        $draft = $request->session()->get('cdc_assessment');
+        try {
+            if (! Schema::hasColumns('prediction_results', ['dataset_name', 'dataset_identifier', 'artifact_id', 'model_score', 'classification_threshold', 'input_snapshot', 'feature_snapshot', 'explanation', 'assessment_token'])
+                || ! Schema::hasColumn('health_records', 'assessment_type')) {
+                return $this->storageFailure($request, $assessment, $draft);
+            }
+            $existing = $user->predictionResults()->where('assessment_token', $validated['assessment_token'])->first();
+        } catch (QueryException) {
+            return $this->storageFailure($request, $assessment, $draft);
+        }
+        if ($existing) {
+            return redirect()->route('prediction.show', $existing->id);
+        }
+        if (! is_array($draft) || ($draft['owner_id'] ?? null) !== $user->id
+            || ! hash_equals($draft['token'] ?? '', $validated['assessment_token'])) {
+            return redirect()->route('prediction.create')->with('status', 'Please complete and review your questionnaire before generating an assessment.');
+        }
+        if (($draft['model_version'] ?? null) !== CdcAssessment::VERSION
+            || array_keys($draft['features'] ?? []) !== CdcAssessment::FEATURES) {
+            return redirect()->route('prediction.create')->with('status', 'The assessment now uses ten indicators. Please review the four updated sections before generating a new result.');
+        }
+        $draft = [...$draft, ...$assessment->validate($draft['inputs'])];
+        try {
+            $result = $service->predict($draft['features']);
+        } catch (RuntimeException $error) {
+            return response()->view('prediction-review', [
+                'draft' => $draft, 'summary' => $assessment->summary($draft['inputs']), 'apiError' => $error->getMessage(),
+            ], 503);
+        }
+        try {
+            $prediction = DB::transaction(function () use ($user, $draft, $result) {
+                $user->newQuery()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $existing = $user->predictionResults()->where('assessment_token', $draft['token'])->first();
+                if ($existing) {
+                    return $existing;
+                }
+                $timestamp = now();
+                $record = $user->healthRecords()->create([
+                    'assessment_type' => 'cdc',
+                    'assessment_date' => $timestamp,
+                    'measured_at' => $timestamp,
+                    'health_information_submitted_at' => $timestamp,
+                    'age' => $draft['inputs']['age_years'],
+                    'bmi' => $draft['bmi'],
+                ]);
+
+                return $user->predictionResults()->create([
+                    'health_record_id' => $record->id,
+                    'assessment_date' => $timestamp,
+                    'model_name' => $result['model_family'],
+                    'model_version' => $result['model_version'],
+                    'dataset_name' => $result['dataset'],
+                    'dataset_identifier' => $result['dataset_identifier'],
+                    'artifact_id' => $result['artifact_id'],
+                    'model_score' => sprintf('%.17g', $result['score']),
+                    'classification_threshold' => sprintf('%.17g', $result['threshold']),
+                    'probability_of_outcome_1' => $result['score'],
+                    'predicted_outcome' => $result['predicted_outcome'],
+                    'input_snapshot' => $draft['inputs'],
+                    'feature_snapshot' => $draft['features'],
+                    'explanation' => $result['explanation'],
+                    'assessment_token' => $draft['token'],
+                ]);
+            });
+        } catch (QueryException) {
+            return $this->storageFailure($request, $assessment, $draft);
+        }
+        DB::afterCommit(function () use ($prediction, $notifications, $emailDelivery): void {
+            $notifications->assessmentCompleted($prediction, false, $prediction->classification_threshold);
+            $emailDelivery->assessmentReady($prediction);
+        });
+        $request->session()->forget('cdc_assessment');
+
+        return redirect()->route('prediction.show', $prediction->id);
+    }
+
+    public function reviewDraft(Request $request, CdcAssessment $assessment): RedirectResponse|View
+    {
+        $draft = $request->session()->get('cdc_assessment');
+        if (! is_array($draft) || ($draft['owner_id'] ?? null) !== $request->user()->id) {
+            return redirect()->route('prediction.create');
+        }
+        if (($draft['model_version'] ?? null) !== CdcAssessment::VERSION) {
+            return redirect()->route('prediction.create')->with('status', 'Please review the updated four-section questionnaire.');
         }
 
-        $validator = Validator::make($request->all(), $rules);
-        $validator->after(function ($validator) use ($request): void {
-            foreach (self::DATASET_RANGES as $field => [$minimum, $maximum]) {
-                $value = $request->input($field);
-                if (! is_numeric($value)) {
-                    continue;
-                }
+        return view('prediction-review', ['draft' => $draft, 'summary' => $assessment->summary($draft['inputs'])]);
+    }
 
-                $value = (float) $value;
-                if (! is_finite($value)) {
-                    $validator->errors()->add($field, 'Enter a finite numeric value.');
-
-                    continue;
-                }
-
-                if (in_array($field, self::ZERO_MEANS_MISSING, true) && $value === 0.0) {
-                    continue;
-                }
-
-                if ($value < $minimum || $value > $maximum) {
-                    $validator->errors()->add(
-                        $field,
-                        "Enter a value in the observed training-data range of {$minimum} to {$maximum}."
-                    );
+    public function show(Request $request, int $predictionResult, CdcAssessment $assessment): View
+    {
+        $user = $request->user();
+        $owned = $user->predictionResults()->whereHas('healthRecord', fn ($query) => $query->where('user_id', $user->id));
+        $prediction = (clone $owned)->with('healthRecord')->findOrFail($predictionResult);
+        $recent = (clone $owned)->latest('assessment_date')->latest('id')->limit(6)->get();
+        $latest = (clone $owned)->latest('assessment_date')->latest('id')->first();
+        $previous = $prediction->isCdc() && $prediction->artifact_id && $prediction->model_score !== null
+            ? (clone $owned)->where('model_name', CdcAssessment::MODEL)
+                ->where('model_version', $prediction->model_version)->where('artifact_id', $prediction->artifact_id)
+                ->where('dataset_identifier', $prediction->dataset_identifier)
+                ->whereNotNull('model_score')->whereNotNull('feature_snapshot')
+                ->where('id', '<', $prediction->id)->latest('id')->first()
+            : null;
+        $changes = [];
+        if ($previous) {
+            foreach ($prediction->feature_snapshot ?? [] as $feature => $value) {
+                $before = $previous->feature_snapshot[$feature] ?? null;
+                if ($before !== null && $value !== $before) {
+                    $changes[$feature] = ['before' => $assessment->featureAnswer($feature, $before), 'after' => $assessment->featureAnswer($feature, $value)];
                 }
             }
-        });
-        $measurements = $validator->validate();
-        $measuredAt = DisplayTime::localToUtc($measurements['measured_at']);
-        unset($measurements['measured_at']);
-
-        try {
-            $evaluation = $modelSelection->requireResults();
-        } catch (RuntimeException) {
-            return view('prediction', [
-                'apiError' => 'The model-selection evaluation is unavailable or invalid. No assessment was saved.',
-            ]);
         }
+        $contributions = collect($prediction->explanation['contributions'] ?? []);
 
-        $selectedModel = $evaluation['selection']['selected_model'];
-        $threshold = (float) $evaluation['held_out_test']['threshold'];
-        $alertsEligible = $evaluation['held_out_test']['alert_eligible'];
-
-        $baseUrl = rtrim((string) config('services.ml_api.url'), '/');
-        if ($baseUrl === '') {
-            return view('prediction', [
-                'apiError' => 'The prediction API URL is not configured. Set ML_API_URL and try again.',
-            ]);
-        }
-
-        try {
-            $response = Http::acceptJson()
-                ->connectTimeout(3)
-                ->timeout(10)
-                ->post($baseUrl.'/predict', $measurements);
-        } catch (ConnectionException) {
-            return view('prediction', [
-                'apiError' => 'The prediction service is unavailable. Make sure the Python API is running, then try again.',
-            ]);
-        }
-
-        if (! $response->successful()) {
-            return view('prediction', [
-                'apiError' => "The prediction service returned an error (HTTP {$response->status()}). Please try again.",
-            ]);
-        }
-
-        $predictions = $response->json('predictions');
-        $prediction = is_array($predictions) ? ($predictions[$selectedModel] ?? null) : null;
-        $outcome = is_array($prediction) ? ($prediction['predicted_outcome'] ?? null) : null;
-        $probability = is_array($prediction)
-            ? ($prediction['probability_of_outcome_1'] ?? null)
-            : null;
-
-        if (! in_array($outcome, [0, 1], true)
-            || ! is_numeric($probability)
-            || ! is_finite((float) $probability)
-            || $probability < 0
-            || $probability > 1) {
-            return view('prediction', [
-                'apiError' => 'The prediction service returned an unexpected response. Please try again later.',
-            ]);
-        }
-        $probability = (float) $probability;
-        $outcome = (int) ($probability >= $threshold);
-
-        $assessmentDate = now();
-        $version = config('services.ml_api.model_version');
-        $user = $request->user();
-
-        $predictionResult = DB::transaction(function () use (
-            $user,
-            $measurements,
-            $selectedModel,
-            $outcome,
-            $probability,
-            $assessmentDate,
-            $measuredAt,
-            $version,
-        ) {
-            $existingRecord = $user->healthRecords()
-                ->where('measured_at', $measuredAt)
-                ->where($measurements)
-                ->orderBy('health_information_submitted_at')
-                ->orderBy('id')
-                ->first();
-
-            $record = $user->healthRecords()->create([
-                ...$measurements,
-                'assessment_date' => $assessmentDate,
-                'measured_at' => $measuredAt,
-                'health_information_submitted_at' => $existingRecord?->health_information_submitted_at
-                    ?? $assessmentDate,
-            ]);
-
-            $prediction = $user->predictionResults()->create([
-                'health_record_id' => $record->id,
-                'assessment_date' => $assessmentDate,
-                'model_name' => $selectedModel,
-                'model_version' => $version,
-                'predicted_outcome' => $outcome,
-                'probability_of_outcome_1' => $probability,
-            ]);
-
-            return $prediction;
-        });
-
-        DB::afterCommit(function () use (
-            $predictionResult,
-            $threshold,
-            $alertsEligible,
-            $notifications,
-            $emailDelivery,
-        ): void {
-            $includesAlert = $alertsEligible
-                && $predictionResult->probability_of_outcome_1 >= $threshold;
-
-            $notifications->assessmentCompleted($predictionResult, $includesAlert, $threshold);
-            $emailDelivery->assessmentReady($predictionResult);
-        });
-
-        return redirect()->route('health-reports.index', [
-            'start_date' => DisplayTime::format($predictionResult->assessment_date, 'Y-m-d'),
-            'end_date' => DisplayTime::format($predictionResult->assessment_date, 'Y-m-d'),
+        return view('prediction-result', [
+            'prediction' => $prediction, 'latest' => $latest, 'recent' => $recent, 'previous' => $previous, 'changes' => $changes,
+            'summary' => $prediction->isCdc() ? $assessment->summary($prediction->input_snapshot ?? [], $prediction->featureNames()) : [],
+            'positiveContributions' => $contributions->where('value', '>', 0)->sortByDesc('value')->take(3),
+            'negativeContributions' => $contributions->where('value', '<', 0)->sortBy('value')->take(3),
         ]);
+    }
+
+    private function storageFailure(Request $request, CdcAssessment $assessment, mixed $draft): Response
+    {
+        $message = 'Saving assessments is temporarily unavailable. A database update or connection check is required by the project administrator. No assessment was saved. Your reviewed answers are retained so you can try again later.';
+        if (is_array($draft) && ($draft['owner_id'] ?? null) === $request->user()->id
+            && ($draft['model_version'] ?? null) === CdcAssessment::VERSION) {
+            return response()->view('prediction-review', [
+                'draft' => $draft, 'summary' => $assessment->summary($draft['inputs']), 'apiError' => $message,
+            ], 503);
+        }
+
+        $answers = is_array($draft) && ($draft['owner_id'] ?? null) === $request->user()->id ? ($draft['inputs'] ?? []) : [];
+
+        return response()->view('prediction', ['sections' => $assessment->sections(), 'answers' => $answers, 'apiError' => $message], 503);
     }
 }

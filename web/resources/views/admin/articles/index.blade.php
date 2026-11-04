@@ -27,9 +27,9 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
-<main>
+<body class="carepulse-authenticated carepulse-admin">
     <x-admin-navigation />
+<main>
     <header>
         <div>
             <div class="eyebrow">Administrator tools</div>

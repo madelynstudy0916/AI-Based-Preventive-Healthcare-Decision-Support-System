@@ -2,3 +2,9 @@
 __pycache__/
 *.py[cod]
 ml_experiments/cdc/data/raw/diabetes_binary_health_indicators_BRFSS2015.csv
+ML/models/cdc/pipeline.joblib
+ML/models/cdc-10/pipeline.joblib
+/baseline-phpunit.*
+/final-phpunit.*
+/cdc-test-results.txt
+/cdc-debug.txt
