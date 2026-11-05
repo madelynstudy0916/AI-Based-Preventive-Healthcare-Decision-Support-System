@@ -71,9 +71,9 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
-<main>
+<body class="carepulse-authenticated">
     <x-app-navigation :unread-notification-count="$unreadNotificationCount" />
+<main>
 
     <header class="heading">
         <div>
@@ -84,6 +84,10 @@
         <a class="button-link" href="{{ route('prediction.create') }}">Enter a new assessment</a>
     </header>
 
+    <div id="latest-assessment-result"></div>
+    @if ($latestCdcAssessment)
+        <section class="panel" aria-labelledby="latest-cdc-heading"><h2 id="latest-cdc-heading">Latest CDC assessment</h2><x-assessment-summary :result="$latestCdcAssessment" /></section>
+    @endif
     @if (! $latestRecord)
         <x-empty-state id="empty-heading" title="No saved assessments yet" description="Submit a health assessment to see your latest measurements and saved model estimates here.">
             <a class="button-link" href="{{ route('prediction.create') }}">Start an assessment</a>
@@ -95,7 +99,7 @@
                 <span class="muted">Measured {{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }} Malaysia time (UTC+08:00)</span>
             </div>
             <div class="cards">
-                @foreach ([
+                @foreach ($latestRecord->isCdc() ? ['BMI' => ['bmi', 'kg/m²'], 'Age' => ['age', 'years']] : [
                     'Pregnancies' => ['pregnancies', ''],
                     'Glucose' => ['glucose', 'mg/dL'],
                     'Blood pressure' => ['blood_pressure', 'mm Hg'],
@@ -121,16 +125,14 @@
                 <h2 id="latest-results-heading">Latest saved prediction results</h2>
                 <span class="tag">Prototype estimates · not diagnoses</span>
             </div>
-            <p class="panel-intro">One selected-model result is shown for each assessment. This Pima dataset classification is experimental and is not a diagnosis.</p>
+            <p class="panel-intro">Saved model classifications are experimental. CDC and legacy Pima results use different inputs and scores; they are not comparable clinical measurements.</p>
             @if ($latestRecord->predictionResults->isEmpty())
                 <p class="muted">No selected-model result is available for the latest health record.</p>
             @else
                 <div class="results">
-                    @foreach ($latestRecord->predictionResults->take(1) as $result)
+                    @foreach ($latestRecord->predictionResults as $result)
                         <article class="result">
-                            <h3>Selected prototype estimate</h3>
-                            <p><strong>Pima dataset outcome classification:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
-                            <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
+                            <x-assessment-summary :result="$result" />
                         </article>
                     @endforeach
                 </div>
@@ -138,11 +140,11 @@
         </section>
 
         <div class="notice">
-            The model uses the Pima Indians Diabetes dataset, representing Pima Indian women aged 21 and older. Its applicability to other populations has not been established. Estimates are experimental and are not diagnoses.
+            CDC assessments use 21 indicators from a US health survey and are not validated for Malaysia. Legacy Pima records retain their original models and versions. All outputs are experimental, not diagnoses.
         </div>
     @endif
 
-    <section class="panel" aria-labelledby="history-heading">
+    <section class="panel" id="assessment-history" aria-labelledby="history-heading">
         <div class="section-heading">
             <h2 id="history-heading">Assessment history and trends</h2>
             <span class="muted">{{ $history->count() }} assessment(s) in selected range</span>
@@ -167,8 +169,9 @@
             <p class="empty">No assessments were found in this date range.</p>
         @endif
 
+        <div id="health-indicator-trends"></div>
         @if (! $hasMultipleMeasurementTimes)
-            <p class="notice">At least two different measurement times in the selected range are needed to draw visual trends. Add another real assessment at a different time, or broaden the date filter. No sample data is added.</p>
+            <p class="notice" id="risk-trends">At least two different measurement times in the selected range are needed to draw visual trends. Add another real assessment at a different time, or broaden the date filter. No sample data is added.</p>
         @else
             <section class="charts" aria-labelledby="visual-trends-heading">
                 <div>
@@ -180,7 +183,7 @@
                         @include('components.line-chart', ['chart' => $chart])
                     @endforeach
                 </div>
-                <article class="chart-card">
+                <article class="chart-card" id="risk-trends">
                     <h3>{{ $predictionChart['title'] }}</h3>
                     <p class="chart-description">{{ $predictionChart['description'] }} The Pima dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established.</p>
                     @include('components.line-chart-plot', ['chart' => $predictionChart])
@@ -223,7 +226,9 @@
                             <td>{{ $record->age ?? 'Not provided' }}</td>
                             <td>
                                 @if ($result)
-                                    Outcome {{ $result->predicted_outcome }} · {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%
+                                    @foreach ($record->predictionResults as $savedResult)
+                                        <p><a href="{{ route('prediction.show', $savedResult->id) }}">{{ $savedResult->modelLabel() }} · {{ $savedResult->model_version }}</a><br>Class {{ $savedResult->predicted_outcome }} · {{ $savedResult->isCdc() ? number_format($savedResult->model_score, 4) : number_format($savedResult->probability_of_outcome_1 * 100, 1).'%' }}</p>
+                                    @endforeach
                                 @else
                                     Not available
                                 @endif

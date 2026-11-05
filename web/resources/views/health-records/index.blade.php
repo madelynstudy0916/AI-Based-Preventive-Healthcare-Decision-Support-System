@@ -18,9 +18,9 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
-<main>
+<body class="carepulse-authenticated">
     <x-app-navigation />
+<main>
     <header>
     <div>
             <h1>My health records</h1>
@@ -33,7 +33,7 @@
         <article class="record">
             <h2>{{ $record->predictionResults->isNotEmpty() ? 'Assessment' : 'Health information update' }} · {{ \App\Support\DisplayTime::format($record->assessment_date) }}</h2>
             <div class="measurements">
-                @foreach ([
+                @foreach ($record->isCdc() ? ['BMI (kg/m²)' => 'bmi', 'Age (years)' => 'age'] : [
                     'Pregnancies' => 'pregnancies',
                     'Glucose' => 'glucose',
                     'Blood pressure' => 'blood_pressure',
@@ -46,15 +46,14 @@
                     <div><strong>{{ $label }}:</strong> {{ $record->{$field} ?? 'Not provided' }}</div>
                 @endforeach
             </div>
-            @forelse ($record->predictionResults->take(1) as $result)
+            @forelse ($record->predictionResults as $result)
                 <div class="result">
-                    <p><strong>Selected prototype estimate</strong></p>
-                    <p>Pima dataset outcome classification: {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }} · estimated probability of dataset outcome class 1: {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
+                    <x-assessment-summary :result="$result" />
                 </div>
             @empty
                 <p class="note">No selected-model result is available for this historical assessment.</p>
             @endforelse
-            <p class="note">Pima Indians Diabetes dataset prototype output; not medically validated for every person and not a diagnosis.</p>
+            <p class="note">{{ $record->isCdc() ? 'CDC survey assessment; see the saved result for its model version and recorded inputs.' : 'Legacy Pima record or health information update.' }} Prototype outputs are not diagnoses.</p>
         </article>
     @empty
         <p class="record">You do not have any saved health assessments yet.</p>

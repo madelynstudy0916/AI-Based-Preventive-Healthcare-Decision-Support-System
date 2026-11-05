@@ -22,15 +22,15 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
-<main>
+<body class="carepulse-authenticated">
     <x-app-navigation />
+<main>
     <x-page-header title="Notifications" description="{{ $unreadCount }} unread notification(s). Notifications and reminders are private to your account." />
     @if (session('status'))
         <p class="flash" role="status">{{ session('status') }}</p>
     @endif
     @forelse ($notifications as $notification)
-        <article class="notification {{ $notification->read_at ? '' : 'unread' }}">
+        <article id="notification-{{ $notification->id }}" class="notification {{ $notification->read_at ? '' : 'unread' }}">
             <h2>{{ $notification->title }} @if (! $notification->read_at)<span class="status">Unread</span>@else<span class="muted">Read</span>@endif</h2>
             <p>{{ $notification->message }}</p>
             <div class="actions">

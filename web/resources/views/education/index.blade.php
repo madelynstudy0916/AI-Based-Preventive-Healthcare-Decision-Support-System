@@ -29,9 +29,14 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
+@php($isAdminPreview = request()->routeIs('admin.education.*'))
+<body class="carepulse-authenticated{{ $isAdminPreview ? ' carepulse-admin' : '' }}">
+    @if ($isAdminPreview)
+        <x-admin-navigation />
+    @else
+        <x-app-navigation />
+    @endif
 <main>
-    <x-app-navigation />
 
     <header>
         <div>
@@ -50,11 +55,11 @@
         @forelse ($dietArticles as $article)
             <article class="matched-article" data-matched-education-card="diet">
                 @if ($article->cover_image_path)
-                    <a href="{{ route('education.show', $article) }}" aria-label="Read {{ $article->title }}">
+                    <a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}" aria-label="Read {{ $article->title }}">
                         <img class="matched-cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}" loading="lazy">
                     </a>
                 @endif
-                <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
+                <h3><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
                 <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
                 <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>
@@ -73,11 +78,11 @@
         @forelse ($activityArticles as $article)
             <article class="matched-article" data-matched-education-card="activity">
                 @if ($article->cover_image_path)
-                    <a href="{{ route('education.show', $article) }}" aria-label="Read {{ $article->title }}">
+                    <a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}" aria-label="Read {{ $article->title }}">
                         <img class="matched-cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}" loading="lazy">
                     </a>
                 @endif
-                <h3><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h3>
+                <h3><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h3>
                 <p class="muted">{{ $article->summary }}</p>
                 <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
                 <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>
@@ -99,7 +104,7 @@
             @if ($article->cover_image_path)
                 <img class="article-cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}" loading="lazy">
             @endif
-            <h2><a href="{{ route('education.show', $article) }}">{{ $article->title }}</a></h2>
+            <h2><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h2>
             <p class="muted">{{ $article->summary }}</p>
             <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
             <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>

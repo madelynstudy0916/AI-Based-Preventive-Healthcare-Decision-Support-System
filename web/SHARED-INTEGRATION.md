@@ -1,5 +1,44 @@
 # Shared system integration contract
 
+## Current user assessment contract: CDC V2
+
+The ordinary user's `/prediction` route collects four sections and produces
+exactly ten CDC BRFSS inputs in this order: `HighBP`, `HighChol`, `BMI`, `Smoker`,
+`PhysActivity`, `Fruits`, `Veggies`, `GenHlth`, `Sex`, `Age`. It validates a
+server-side review and calls the saved 10-feature Logistic Regression pipeline
+at internal `/predict/cdc`. Version: `cdc-lr-10-v2.0.0`; validation threshold:
+`0.5435921636671758`; artifact directory: `ML/models/cdc-10/`. No training occurs
+in an HTTP request. The separate previous-diagnosis answer allows both No and
+Not sure and retains their distinction; it is never sent as a model feature.
+
+One CDC assessment still creates one owned `health_records` row and one
+`prediction_results` row. Actual age and calculated BMI belong in the health
+record; legacy-only measurements remain null. Added encrypted snapshots hold
+questionnaire inputs, exact feature codes and verified linear explanations.
+Full-precision model scores/thresholds, dataset fingerprint and fitted-model
+identity are persisted separately from the legacy decimal probability field.
+Clients cannot supply trusted model results or ownership. Repeated confirmed
+tokens resolve to the original result; an explicit new current survey is a
+new health-information submission. CDC notices remain generic.
+
+Both evaluation pages and historical Pima/21-feature CDC rows remain available.
+Pima, CDC 21-feature and CDC 10-feature scores must not be merged into a single
+calibrated trend. Compare CDC scores only when version, fitted-model identity
+and dataset match. US income, education and healthcare-coverage questions are
+absent from the active assessment. Missing or unsupported answers stop scoring
+without a substitute. Existing recommendation and education engines remain unchanged.
+
+The additive `2026_11_03_081352_add_cdc_assessment_metadata` migration is still
+pending on shared Supabase. **Do not apply it without explicit owner approval
+and a verified backup.** The controller checks schema before querying tokens
+and returns a friendly 503 with retained review on missing schema/save errors.
+No successful save is claimed until the database transaction commits.
+
+See [CDC user assessment V2](../docs/cdc-user-assessment-v2.md) for the full
+contract, commands, schema, approval plan, tests and report updates. V1 used
+`cdc-lr-21-v1.0.0`; its artifacts and saved results remain historical. The
+following Pima description is retained as historical integration documentation.
+
 This Laravel application is the identity and record owner for the shared system. Recommendation, health-education, and future admin features must use the existing `users.id` primary key and Laravel authentication session. Do not create a second user table or derive an identity from submitted measurements. On server-side requests, obtain the ID from the authenticated Laravel user; never accept a client-supplied user ID as authorization.
 
 ## Agreed prediction data

@@ -150,7 +150,55 @@ class NewPasswordRequirementsTest extends TestCase
             ->assertSee('At least one lowercase letter')
             ->assertSee('At least one uppercase letter')
             ->assertSee('At least one number')
-            ->assertSee('At least one special character');
+            ->assertSee('At least one ASCII punctuation or symbol character');
+    }
+
+    public function test_login_and_signup_render_password_visibility_controls(): void
+    {
+        $login = $this->get(route('login'))->assertOk();
+        $this->assertSame(
+            1,
+            substr_count((string) $login->getContent(), 'data-password-visibility-toggle')
+        );
+        $login->assertSee('autocomplete="current-password"', false);
+        $login->assertSee('data-auth-mode="login"', false)
+            ->assertSee('data-auth-transition-link', false);
+
+        $signup = $this->get(route('register'))->assertOk();
+        $this->assertSame(
+            2,
+            substr_count((string) $signup->getContent(), 'data-password-visibility-toggle')
+        );
+        $signup->assertSee('autocomplete="new-password"', false)
+            ->assertSee('data-auth-mode="register"', false)
+            ->assertSee('data-auth-transition-link', false)
+            ->assertSee('aria-label="Show confirm password"', false);
+    }
+
+    public function test_forgot_and_reset_password_pages_use_the_auth_layout_and_keep_reset_actions(): void
+    {
+        $this->get(route('password.request'))
+            ->assertOk()
+            ->assertSee('data-auth-mode="forgot"', false)
+            ->assertSee('Back to Sign In')
+            ->assertSee('action="'.route('password.email').'"', false)
+            ->assertSee('autocomplete="email"', false);
+
+        $user = $this->makeUser('auth-layout-reset@example.test', 'legacy-password');
+        $token = Password::createToken($user);
+
+        $reset = $this->get(route('password.reset', ['token' => $token, 'email' => $user->email]))
+            ->assertOk()
+            ->assertSee('data-auth-mode="reset"', false)
+            ->assertSee('action="'.route('password.store').'"', false)
+            ->assertSee('autocomplete="new-password"', false);
+
+        $this->assertSame(
+            2,
+            substr_count((string) $reset->getContent(), 'data-password-visibility-toggle')
+        );
+        $reset->assertSee('aria-label="Show new password"', false)
+            ->assertSee('aria-label="Show confirm new password"', false);
     }
 
     private function invalidPasswords(): array

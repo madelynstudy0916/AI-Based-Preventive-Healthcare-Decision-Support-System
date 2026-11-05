@@ -92,13 +92,11 @@ class HealthRecordController extends Controller
     public function index(Request $request, ModelSelection $modelSelection): View
     {
         $user = $request->user();
-        $selectedModel = $modelSelection->requireResults()['selection']['selected_model'];
         $records = $user
             ->healthRecords()
             ->with([
                 'predictionResults' => fn ($query) => $query
-                    ->where('user_id', $user->id)
-                    ->where('model_name', $selectedModel),
+                    ->where('user_id', $user->id),
             ])
             ->latest('assessment_date')
             ->paginate(20);

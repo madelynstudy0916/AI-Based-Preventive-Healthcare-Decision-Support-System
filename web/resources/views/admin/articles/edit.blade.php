@@ -6,9 +6,9 @@
     <title>Edit education article | {{ config('app.name', 'Laravel') }}</title>
     @include('layouts.partials.assets')
 </head>
-<body>
-<main class="article-editor">
+<body class="carepulse-authenticated carepulse-admin">
     <x-admin-navigation />
+<main class="article-editor">
     <x-page-header title="Edit education article" description="Keep the content general and educational, without diagnoses or personal medical treatment instructions." />
     @if (session('status'))
         <p class="flash" role="status">{{ session('status') }}</p>

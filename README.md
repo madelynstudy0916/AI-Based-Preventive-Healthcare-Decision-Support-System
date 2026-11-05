@@ -3,6 +3,19 @@ Yap Ern Tong: Diabetes Risk Prediction and Monitoring System
 
 Lee Wei Quan: Personalized Health Recommendation and Education System
 
+## Current user assessment: CDC V2
+
+The verified ordinary user's `/prediction` workflow now uses the saved
+10-feature CDC Logistic Regression pipeline through a four-section questionnaire.
+See the [implementation, setup, URLs, tests and report notes](docs/cdc-user-assessment-v2.md).
+Generate the fitted artifact explicitly with
+`.\.venv\Scripts\python.exe ML\cdc_model.py export` if needed, then restart the
+local Flask service. The additive shared PostgreSQL migration remains pending:
+review the linked backup and migration plan and obtain explicit owner approval
+before applying it. Until then, saving assessments returns a friendly failure.
+The original Pima inference, 21-feature artifacts, research evidence and
+historical records remain available. Both administrator evaluations are preserved.
+
 ## Technical Stack and Rationale
 
 The shared AI-Based Preventive Healthcare Decision Support System will use a single web application to integrate the Health Risk Prediction and Monitoring System with the Personalized Health Recommendation and Education System. The following technologies form the selected working direction for development.
@@ -20,11 +33,11 @@ The shared AI-Based Preventive Healthcare Decision Support System will use a sin
 ### High-Level Data Flow
 
 1. The user submits health information through the Laravel web application.
-2. Laravel validates the submitted information and stores the assessment in PostgreSQL.
-3. Laravel sends the required prediction inputs to the Flask service.
-4. The Flask service applies the saved preprocessing steps and trained model, then returns an estimated result.
-5. Laravel stores the prediction result and displays it to the authorised user.
-6. The shared application makes the approved risk result available to the recommendation and education functions.
+2. Laravel validates the information and presents an owner-scoped review draft.
+3. On explicit confirmation, Laravel sends the 10 coded CDC inputs to the local Flask service.
+4. Flask applies the saved preprocessing and fitted CDC Logistic Regression model and returns a classification, score, threshold, version and verified linear contributions.
+5. Laravel stores the assessment and prediction together in PostgreSQL only after successful inference, then displays the owned result.
+6. The result links to the existing recommendation and education functions without replacing their engines.
 
 Laravel will manage access to the shared database. The Flask service will receive only the data needed to generate a prediction and will return the result to Laravel; it will not connect directly to PostgreSQL. Prediction records should be linked to the relevant user and assessment using unique identifiers rather than names alone.
 
@@ -34,15 +47,19 @@ The Health Risk Prediction and Monitoring System will manage health assessment d
 
 The Personalized Health Recommendation and Education System will manage its assigned authentication, personalised recommendation and health-education functions. The two subsystems will use agreed shared user identifiers and exchange the minimum data needed for integration. Detailed diet and exercise plans and education-content management will remain within the recommendation and education subsystem.
 
-Signed-in users can view, print, and download a PDF health report for a chosen assessment-date range. The dashboard and report include the signed-in user's saved measurements and one selected prototype-model result per assessment, without displaying the model name. Candidate comparison and selection details are available only to administrators on the tutor-facing evaluation page. New assessments create a completion notification and, when the measured threshold rule is eligible and met, a non-diagnostic higher-estimated-likelihood alert. Opt-in health-update reminders have separate enablement and user-selected 7-, 14-, or 30-day frequency settings, and allow record-only partial updates without a prediction. Existing historical prediction rows remain unchanged.
+Signed-in users can view, print and download a PDF health report for an assessment-date range. CDC and legacy Pima results retain explicit model/version labels and separate scores. Candidate comparisons remain administrator-only. CDC assessments reuse generic completion notices; the historical Pima alert rule is not applied to CDC scores. Opt-in health-update reminders retain their user-selected 7-, 14- or 30-day frequencies and support record-only partial updates. Existing historical prediction rows remain unchanged.
 
 ### Scope and Safety
 
 The system is an undergraduate preventive-health decision-support prototype. It will present outputs as estimated risk information, not as a medical diagnosis or a replacement for professional healthcare advice. Prediction results will depend on the selected dataset, its features, input accuracy and model evaluation.
 
-The current diabetes prototype uses the Pima Indians Diabetes dataset, whose participants are Pima Indian women aged 21 and older. Its training population is limited to that cohort, and the model's applicability to other populations has not been established. The model output is experimental and must not be presented as a medically validated risk or diagnosis.
+The current user assessment classifies reported diabetes/prediabetes status using the prepared 2015 US CDC BRFSS survey. It does not predict future onset in a defined period. US-coded socioeconomic inputs have no validated Malaysian mapping, and scores are not clinically validated or individually calibrated. Users unable to provide accurate essential inputs cannot be scored. The preserved Pima baseline represents Pima Indian women aged 21 and older; its applicability to other populations has not been established. Neither model output is a diagnosis.
 
-The disease target and corresponding assessment features must be confirmed before the prediction form, database fields and model are finalised. The current report uses broad lifestyle-related-disease wording, while the moderator’s feedback suggests focusing on a specific health condition. The selected target must be consistent across the report, dataset, application and model.
+### Separate CDC dataset research evaluation
+
+The CDC BRFSS experiment is isolated from the Pima prediction system. Its setup, audit, reproducible training command, outputs, and interpretation notes are documented in [the CDC experiment README](ml_experiments/cdc/README.md). Place the manually downloaded `diabetes_binary_health_indicators_BRFSS2015.csv` in the documented raw-data directory, then run `audit` or `train` explicitly from the repository root. The verified-administrator research page is `/research/model-evaluation`; it only reads saved results and never triggers training or production predictions.
+
+The active target is `Diabetes_binary`: no diabetes reported (0), or prediabetes/diabetes reported (1), with all 21 CDC input features. Update the FYP report's earlier broad disease wording, screenshots and architecture to this specific experimental classification task, retaining the original Pima comparison evidence and population limitations.
 
 ### Development Approach
 

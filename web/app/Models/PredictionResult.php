@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CdcAssessment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PredictionResult extends Model
 {
     protected $fillable = [
+        'dataset_name',
+        'dataset_identifier',
+        'artifact_id',
+        'model_score',
+        'classification_threshold',
+        'input_snapshot',
+        'feature_snapshot',
+        'explanation',
+        'assessment_token',
         'health_record_id',
         'assessment_date',
         'model_name',
@@ -17,9 +27,16 @@ class PredictionResult extends Model
         'probability_of_outcome_1',
     ];
 
+    protected $hidden = ['input_snapshot', 'feature_snapshot', 'explanation', 'assessment_token'];
+
     protected function casts(): array
     {
         return [
+            'model_score' => 'float',
+            'classification_threshold' => 'float',
+            'input_snapshot' => 'encrypted:array',
+            'feature_snapshot' => 'encrypted:array',
+            'explanation' => 'encrypted:array',
             'assessment_date' => 'datetime',
             'predicted_outcome' => 'integer',
             'probability_of_outcome_1' => 'float',
@@ -44,5 +61,45 @@ class PredictionResult extends Model
     public function hasTestOrDemoVersion(): bool
     {
         return preg_match('/(^|[-_.])(test|demo)([-_.]|$)/i', $this->model_version) === 1;
+    }
+
+    public function isCdc(): bool
+    {
+        return $this->model_name === CdcAssessment::MODEL;
+    }
+
+    public function modelLabel(): string
+    {
+        return $this->isCdc() ? 'CDC Logistic Regression' : 'Legacy Pima '.ucwords(str_replace('_', ' ', $this->model_name));
+    }
+
+    public function featureNames(): array
+    {
+        $stored = $this->feature_snapshot;
+        if (is_array($stored) && $stored !== []) {
+            return array_keys($stored);
+        }
+        if ($this->isCdc() && str_starts_with($this->model_version, 'cdc-lr-21-')) {
+            return CdcAssessment::LEGACY_FEATURES;
+        }
+        if ($this->isCdc() && str_starts_with($this->model_version, 'cdc-lr-10-')) {
+            return CdcAssessment::FEATURES;
+        }
+
+        return [];
+    }
+
+    public function configurationLabel(): string
+    {
+        $count = count($this->featureNames());
+
+        return $count > 0 ? $count.' features' : 'Feature configuration not recorded';
+    }
+
+    public function classificationLabel(): string
+    {
+        return $this->isCdc()
+            ? ($this->predicted_outcome === 1 ? 'Class 1: resembles survey reports of prediabetes or diabetes' : 'Class 0: resembles survey reports of no diabetes')
+            : 'Pima dataset outcome: '.($this->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)');
     }
 }

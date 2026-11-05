@@ -1,0 +1,115 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\EducationalArticle;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AuthenticatedNavigationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_user_pages_share_one_header_with_real_navigation_and_secure_sign_out(): void
+    {
+        $user = User::factory()->create(['name' => 'Alex Member']);
+        $article = new EducationalArticle([
+            'title' => 'Navigation test article', 'summary' => 'General education',
+            'body' => 'Published education content.', 'category' => 'activity',
+        ]);
+        $article->published_at = now();
+        $article->save();
+
+        foreach ([
+            route('home'), route('dashboard'), route('prediction.create'),
+            route('health-records.create'), route('health-records.index'),
+            route('health-reports.index'), route('education.index'),
+            route('education.show', $article), route('profile.preferences.edit'),
+            route('notifications.index'),
+        ] as $url) {
+            $response = $this->actingAs($user)->get($url)->assertOk();
+            $html = $response->getContent();
+            $this->assertSame(1, substr_count($html, 'data-carepulse-navigation'), $url);
+            $this->assertLessThan(strpos($html, '<main'), strpos($html, 'data-carepulse-navigation'), $url);
+            $response->assertSee('carepulse-authenticated')
+                ->assertSee('aria-label="Notifications, 0 unread"', false)
+                ->assertSee('Account menu for Alex Member')
+                ->assertSee('method="POST" action="'.route('logout').'"', false)
+                ->assertSee('name="_token"', false)
+                ->assertSee('href="'.route('dashboard').'#assessment-history"', false)
+                ->assertSee('href="'.route('education.index').'#recommendations-heading"', false)
+                ->assertSee('href="'.route('health-reports.index').'#date-range-heading"', false)
+                ->assertDontSee('My profile')
+                ->assertDontSee('data-preview');
+        }
+    }
+
+    public function test_header_shows_only_owned_notifications_with_real_unread_count(): void
+    {
+        $user = User::factory()->create();
+        foreach (range(1, 6) as $index) {
+            $user->inAppNotifications()->create([
+                'type' => 'test', 'title' => "Private update {$index}",
+                'deduplication_key' => "navigation-test-{$index}",
+                'message' => 'Saved account notification',
+                'read_at' => $index === 6 ? now() : null,
+            ]);
+        }
+        User::factory()->create()->inAppNotifications()->create([
+            'type' => 'test', 'title' => 'Another member secret', 'message' => 'Private',
+            'deduplication_key' => 'other-navigation-test',
+        ]);
+
+        $this->actingAs($user)->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertSee('aria-label="Notifications, 5 unread"', false)
+            ->assertSee('Private update 6')->assertSee('Private update 3')
+            ->assertDontSee('Private update 2')->assertDontSee('Private update 1')
+            ->assertDontSee('Another member secret');
+        $this->assertSame(5, $user->inAppNotifications()->whereNull('read_at')->count());
+    }
+
+    public function test_member_and_notification_text_is_escaped(): void
+    {
+        $user = User::factory()->create(['name' => '<script>member()</script>']);
+        $user->inAppNotifications()->create([
+            'type' => 'test', 'title' => '<script>notice()</script>',
+            'deduplication_key' => 'escaped-navigation-test',
+            'message' => '<img src=x onerror=alert(1)>',
+        ]);
+        $this->actingAs($user)->get(route('profile.preferences.edit'))
+            ->assertOk()->assertSee('<script>member()</script>')
+            ->assertSee('<script>notice()</script>')
+            ->assertDontSee('<script>member()</script>', false)
+            ->assertDontSee('<script>notice()</script>', false)
+            ->assertDontSee('<img src=x onerror=alert(1)>', false);
+    }
+
+    public function test_public_authentication_and_admin_pages_keep_their_respective_headers(): void
+    {
+        foreach (['/', route('login'), route('register')] as $url) {
+            $this->get($url)->assertOk()->assertDontSee('data-carepulse-navigation', false);
+        }
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('cp-admin-navigation')->assertDontSee('cp-account');
+        $this->actingAs(User::factory()->create())->get('/')->assertOk()
+            ->assertDontSee('data-carepulse-navigation', false);
+    }
+
+    public function test_dashboard_navigation_targets_exist_even_without_saved_records(): void
+    {
+        $response = $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertOk();
+        foreach (['latest-assessment-result', 'assessment-history', 'health-indicator-trends', 'risk-trends'] as $id) {
+            $response->assertSee('id="'.$id.'"', false);
+        }
+    }
+
+    public function test_report_download_uses_the_existing_pdf_route_after_selecting_dates(): void
+    {
+        $range = ['start_date' => '2026-10-01', 'end_date' => '2026-10-31'];
+        $this->actingAs(User::factory()->create())->get(route('health-reports.index', $range))
+            ->assertOk()->assertSee('href="'.e(route('health-reports.pdf', $range)).'"', false);
+    }
+}

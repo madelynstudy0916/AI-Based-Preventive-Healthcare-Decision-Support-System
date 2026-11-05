@@ -38,11 +38,11 @@ class HealthReportTest extends TestCase
             ->assertSee('Assessment Jun 1, 2026')
             ->assertSee('Assessment Jun 30, 2026')
             ->assertSee('72.0%')
-            ->assertDontSee('31.0%')
-            ->assertDontSee('Random Forest')
-            ->assertDontSee('Logistic Regression')
-            ->assertSee('Estimated probability of dataset outcome class 1')
-            ->assertSee('not a medically validated personal risk percentage')
+            ->assertSee('31.0%')
+            ->assertSee('Legacy Pima Random Forest')
+            ->assertSee('Legacy Pima Logistic Regression')
+            ->assertSee('Legacy Pima score')
+            ->assertSee('clinically validated disease probabilities')
             ->assertSee('Blood pressure (mm Hg; type not specified)')
             ->assertSee('Skin thickness (mm; site not specified)')
             ->assertSee('BMI (unit not specified by input form)')
@@ -84,14 +84,14 @@ class HealthReportTest extends TestCase
             ->assertOk()
             ->assertSee('120')
             ->assertSee('test-model-1')
-            ->assertDontSee('Logistic Regression')
+            ->assertSee('Legacy Pima Logistic Regression')
             ->assertDontSee('199')
             ->assertDontSee('mislinked-version')
             ->assertDontSee('99.0%')
             ->assertDontSee('secret-model-version');
     }
 
-    public function test_report_shows_only_the_selected_model_result_without_its_name(): void
+    public function test_report_labels_both_preserved_legacy_models_and_versions(): void
     {
         $user = User::factory()->create();
         $this->createAssessment($user, '2026-06-12 14:30:00', 142, [
@@ -108,9 +108,9 @@ class HealthReportTest extends TestCase
             ->assertSee('aria-label="Selected prototype result"', false)
             ->assertSee('Positive (1)')
             ->assertSee('73.0%')
-            ->assertDontSee('24.0%')
-            ->assertDontSee('Logistic Regression')
-            ->assertDontSee('Random Forest');
+            ->assertSee('24.0%')
+            ->assertSee('Legacy Pima Logistic Regression')
+            ->assertSee('Legacy Pima Random Forest');
     }
 
     public function test_report_requires_a_valid_ordered_date_range_and_requires_authentication(): void

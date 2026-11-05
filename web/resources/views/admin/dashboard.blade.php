@@ -17,9 +17,9 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
-<main>
+<body class="carepulse-authenticated carepulse-admin">
     <x-admin-navigation />
+<main>
     @if (session('status'))
         <p role="status" style="margin-top: 18px; padding: 12px 15px; border-radius: 8px; background: #e9f3ed; color: #285d49;">
             {{ session('status') }}
@@ -31,8 +31,9 @@
         <p>Signed in as {{ auth()->user()->name }} ({{ auth()->user()->email }}).</p>
         <p>Manage general educational content for signed-in users. Keep articles educational and avoid diagnoses or personal medical treatment advice.</p>
         <p><a href="{{ route('admin.model-evaluation') }}">View model evaluation results</a></p>
+        <p><a href="{{ route('research.model-evaluation') }}">View CDC research evaluation</a></p>
         <p><a href="{{ route('admin.articles.index') }}">Manage health education articles</a></p>
-        <p><a href="{{ route('education.index') }}">View published education articles</a></p>
+        <p><a href="{{ route('admin.education.index') }}">View published education articles</a></p>
     </section>
 </main>
 </body>

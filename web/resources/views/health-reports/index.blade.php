@@ -45,14 +45,14 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
+<body class="carepulse-authenticated">
+<x-app-navigation />
 <main>
-    <div class="no-print"><x-app-navigation /></div>
 
     <header>
         <div>
             <h1>My health report</h1>
-            <p class="muted">A summary of your saved health assessments and one selected prototype result per assessment.</p>
+            <p class="muted">Your saved CDC assessments, legacy Pima results and health information updates.</p>
             <p class="muted">Report generated: {{ \App\Support\DisplayTime::format($generatedAt) }} Malaysia time (UTC+08:00)</p>
         </div>
         @if ($hasDateRange)
@@ -90,7 +90,7 @@
                 <h2 id="report-summary-heading">Assessment summary</h2>
                 <span>{{ $startDate }} to {{ $endDate }} · {{ $records->count() }} health record(s)</span>
             </div>
-            <p class="muted">The selected-model output is an experimental classification estimate for Pima dataset outcome class 1, not a medically validated personal risk percentage.</p>
+            <p class="muted">CDC classification scores and legacy Pima scores are separate experimental outputs. They are not comparable measurements or clinically validated disease probabilities.</p>
         </section>
 
         @forelse ($records as $record)
@@ -102,7 +102,7 @@
                 @endif
 
                 <div class="measurements">
-                    @foreach ([
+                    @foreach ($record->isCdc() ? ['BMI (kg/m²)' => 'bmi', 'Age (years)' => 'age'] : [
                         'Pregnancies (count)' => 'pregnancies',
                         'Glucose (mg/dL)' => 'glucose',
                         'Blood pressure (mm Hg; type not specified)' => 'blood_pressure',
@@ -119,20 +119,18 @@
                 @if ($record->predictionResults->isEmpty())
                     <p class="muted">No selected-model result is available for this historical assessment.</p>
                 @else
-                    @php($result = $record->predictionResults->first())
-                    @if ($result)
+                    @foreach ($record->predictionResults as $result)
                         <div class="results">
                             <section class="result" aria-label="Selected prototype result">
-                                <h3>Selected prototype estimate</h3>
+                                <h3>{{ $result->modelLabel() }}</h3>
                                 <p><strong>Prediction assessment date:</strong> {{ \App\Support\DisplayTime::format($result->assessment_date) }} MYT</p>
-                                <p><strong>Pima dataset outcome classification:</strong> {{ $result->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
-                                <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%</p>
+                                <x-assessment-summary :result="$result" />
                                 @if ($result->hasTestOrDemoVersion())
                                     <p class="notice"><strong>Test/demo result:</strong> this result is marked {{ $result->model_version }}.</p>
                                 @endif
                             </section>
                         </div>
-                    @endif
+                    @endforeach
                 @endif
             </article>
         @empty
@@ -140,7 +138,7 @@
         @endforelse
 
         <aside class="notice">
-            Prototype disclaimer: these experimental results classify the Pima Indians Diabetes dataset outcome. The dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established. Results are not medically validated, are not a diagnosis, and are not personal medical advice.
+            Prototype disclaimer: CDC results classify reported status in a US survey and have not been validated for Malaysia. Legacy Pima results represent the Pima Indians Diabetes dataset (Pima Indian women aged 21 and older). These scores are not comparable. Results are not diagnoses, future-onset predictions or personal medical advice.
         </aside>
     @endif
 </main>

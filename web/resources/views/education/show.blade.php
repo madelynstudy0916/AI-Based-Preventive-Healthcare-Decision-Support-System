@@ -40,9 +40,14 @@
     </style>
     @include('layouts.partials.assets')
 </head>
-<body>
+@php($isAdminPreview = request()->routeIs('admin.education.*'))
+<body class="carepulse-authenticated{{ $isAdminPreview ? ' carepulse-admin' : '' }}">
+    @if ($isAdminPreview)
+        <x-admin-navigation />
+    @else
+        <x-app-navigation />
+    @endif
 <main>
-    <x-app-navigation />
     <article>
         @if ($article->cover_image_path)
             <img class="cover" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}">
