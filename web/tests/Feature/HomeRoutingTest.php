@@ -108,7 +108,8 @@ class HomeRoutingTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/dashboard')
             ->assertOk()
-            ->assertSee('class="site-brand" href="'.route('admin.dashboard').'"', false);
+            ->assertSee('Admin Dashboard')
+            ->assertSee('class="cp-brand" href="'.route('admin.dashboard').'"', false);
         $this->get('/admin')->assertRedirect(route('admin.dashboard'));
     }
 

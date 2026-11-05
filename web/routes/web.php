@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CdcModelEvaluationController;
 use App\Http\Controllers\DashboardController;
@@ -140,9 +141,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
 Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(function () {
     Route::get('/admin', fn () => redirect()->route('admin.dashboard'));
 
-    Route::get('/admin/dashboard', function () {
-        return view('admin.dashboard');
-    })->name('admin.dashboard');
+    Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('admin.dashboard');
 
     Route::get('/admin/model-evaluation', [ModelEvaluationController::class, 'index'])
         ->name('admin.model-evaluation');

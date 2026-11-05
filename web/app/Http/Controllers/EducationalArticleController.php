@@ -215,9 +215,7 @@ class EducationalArticleController extends Controller
         $this->validateImageAlts($request, $validated, $article);
         $this->validateSupportingImageCount($request, $article);
 
-        $allowedPreferences = $validated['category'] === 'diet'
-            ? User::FOOD_PATTERNS
-            : User::MOVEMENT_INTERESTS;
+        $allowedPreferences = EducationalArticle::preferenceOptionsForCategory($validated['category']);
 
         $targetPreference = $validated['target_preference'] ?? null;
         if ($targetPreference !== null && ! array_key_exists($targetPreference, $allowedPreferences)) {

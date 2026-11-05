@@ -1,0 +1,252 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\EducationalArticle;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Tests\Concerns\UsesFreshInMemoryDatabase;
+use Tests\TestCase;
+
+class AdminDashboardTest extends TestCase
+{
+    use UsesFreshInMemoryDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->travelTo(now()->setTimezone('UTC')->setDateTime(2026, 11, 5, 2, 0));
+        Http::preventStrayRequests();
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->create(['role' => 'admin']);
+    }
+
+    private function article(array $attributes = []): EducationalArticle
+    {
+        $article = new EducationalArticle;
+        $article->forceFill(array_merge([
+            'title' => 'An educational article', 'summary' => 'An article summary.',
+            'body' => 'General educational content.', 'category' => 'diet',
+            'source_name' => 'Education source', 'source_url' => 'https://example.org/education',
+            'reviewed_at' => '2026-11-01',
+        ], $attributes))->save();
+
+        return $article;
+    }
+
+    private function assessment(User $user, string $date): int
+    {
+        $record = $user->healthRecords()->create([
+            'assessment_date' => $date, 'pregnancies' => 0, 'glucose' => 100,
+            'blood_pressure' => 70, 'skin_thickness' => 20, 'insulin' => 80,
+            'bmi' => 24, 'diabetes_pedigree_function' => .4, 'age' => 35,
+        ]);
+        $user->predictionResults()->create([
+            'health_record_id' => $record->id, 'assessment_date' => $date,
+            'model_name' => 'logistic_regression', 'model_version' => 'legacy-1',
+            'predicted_outcome' => 0, 'probability_of_outcome_1' => .2,
+        ]);
+
+        return $record->id;
+    }
+
+    public function test_real_overview_excludes_admins_and_uses_malaysia_midnight_boundaries(): void
+    {
+        $admin = $this->admin();
+        User::factory()->create(['created_at' => '2026-11-04 15:59:59']);
+        User::factory()->create(['created_at' => '2026-11-04 16:00:00']);
+        User::factory()->create(['created_at' => '2026-11-05 15:59:59']);
+        User::factory()->create(['created_at' => '2026-11-05 16:00:00']);
+        $this->article(['published_at' => '2026-11-04 15:59:59']);
+        $this->article(['published_at' => '2026-11-04 16:00:00']);
+        $this->article(['published_at' => '2026-11-05 15:59:59']);
+        $this->article(['published_at' => '2026-11-05 16:00:00']);
+        $this->article(['updated_at' => now()]); // Updating a draft is not publishing.
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+            ->assertViewHas('totalUsers', 4)->assertViewHas('newUsersToday', 2)
+            ->assertViewHas('totalArticles', 5)->assertViewHas('publishedArticles', 4)
+            ->assertViewHas('draftArticles', 1)->assertViewHas('publishedToday', 2)
+            ->assertSee('Thursday, 5 November 2026')->assertDontSee($admin->email)
+            ->assertSee(route('admin.articles.create'))->assertSee('Coming Soon');
+        Http::assertNothingSent();
+    }
+
+    public function test_periods_include_zero_days_and_do_not_change_lifetime_totals(): void
+    {
+        $admin = $this->admin();
+        foreach (['2026-10-06 16:00:00', '2026-10-29 16:00:00', '2026-11-04 16:00:00'] as $date) {
+            User::factory()->create(['created_at' => $date]);
+        }
+        User::factory()->create(['role' => 'admin', 'created_at' => '2026-11-04 17:00:00']);
+        foreach (['today' => [1, 1], '7d' => [7, 2], '30d' => [30, 3]] as $period => [$days, $registrations]) {
+            $this->actingAs($admin)->get(route('admin.dashboard', ['period' => $period]))
+                ->assertOk()->assertViewHas('totalUsers', 3)
+                ->assertViewHas('activity', function (array $activity) use ($days, $registrations): bool {
+                    return count($activity['trend']) === $days && $activity['registrations'] === $registrations
+                        && end($activity['trend'])['date'] === '2026-11-05';
+                });
+        }
+        $response = $this->getJson(route('admin.dashboard'))->assertOk()
+            ->assertJsonPath('period', '7d')->assertJsonPath('registrations', 2);
+        $this->assertStringContainsString('2026-11-01</th><td>0</td>', $response->json('chart'));
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertArrayNotHasKey('users', $response->json());
+        $this->getJson(route('admin.dashboard', ['period' => 'all']))->assertUnprocessable()->assertJsonValidationErrors('period');
+        $this->getJson(route('admin.dashboard', ['period' => ['7d']]))->assertUnprocessable();
+    }
+
+    public function test_categories_attention_and_recent_articles_use_saved_content(): void
+    {
+        $admin = $this->admin();
+        $old = $this->article(['title' => 'Review this article', 'published_at' => '2026-04-01', 'updated_at' => '2026-05-05 02:00:00']);
+        $this->article(['title' => 'Missing publication details', 'source_url' => ' ', 'reviewed_at' => null]);
+        for ($index = 1; $index <= 6; $index++) {
+            $this->article(['title' => 'Recent article '.$index, 'updated_at' => now()->subMinutes(7 - $index)]);
+        }
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+            ->assertViewHas('reviewSuggested', 1)->assertViewHas('missingContent', 1)
+            ->assertViewHas('emptyCategories', ['Activity education'])
+            ->assertViewHas('categories', [['label' => 'Diet education', 'count' => 1], ['label' => 'Activity education', 'count' => 0]])
+            ->assertViewHas('recentArticles', fn ($articles) => $articles->count() === 5 && $articles->first()->title === 'Missing publication details' && ! $articles->contains('id', $old->id))
+            ->assertSee('Review suggested')->assertSee('Missing required text or publication details')
+            ->assertSee('1 Apr 2026')->assertDontSee('Everything is up to date. No outstanding content tasks.');
+    }
+
+    public function test_assessments_count_successful_owned_records_once_even_with_multiple_models(): void
+    {
+        $admin = $this->admin();
+        $user = User::factory()->create();
+        $recordId = $this->assessment($user, '2026-11-04 16:00:00');
+        // Older assessments can have two model results for one completed submission.
+        $user->predictionResults()->create([
+            'health_record_id' => $recordId, 'assessment_date' => '2026-11-04 16:00:00',
+            'model_name' => 'random_forest', 'model_version' => 'legacy-1',
+            'predicted_outcome' => 1, 'probability_of_outcome_1' => .6,
+        ]);
+        $this->assessment($user, '2026-11-04 15:59:59');
+        $this->assessment($user, '2026-09-01 00:00:00');
+        $this->assessment($admin, '2026-11-04 16:00:00');
+        $other = User::factory()->create();
+        $other->predictionResults()->create([
+            'health_record_id' => $recordId, 'assessment_date' => '2026-11-04 16:00:00',
+            'model_name' => 'logistic_regression', 'model_version' => 'mismatched-owner',
+            'predicted_outcome' => 1, 'probability_of_outcome_1' => .9,
+        ]);
+        // Measurements alone (including an unsuccessful submission) are not assessments.
+        $emptyUser = User::factory()->create();
+        $emptyUser->healthRecords()->create(['assessment_date' => now(), 'age' => 30, 'bmi' => 23]);
+        $invalidId = $this->assessment($other, '2026-11-04 16:00:00');
+        $other->predictionResults()->where('health_record_id', $invalidId)->update(['predicted_outcome' => 9]);
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertViewHas('engagedUsers', 1);
+        $this->getJson(route('admin.dashboard', ['period' => 'today']))->assertOk()->assertJsonPath('assessments', 1);
+        $this->getJson(route('admin.dashboard', ['period' => '7d']))->assertOk()->assertJsonPath('assessments', 2)
+            ->assertDontSee('probability_of_outcome_1')->assertDontSee('mismatched-owner')->assertDontSee($user->email);
+    }
+
+    public function test_empty_database_states_and_missing_categories_are_safe(): void
+    {
+        $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()
+            ->assertViewHas('totalUsers', 0)->assertViewHas('totalArticles', 0)->assertViewHas('engagedUsers', 0)
+            ->assertSee('No registrations during this period')->assertSee('No articles yet.')
+            ->assertSee('Everything is up to date. No outstanding content tasks.')
+            ->assertSee('No published articles yet')->assertSee('Coming Soon');
+        $this->article(['category' => null, 'title' => str_repeat('Long title ', 15), 'published_at' => now()]);
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Uncategorised')
+            ->assertDontSee('Everything is up to date. No outstanding content tasks.');
+    }
+
+    public function test_html_and_async_data_require_verified_administrator_access(): void
+    {
+        $this->get(route('admin.dashboard'))->assertRedirect(route('login'));
+        $this->getJson(route('admin.dashboard'))->assertUnauthorized();
+        $this->actingAs(User::factory()->create())->get(route('admin.dashboard'))->assertForbidden();
+        $this->getJson(route('admin.dashboard'))->assertForbidden();
+        $this->actingAs(User::factory()->unverified()->create(['role' => 'admin']))
+            ->get(route('admin.dashboard'))->assertRedirect(route('verification.notice'));
+        $this->getJson(route('admin.dashboard'))->assertForbidden();
+    }
+
+    public function test_empty_content_distribution_keeps_the_existing_editor_options_and_renders_disclosures(): void
+    {
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Educational Content Distribution')->assertDontSee('Articles by Category')
+            ->assertDontSee('View category data')->assertSee('Existing categories and editor selections are shown with zero counts.')
+            ->assertViewHas('distributionMax', 1);
+        $categories = $response->viewData('contentDistribution');
+        $this->assertSame(['Diet education', 'Activity education'], array_column($categories, 'label'));
+        $this->assertSame([0, 0], array_column($categories, 'count'));
+        $this->assertSame(['All users with any preference', ...array_values(User::FOOD_PATTERNS)], array_column($categories[0]['selections'], 'label'));
+        $this->assertSame(['All users with any preference', ...array_values(User::MOVEMENT_INTERESTS)], array_column($categories[1]['selections'], 'label'));
+        foreach ($categories as $category) {
+            $this->assertSame([0], array_values(array_unique(array_column($category['selections'], 'count'))));
+        }
+        $dom = new \DOMDocument;
+        $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(2, $xpath->query('//details[@data-content-category]/summary')->length);
+        $this->assertSame(1, $xpath->query('//details[@data-content-category and @open]')->length);
+        $this->assertSame(13, $xpath->query('//details[@data-content-category]//li')->length);
+        $this->assertSame(0, $xpath->query('//section[@aria-labelledby="category-heading"]//table')->length);
+        $this->assertSame(13, $xpath->query('//details[@data-content-category]//span[@style="width: 0%"]')->length);
+    }
+
+    public function test_content_distribution_counts_publications_once_and_uses_one_scale_for_all_categories(): void
+    {
+        foreach ([['diet', 'vegetarian', 3], ['diet', 'vegan', 1], ['diet', null, 2], ['diet', 'no_preference', 1], ['activity', 'walking', 4], ['activity', null, 1]] as [$category, $preference, $count]) {
+            for ($i = 0; $i < $count; $i++) {
+                $this->article(['category' => $category, 'target_preference' => $preference, 'published_at' => now()]);
+            }
+        }
+        // Drafts and articles returned to draft must not contribute to the bars.
+        $this->article(['category' => 'activity', 'target_preference' => 'cycling']);
+        $unpublished = $this->article(['target_preference' => 'vegetarian', 'published_at' => now()]);
+        $unpublished->forceFill(['published_at' => null])->save();
+
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()
+            ->assertViewHas('publishedArticles', 12)->assertViewHas('distributionMax', 4);
+        $categories = collect($response->viewData('contentDistribution'))->keyBy('label');
+        $diet = $categories['Diet education'];
+        $activity = $categories['Activity education'];
+        $this->assertSame(7, $diet['count']);
+        $this->assertSame(5, $activity['count']);
+        $dietSelections = collect($diet['selections'])->keyBy('label');
+        $this->assertSame(2, $dietSelections['All users with any preference']['count']);
+        $this->assertSame(1, $dietSelections['No preference']['count']);
+        $this->assertSame(3, $dietSelections['Vegetarian']['count']);
+        $this->assertSame(0, collect($activity['selections'])->firstWhere('key', 'cycling')['count']);
+        foreach ($categories as $category) {
+            $this->assertSame($category['count'], array_sum(array_column($category['selections'], 'count')));
+        }
+        $dom = new \DOMDocument;
+        $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        foreach (['Vegetarian' => '75%', 'Vegan' => '25%', 'Walking' => '100%', 'Cycling' => '0%'] as $label => $width) {
+            $bar = $xpath->query('//li[div/span[text()="'.$label.'"]]/div[@aria-hidden="true"]/span')->item(0);
+            $this->assertNotNull($bar);
+            $this->assertSame('width: '.$width, $bar->getAttribute('style'));
+        }
+    }
+
+    public function test_distribution_retains_stored_legacy_classifications_without_losing_counts(): void
+    {
+        $this->article(['category' => 'archived_category', 'target_preference' => 'retired_selection']);
+        $this->article(['category' => null, 'target_preference' => null, 'published_at' => now()]);
+        $this->article(['category' => 'diet', 'target_preference' => 'old_food_choice', 'published_at' => now()]);
+        $this->article(['category' => 'diet', 'target_preference' => '', 'published_at' => now()]);
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('archived_category')->assertSee('retired_selection')->assertSee('Uncategorised');
+        $categories = collect($response->viewData('contentDistribution'))->keyBy('label');
+        $this->assertSame(3, $categories->sum('count'));
+        $this->assertSame(0, $categories['archived_category']['count']);
+        $this->assertSame(0, $categories['archived_category']['selections'][1]['count']);
+        $diet = collect($categories['Diet education']['selections'])->keyBy('label');
+        $this->assertSame(1, $diet['old_food_choice']['count']);
+        $this->assertSame(1, $diet['Unspecified selection (empty value)']['count']);
+        $this->assertSame(0, $diet['All users with any preference']['count']);
+    }
+}

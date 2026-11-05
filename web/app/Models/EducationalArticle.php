@@ -14,6 +14,16 @@ class EducationalArticle extends Model
         'activity' => 'Activity education',
     ];
 
+    /** The same category-to-preference relationship used by the article editor. */
+    public static function preferenceOptionsForCategory(?string $category): array
+    {
+        return match ($category) {
+            'diet' => User::FOOD_PATTERNS,
+            'activity' => User::MOVEMENT_INTERESTS,
+            default => [],
+        };
+    }
+
     protected $fillable = [
         'title',
         'summary',

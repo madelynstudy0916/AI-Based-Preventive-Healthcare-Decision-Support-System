@@ -17,10 +17,9 @@ class AdminAccessTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('Admin dashboard')
-            ->assertSee('Administrator')
-            ->assertSee($admin->name)
-            ->assertSee($admin->email);
+            ->assertSee('Admin Dashboard')
+            ->assertSee('Monitor user activity, educational content and platform performance.')
+            ->assertDontSee($admin->email);
 
         $this->get(route('admin.model-evaluation'))
             ->assertOk()

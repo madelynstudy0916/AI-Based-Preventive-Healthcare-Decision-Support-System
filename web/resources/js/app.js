@@ -1,5 +1,6 @@
 import './navigation';
 import './assessment';
+import './admin-dashboard';
 
 // Reveal content once, with a fully visible fallback when motion or observers are unavailable.
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,6 +26,7 @@ if (!motionPreference.matches && 'IntersectionObserver' in window && revealEleme
 }
 
 document.addEventListener('submit', (event) => {
+    if (event.defaultPrevented) return;
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() === 'dialog') return;
     if (form.dataset.submitting === 'true') {

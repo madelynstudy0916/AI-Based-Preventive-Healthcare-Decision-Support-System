@@ -3,38 +3,112 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Admin dashboard | {{ config('app.name', 'Laravel') }}</title>
-    <style>
-        body { margin: 0; background: #f2f7f4; color: #18332d; font-family: system-ui, sans-serif; }
-        main { width: min(100% - 32px, 900px); margin: 48px auto; }
-        nav { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-        a { color: #18704f; font-weight: 700; }
-        button { border: 0; background: transparent; color: #18704f; font: inherit; font-weight: 700; cursor: pointer; }
-        section { margin-top: 28px; padding: 26px; border: 1px solid #dce9e2; border-radius: 16px; background: #fff; }
-        h1 { margin: 0 0 10px; }
-        p { color: #62766e; line-height: 1.6; }
-        .badge { display: inline-block; padding: 4px 10px; border: 1px solid #b8d8c9; border-radius: 99px; color: #285d49; font-size: .85rem; font-weight: 700; }
-    </style>
+    <title>Admin Dashboard | {{ config('app.name', 'CarePulse') }}</title>
     @include('layouts.partials.assets')
 </head>
 <body class="carepulse-authenticated carepulse-admin">
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <x-admin-navigation />
-<main>
-    @if (session('status'))
-        <p role="status" style="margin-top: 18px; padding: 12px 15px; border-radius: 8px; background: #e9f3ed; color: #285d49;">
-            {{ session('status') }}
-        </p>
-    @endif
-    <section>
-        <span class="badge">Administrator</span>
-        <h1>Admin dashboard</h1>
-        <p>Signed in as {{ auth()->user()->name }} ({{ auth()->user()->email }}).</p>
-        <p>Manage general educational content for signed-in users. Keep articles educational and avoid diagnoses or personal medical treatment advice.</p>
-        <p><a href="{{ route('admin.model-evaluation') }}">View model evaluation results</a></p>
-        <p><a href="{{ route('research.model-evaluation') }}">View CDC research evaluation</a></p>
-        <p><a href="{{ route('admin.articles.index') }}">Manage health education articles</a></p>
-        <p><a href="{{ route('admin.education.index') }}">View published education articles</a></p>
-    </section>
-</main>
+    <main id="main-content" class="admin-dashboard" data-admin-dashboard data-endpoint="{{ route('admin.dashboard') }}">
+        @if (session('status'))<x-alert type="success">{{ session('status') }}</x-alert>@endif
+        <header class="admin-dashboard-heading admin-entrance">
+            <div><p class="eyebrow admin-eyebrow"><span></span> Platform overview</p><h1>Admin Dashboard</h1><p>Monitor user activity, educational content and platform performance.</p></div>
+            <div class="admin-heading-actions">
+                <span class="admin-date"><x-icon name="calendar" size="18" /> {{ $date }} <span class="sr-only">Malaysia time</span></span>
+                <a class="button admin-create" href="{{ route('admin.articles.create') }}"><x-icon name="plus" size="18" /> Create Article</a>
+            </div>
+        </header>
+        <section class="admin-stats" aria-label="Platform statistics">
+            @php
+                $stats = [
+                    ['label' => 'Total Registered Users', 'value' => $totalUsers, 'icon' => 'users', 'detail' => '+'.number_format($newUsersToday).' registered today', 'tag' => 'Lifetime'],
+                    ['label' => 'New Users Today', 'value' => $newUsersToday, 'icon' => 'user-plus', 'detail' => 'Registrations since midnight MYT', 'tag' => 'Today'],
+                    ['label' => 'Total Articles', 'value' => $totalArticles, 'icon' => 'book', 'detail' => number_format($publishedArticles).' Published · '.number_format($draftArticles).' Drafts', 'tag' => 'Lifetime'],
+                    ['label' => 'Published Today', 'value' => $publishedToday, 'icon' => 'check', 'detail' => 'Based on publication date · MYT', 'tag' => 'Today'],
+                ];
+            @endphp
+            @foreach ($stats as $stat)
+                <x-card as="article" class="admin-stat admin-entrance" style="--entrance-delay: {{ $loop->index * 45 }}ms">
+                    <div class="admin-stat-top"><span class="admin-icon-tile"><x-icon :name="$stat['icon']" size="21" /></span><span class="admin-stat-scope">{{ $stat['tag'] }}</span></div>
+                    <h2>{{ $stat['label'] }}</h2><p class="admin-stat-value">{{ number_format($stat['value']) }}</p><p class="admin-stat-detail">{{ $stat['detail'] }}</p>
+                </x-card>
+            @endforeach
+        </section>
+        <div class="admin-reporting admin-entrance">
+            <div><h2>Activity & insights</h2><p data-period-range>{{ $activity['range'] }}</p></div>
+            <form method="GET" action="{{ route('admin.dashboard') }}" class="admin-periods" data-period-form aria-label="Reporting period">
+                @foreach (['today' => 'Today', '7d' => 'Last 7 Days', '30d' => 'Last 30 Days'] as $key => $label)
+                    <button class="secondary" type="submit" name="period" value="{{ $key }}" aria-pressed="{{ $activity['period'] === $key ? 'true' : 'false' }}">{{ $label }}</button>
+                @endforeach
+            </form>
+        </div>
+        <p class="admin-loading-message" data-period-status aria-live="polite"></p>
+        <div class="admin-two-column admin-analytics">
+            <x-card class="admin-panel admin-entrance" aria-labelledby="registration-heading">
+                <div class="admin-panel-heading"><div><h2 id="registration-heading">User Registration Trend</h2><p>New regular users across the selected period.</p></div><span class="admin-panel-icon"><x-icon name="chart" size="21" /></span></div>
+                <p class="admin-chart-summary"><strong data-period-registrations>{{ number_format($activity['registrations']) }}</strong> registrations <span>during selected period</span></p>
+                <div data-registration-chart data-async-region>@include('admin.partials.registration-chart')</div>
+            </x-card>
+            <x-card class="admin-panel admin-entrance" aria-labelledby="category-heading">
+                @include('admin.partials.content-distribution')
+            </x-card>
+        </div>
+        <div class="admin-two-column">
+            <x-card class="admin-panel admin-entrance" aria-labelledby="engagement-heading">
+                <div class="admin-panel-heading"><div><h2 id="engagement-heading">User Engagement Overview</h2><p>Completed health assessments, in aggregate.</p></div><span class="admin-panel-icon"><x-icon name="pulse" size="21" /></span></div>
+                <dl class="admin-engagement">
+                    <div><dt>Users Who Have Completed an Assessment</dt><dd>{{ number_format($engagedUsers) }}</dd><dd class="admin-engagement-detail">Distinct regular users · all time</dd></div>
+                    <div data-async-region><dt>Assessments During Selected Period</dt><dd data-period-assessments>{{ number_format($activity['assessments']) }}</dd><dd class="admin-engagement-detail">Successful saved assessments</dd></div>
+                </dl>
+            </x-card>
+            <x-card class="admin-panel admin-entrance" aria-labelledby="attention-heading">
+                <div class="admin-panel-heading"><div><h2 id="attention-heading">Attention Centre</h2><p>Items that may require administrator action.</p></div><span class="admin-panel-icon"><x-icon name="records" size="21" /></span></div>
+                @if ($draftArticles === 0 && $missingContent === 0 && $reviewSuggested === 0)
+                    <div class="admin-clear-state"><span class="admin-icon-tile"><x-icon name="check" /></span><p>Everything is up to date. No outstanding content tasks.</p></div>
+                @else
+                    <ul class="admin-task-list">
+                        @foreach ([['count' => $draftArticles, 'label' => 'Unpublished article drafts', 'icon' => 'records'], ['count' => $missingContent, 'label' => 'Missing required text or publication details', 'icon' => 'book'], ['count' => $reviewSuggested, 'label' => 'Review suggested · not updated in six months', 'icon' => 'clock']] as $task)
+                            @if ($task['count'] > 0)<li><a href="{{ route('admin.articles.index') }}"><x-icon :name="$task['icon']" size="18" /><span>{{ $task['label'] }}</span><strong>{{ number_format($task['count']) }}</strong><x-icon name="arrow" size="16" /></a></li>@endif
+                        @endforeach
+                    </ul>
+                @endif
+            </x-card>
+        </div>
+        <div class="admin-two-column admin-content-row">
+            <x-card class="admin-panel admin-recent admin-entrance" aria-labelledby="recent-heading">
+                <div class="admin-panel-heading"><div><h2 id="recent-heading">Recently Updated Articles</h2><p>The latest changes to your educational content.</p></div></div>
+                @if ($recentArticles->isEmpty())
+                    <div class="admin-clear-state"><span class="admin-icon-tile"><x-icon name="book" /></span><p>No articles yet. Create your first article to get started.</p></div>
+                @else
+                    <div class="table-wrap admin-article-table" role="region" aria-label="Recently updated articles" tabindex="0">
+                        <table><caption class="sr-only">Five most recently updated educational articles. Dates in Malaysia time.</caption>
+                            <thead><tr><th scope="col">Article title</th><th scope="col">Category</th><th scope="col">Publication status</th><th scope="col">Last updated</th><th scope="col">Action</th></tr></thead>
+                            <tbody>@foreach ($recentArticles as $article)<tr>
+                                <th scope="row"><a href="{{ route('admin.articles.edit', $article) }}">{{ $article->title ?: 'Untitled article' }}</a></th>
+                                <td>{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? ($article->category ?: 'Uncategorised') }}</td>
+                                <td><x-badge :tone="$article->isPublished() ? 'success' : 'neutral'">{{ $article->isPublished() ? 'Published' : 'Draft' }}</x-badge></td>
+                                <td>@if ($article->updated_at)<time datetime="{{ $article->updated_at->toIso8601String() }}">{{ \App\Support\DisplayTime::format($article->updated_at, 'j M Y') }}</time>@else Not recorded @endif</td>
+                                <td><a class="admin-edit-link" href="{{ route('admin.articles.edit', $article) }}" aria-label="Edit {{ $article->title ?: 'untitled article' }}">Edit <x-icon name="arrow" size="14" /></a></td>
+                            </tr>@endforeach</tbody>
+                        </table>
+                    </div>
+                @endif
+                <a class="admin-view-all" href="{{ route('admin.articles.index') }}">View All Articles <x-icon name="arrow" size="16" /></a>
+            </x-card>
+            <x-card class="admin-panel admin-maintenance admin-entrance" aria-labelledby="maintenance-heading">
+                <div class="admin-panel-heading"><div><h2 id="maintenance-heading">Article Content Maintenance</h2><p>A little care for your content library.</p></div></div>
+                <dl class="admin-maintenance-list">
+                    <div><dt><x-icon name="calendar" size="18" /> Most recently published</dt><dd>@if ($latestPublication)<time datetime="{{ $latestPublication->toIso8601String() }}">{{ $latestPublication->format('j M Y, g:i A') }} MYT</time>@else No published articles yet @endif</dd></div>
+                    <div><dt><x-icon name="clock" size="18" /> Review suggested</dt><dd><strong>{{ number_format($reviewSuggested) }}</strong> {{ $reviewSuggested === 1 ? 'article' : 'articles' }} not updated in six months</dd></div>
+                    <div><dt><x-icon name="book" size="18" /> Categories without published articles</dt><dd>{{ count($emptyCategories) ? implode(' · ', $emptyCategories) : 'Every category has published content' }}</dd></div>
+                </dl>
+                <p class="admin-editorial-note">Six months is an editorial reminder, not an indication that medical content is outdated.</p>
+            </x-card>
+        </div>
+        <x-card class="admin-feedback admin-entrance" aria-labelledby="feedback-heading">
+            <span class="admin-feedback-icon"><x-icon name="message" size="28" /></span>
+            <div><div class="admin-feedback-heading"><h2 id="feedback-heading">Article Feedback</h2><x-badge>Coming Soon</x-badge></div><p>Reader feedback and article helpfulness insights will appear here once feedback collection is enabled.</p></div>
+        </x-card>
+    </main>
 </body>
 </html>
