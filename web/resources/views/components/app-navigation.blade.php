@@ -149,8 +149,8 @@
             <span class="cp-account-copy"><strong id="cp-account-title">{{ $member->name }}</strong><span class="cp-notification-text">{{ $member->email }}</span></span>
         </div>
         <div class="cp-popover-divider"></div>
-        <a class="cp-popover-row" href="{{ route('profile.preferences.edit') }}">Settings</a>
-        <a class="cp-popover-row" href="{{ route('profile.preferences.edit').'#health-reminders-heading' }}">Reminder preferences</a>
+        <a class="cp-popover-row" href="{{ route('profile.settings.edit') }}">Settings</a>
+        <a class="cp-popover-row" href="{{ route('profile.preferences.edit').'#reminder-preferences-heading' }}">Reminder preferences</a>
         <div class="cp-popover-divider"></div>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
@@ -170,28 +170,4 @@
             </div>
         @endforeach
     </nav>
-</div>
-
-<div class="form-field">
-    <label for="health_update_reminder_interval_days">
-        Reminder interval
-    </label>
-
-    <select
-        id="health_update_reminder_interval_days"
-        name="health_update_reminder_interval_days"
-    >
-        @foreach (\App\Models\User::HEALTH_UPDATE_REMINDER_INTERVALS as $days)
-            <option
-                value="{{ $days }}"
-                @selected((int) old('health_update_reminder_interval_days', $user->health_update_reminder_interval_days ?? 30) === $days)
-            >
-                {{ $days }} days
-            </option>
-        @endforeach
-    </select>
-
-    @error('health_update_reminder_interval_days')
-        <p class="field-error">{{ $message }}</p>
-    @enderror
 </div>

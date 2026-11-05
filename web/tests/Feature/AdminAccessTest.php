@@ -69,6 +69,7 @@ class AdminAccessTest extends TestCase
             route('health-reports.index'),
             route('health-reports.pdf'),
             route('profile.preferences.edit'),
+            route('profile.settings.edit'),
             route('recommendations.index'),
             route('education.index'),
         ];
@@ -106,6 +107,9 @@ class AdminAccessTest extends TestCase
             ->assertOk();
 
         $this->get(route('profile.preferences.edit'))
+            ->assertOk();
+
+        $this->get(route('profile.settings.edit'))
             ->assertOk();
 
         $this->get(route('education.index'))

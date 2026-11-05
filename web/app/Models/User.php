@@ -21,10 +21,13 @@ use Illuminate\Notifications\Notifiable;
     'movement_interest',
     'exercise_ability',
     'health_update_reminders_enabled',
+    'health_update_reminder_interval_days',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
+    public const HEALTH_UPDATE_REMINDER_INTERVALS = [7, 14, 30];
+
     public const DEMO_ACCOUNT_EMAIL = 'test@example.com';
 
     public const FOOD_PATTERNS = [

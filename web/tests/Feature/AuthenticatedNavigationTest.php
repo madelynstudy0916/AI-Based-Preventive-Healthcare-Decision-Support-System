@@ -26,6 +26,7 @@ class AuthenticatedNavigationTest extends TestCase
             route('health-records.create'), route('health-records.index'),
             route('health-reports.index'), route('education.index'),
             route('education.show', $article), route('profile.preferences.edit'),
+            route('profile.settings.edit'),
             route('notifications.index'),
         ] as $url) {
             $response = $this->actingAs($user)->get($url)->assertOk();
@@ -38,7 +39,7 @@ class AuthenticatedNavigationTest extends TestCase
                 ->assertSee('method="POST" action="'.route('logout').'"', false)
                 ->assertSee('name="_token"', false)
                 ->assertSee('href="'.route('dashboard').'#assessment-history"', false)
-                ->assertSee('href="'.route('education.index').'#recommendations-heading"', false)
+                ->assertSee('href="'.route('recommendations.index').'"', false)
                 ->assertSee('href="'.route('health-reports.index').'#date-range-heading"', false)
                 ->assertDontSee('My profile')
                 ->assertDontSee('data-preview');

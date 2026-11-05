@@ -53,7 +53,7 @@
 
         @if (! $hasConfiguredPreferences)
             <aside class="notice" role="note">
-                You have not configured personalisation preferences yet. Update <a href="{{ route('profile.preferences.edit') }}">Settings / My Profile &amp; Preferences</a> for more tailored guidance. Dietary restrictions and exercise ability are self-reported preferences, not confirmed medical conditions.
+            You have not configured personalisation preferences yet. Update <a href="{{ route('profile.preferences.edit') }}">My Preferences</a> for more tailored guidance. Dietary restrictions and exercise ability are self-reported preferences, not confirmed medical conditions.
             </aside>
         @endif
 

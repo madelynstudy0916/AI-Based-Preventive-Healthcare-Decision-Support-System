@@ -3,37 +3,21 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My Profile &amp; Preferences | {{ config('app.name', 'Laravel') }}</title>
+    <title>My Preferences | {{ config('app.name', 'Laravel') }}</title>
     @include('layouts.partials.assets')
 </head>
-<body>
+<body class="carepulse-authenticated">
+<x-app-navigation />
 <main class="profile-preferences">
-    <x-app-navigation />
-
     <header class="page-header">
-        <div class="eyebrow">Account settings</div>
-        <h1>My Profile &amp; Preferences</h1>
+        <div class="eyebrow">Personal preferences</div>
+        <h1>My Preferences</h1>
         <p>Your answers are self-reported preferences that can help CarePulse prepare personalised education and support. They are not medical diagnoses.</p>
     </header>
 
     @if (session('status'))
         <p class="flash" role="status">{{ session('status') }}</p>
     @endif
-
-    <section class="profile-section panel" aria-labelledby="account-profile-heading">
-        <h2 id="account-profile-heading">Account Profile</h2>
-        <dl class="profile-details">
-            <div>
-                <dt>Name</dt>
-                <dd>{{ $user->name }}</dd>
-            </div>
-            <div>
-                <dt>Email</dt>
-                <dd>{{ $user->email }}</dd>
-            </div>
-        </dl>
-        <p class="field-help">Your email is used for signing in to CarePulse.</p>
-    </section>
 
     <aside class="notice" role="note">
         Food and activity preferences are used only to select published general education articles and general preventive recommendations in the current prototype.
@@ -129,101 +113,24 @@
                     >
                     <span>Health-update reminders</span>
                 </label>
-                <p id="reminder-description" class="field-help">Send an in-app reminder after {{ config('health_reminders.interval_days') }} days without a new saved health record. You can turn this off at any time.</p>
+                <p id="reminder-description" class="field-help">Send an in-app reminder after your selected number of days without a new saved health record. You can turn this off at any time.</p>
                 @error('health_update_reminders_enabled') <p class="field-error" id="health_update_reminders_enabled-error">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="form-field">
+                <label for="health_update_reminder_interval_days">Reminder interval</label>
+                <select id="health_update_reminder_interval_days" name="health_update_reminder_interval_days" aria-describedby="reminder-description">
+                    @foreach (\App\Models\User::HEALTH_UPDATE_REMINDER_INTERVALS as $days)
+                        <option value="{{ $days }}" @selected((int) old('health_update_reminder_interval_days', $user->health_update_reminder_interval_days ?? 30) === $days)>{{ $days }} days</option>
+                    @endforeach
+                </select>
+                @error('health_update_reminder_interval_days') <p class="field-error" id="health_update_reminder_interval_days-error">{{ $message }}</p> @enderror
             </div>
         </section>
 
         <button type="submit">Save preferences</button>
     </form>
 
-    <section class="email-section" aria-labelledby="email-heading">
-        <h2 id="email-heading">Change email address</h2>
-
-        <p>
-            Current email: <strong>{{ $user->email }}</strong>
-        </p>
-
-        <p class="muted">
-            First confirm your current CarePulse password.
-            This is the password you use to sign in to CarePulse,
-            not your email account password.
-            An incorrect password will prevent the email change.
-        </p>
-
-        <form method="POST" action="{{ route('profile.email.confirm-password') }}">
-            @csrf
-
-            <h3>Step 1: Confirm your password</h3>
-
-            <label for="email-change-password">Current CarePulse password</label>
-            <input
-                id="email-change-password"
-                name="password"
-                type="password"
-                required
-                autocomplete="current-password"
-                aria-describedby="password-description"
-            >
-
-            <p class="muted" id="password-description">
-                Confirmation unlocks email changes for five minutes.
-            </p>
-
-            @error('password', 'emailPassword')
-                <p class="error" role="alert">{{ $message }}</p>
-            @enderror
-
-            <button type="submit">
-                {{ $emailChangeUnlocked ? 'Confirm password again' : 'Confirm password' }}
-            </button>
-        </form>
-
-        <form method="POST" action="{{ route('profile.email.update') }}">
-            @csrf
-            @method('PUT')
-
-            <h3>Step 2: Enter your new email</h3>
-
-            @if ($emailChangeUnlocked)
-                <p class="flash" role="status">
-                    Password confirmed. You can now enter your new email address.
-                </p>
-            @else
-                <p class="muted">
-                    This section is locked. Confirm your password above to continue.
-                </p>
-            @endif
-
-            <label for="email">New email address</label>
-            <input
-                id="email"
-                name="email"
-                type="email"
-                value="{{ old('email', $user->email) }}"
-                maxlength="255"
-                required
-                autocomplete="email"
-                aria-describedby="email-description"
-                @disabled(! $emailChangeUnlocked)
-            >
-
-            @error('email', 'emailUpdate')
-                <p class="error" role="alert">{{ $message }}</p>
-            @enderror
-
-            <p class="muted" id="email-description">
-                Check the address carefully and use an inbox you can access.
-                After updating, you must verify the new address before
-                continuing to use CarePulse. Your health records and
-                preferences will stay with your account.
-            </p>
-
-            <button type="submit" @disabled(! $emailChangeUnlocked)>
-                Update email address
-            </button>
-        </form>
-    </section>
 </main>
 </body>
 </html>

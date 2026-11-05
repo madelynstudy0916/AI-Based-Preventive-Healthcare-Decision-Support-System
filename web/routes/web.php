@@ -14,6 +14,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\PredictionController;
 use App\Http\Controllers\ProfilePreferenceController;
+use App\Http\Controllers\ProfileSettingsController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsNotAdmin;
@@ -116,6 +117,22 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
 
     Route::put('/profile/preferences', [ProfilePreferenceController::class, 'update'])
         ->name('profile.preferences.update');
+
+    Route::get('/profile/settings', [ProfileSettingsController::class, 'edit'])
+        ->name('profile.settings.edit');
+
+    Route::post('/profile/email/confirm-password', [ProfileSettingsController::class, 'confirmEmailPassword'])
+        ->middleware('throttle:5,1')
+        ->name('profile.email.confirm-password');
+
+    Route::put('/profile/email', [ProfileSettingsController::class, 'updateEmail'])
+        ->middleware('throttle:5,1')
+        ->name('profile.email.update');
+
+    Route::put('/profile/settings/password', [ProfileSettingsController::class, 'updatePassword'])
+        ->middleware('throttle:5,1')
+        ->name('profile.settings.password.update');
+
     Route::get('/recommendations', [RecommendationController::class, 'index'])
         ->name('recommendations.index');
     Route::get('/notifications', [NotificationController::class, 'index'])

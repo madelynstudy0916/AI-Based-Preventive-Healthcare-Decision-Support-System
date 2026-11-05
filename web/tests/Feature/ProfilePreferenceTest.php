@@ -17,7 +17,7 @@ class ProfilePreferenceTest extends TestCase
         $this->actingAs($user)
             ->get(route('profile.preferences.edit'))
             ->assertOk()
-            ->assertSee('My Profile &amp; Preferences', false)
+            ->assertSee('My Preferences')
             ->assertSee($user->name)
             ->assertSee($user->email)
             ->assertSee('Primary health goal')
