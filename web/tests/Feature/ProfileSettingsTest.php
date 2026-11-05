@@ -1,0 +1,133 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class ProfileSettingsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_settings_and_preferences_have_separate_responsibilities(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('profile.settings.edit'))
+            ->assertOk()
+            ->assertSee('Account Settings')
+            ->assertSee('Account Information')
+            ->assertSee($user->email)
+            ->assertSee('Change Email Address')
+            ->assertSee('Change Password');
+
+        $this->actingAs($user)
+            ->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertSee('My Preferences')
+            ->assertSee('Recommendation Preferences')
+            ->assertSee('Reminder Preferences')
+            ->assertSee('Reminder interval')
+            ->assertDontSee('Change Email Address')
+            ->assertDontSee('Change Password')
+            ->assertDontSee('email-change-password');
+    }
+
+    public function test_guests_cannot_access_settings(): void
+    {
+        $this->get(route('profile.settings.edit'))
+            ->assertRedirect(route('login'));
+
+        $this->put(route('profile.settings.password.update'), [])
+            ->assertRedirect(route('login'));
+    }
+
+    public function test_admins_are_redirected_from_settings(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('profile.settings.edit'))
+            ->assertRedirect(route('admin.dashboard'))
+            ->assertSessionHas('status', 'That page is available to regular user accounts only.');
+    }
+
+    public function test_wrong_current_password_blocks_password_change(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('CurrentPass123!')]);
+
+        $this->actingAs($user)
+            ->from(route('profile.settings.edit'))
+            ->put(route('profile.settings.password.update'), [
+                'current_password' => 'WrongPass123!',
+                'password' => 'NewPass456!',
+                'password_confirmation' => 'NewPass456!',
+            ])
+            ->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHasErrors(['current_password'], null, 'passwordUpdate');
+
+        $this->assertTrue(Hash::check('CurrentPass123!', $user->fresh()->password));
+    }
+
+    public function test_valid_password_change_replaces_the_old_password(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('CurrentPass123!')]);
+
+        $this->actingAs($user)
+            ->put(route('profile.settings.password.update'), [
+                'current_password' => 'CurrentPass123!',
+                'password' => 'NewPass456!',
+                'password_confirmation' => 'NewPass456!',
+            ])
+            ->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHas('status', 'Your password has been changed.');
+
+        $this->assertTrue(Hash::check('NewPass456!', $user->fresh()->password));
+        $this->assertFalse(Hash::check('CurrentPass123!', $user->fresh()->password));
+
+        $this->post(route('logout'));
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'CurrentPass123!',
+        ])->assertSessionHasErrors('email');
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => 'NewPass456!',
+        ])->assertRedirect(route('home'));
+    }
+
+    public function test_weak_mismatched_and_reused_passwords_are_rejected(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('CurrentPass123!')]);
+        $this->actingAs($user);
+
+        $this->from(route('profile.settings.edit'))
+            ->put(route('profile.settings.password.update'), [
+                'current_password' => 'CurrentPass123!',
+                'password' => 'weak',
+                'password_confirmation' => 'weak',
+            ])->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHasErrors(['password'], null, 'passwordUpdate');
+
+        $this->from(route('profile.settings.edit'))
+            ->put(route('profile.settings.password.update'), [
+                'current_password' => 'CurrentPass123!',
+                'password' => 'NewPass456!',
+                'password_confirmation' => 'DifferentPass789!',
+            ])->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHasErrors(['password'], null, 'passwordUpdate');
+
+        $this->from(route('profile.settings.edit'))
+            ->put(route('profile.settings.password.update'), [
+                'current_password' => 'CurrentPass123!',
+                'password' => 'CurrentPass123!',
+                'password_confirmation' => 'CurrentPass123!',
+            ])->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHasErrors(['password'], null, 'passwordUpdate');
+    }
+}

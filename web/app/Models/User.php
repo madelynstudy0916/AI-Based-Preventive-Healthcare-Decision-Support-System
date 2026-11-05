@@ -15,14 +15,19 @@ use Illuminate\Notifications\Notifiable;
     'name',
     'email',
     'password',
+    'health_goal',
     'food_pattern',
+    'dietary_restrictions',
     'movement_interest',
+    'exercise_ability',
     'health_update_reminders_enabled',
     'health_update_reminder_interval_days',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
+    public const HEALTH_UPDATE_REMINDER_INTERVALS = [7, 14, 30];
+
     public const DEMO_ACCOUNT_EMAIL = 'test@example.com';
 
     public const FOOD_PATTERNS = [
@@ -31,6 +36,25 @@ class User extends Authenticatable implements MustVerifyEmail
         'vegetarian' => 'Vegetarian',
         'vegan' => 'Vegan',
         'pescatarian' => 'Pescatarian',
+    ];
+
+    public const HEALTH_GOALS = [
+        'no_preference' => 'No preference',
+        'maintain_general_health' => 'Maintain general health',
+        'improve_eating_habits' => 'Improve eating habits',
+        'increase_physical_activity' => 'Increase physical activity',
+        'weight_management' => 'Weight management',
+    ];
+
+    public const DIETARY_RESTRICTIONS = [
+        'none' => 'None',
+        'vegetarian' => 'Vegetarian',
+        'vegan' => 'Vegan',
+        'lactose_free' => 'Lactose-free',
+        'gluten_free' => 'Gluten-free',
+        'nut_avoidance' => 'Nut avoidance',
+        'seafood_avoidance' => 'Seafood avoidance',
+        'other' => 'Other',
     ];
 
     public const MOVEMENT_INTERESTS = [
@@ -42,7 +66,12 @@ class User extends Authenticatable implements MustVerifyEmail
         'gardening' => 'Gardening',
     ];
 
-    public const HEALTH_UPDATE_REMINDER_INTERVALS = [7, 14, 30];
+    public const EXERCISE_ABILITIES = [
+        'no_preference' => 'No preference',
+        'light_activity_only' => 'Light activity only',
+        'moderate_activity' => 'Moderate activity',
+        'comfortable_with_more_active_exercise' => 'Comfortable with more active exercise',
+    ];
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -57,8 +86,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'health_goal' => 'string',
             'food_pattern' => 'string',
+            'dietary_restrictions' => 'array',
             'movement_interest' => 'string',
+            'exercise_ability' => 'string',
             'health_update_reminders_enabled' => 'boolean',
             'health_update_reminder_interval_days' => 'integer',
         ];
@@ -72,6 +104,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function predictionResults(): HasMany
     {
         return $this->hasMany(PredictionResult::class);
+    }
+
+    public function recommendations(): HasMany
+    {
+        return $this->hasMany(Recommendation::class);
     }
 
     public function inAppNotifications(): HasMany

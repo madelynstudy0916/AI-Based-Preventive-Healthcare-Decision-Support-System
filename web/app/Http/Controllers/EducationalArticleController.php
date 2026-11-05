@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -74,6 +75,7 @@ class EducationalArticleController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $this->logTemporaryUploadDiagnostics($request);
         $uploadedAssets = [];
 
         try {
@@ -110,6 +112,7 @@ class EducationalArticleController extends Controller
 
     public function update(Request $request, EducationalArticle $article): RedirectResponse
     {
+        $this->logTemporaryUploadDiagnostics($request);
         $uploadedAssets = [];
 
         try {
@@ -257,6 +260,57 @@ class EducationalArticleController extends Controller
                 $fail('The uploaded file must contain a valid JPEG, PNG, or WebP image.');
             }
         };
+    }
+
+    private function logTemporaryUploadDiagnostics(Request $request): void
+    {
+        $files = [];
+
+        foreach (['cover_image', 'supporting_images'] as $field) {
+            $uploaded = $request->file($field);
+            $uploaded = is_array($uploaded) ? $uploaded : [$uploaded];
+
+            foreach ($uploaded as $index => $file) {
+                $key = is_int($index) && $field === 'supporting_images'
+                    ? "{$field}.{$index}"
+                    : $field;
+
+                if (! $file instanceof UploadedFile) {
+                    $files[$key] = ['received' => false];
+
+                    continue;
+                }
+
+                $path = $file->getPathname();
+                $files[$key] = [
+                    'received' => true,
+                    'error_code' => $file->getError(),
+                    'is_valid' => $file->isValid(),
+                    'size' => $file->getSize(),
+                    'temp_exists' => is_file($path),
+                    'temp_readable' => is_readable($path),
+                ];
+            }
+        }
+
+        $temporaryDirectory = sys_get_temp_dir();
+
+        Log::warning('Temporary education article upload diagnostics', [
+            'method' => $request->method(),
+            'content_length' => $request->server('CONTENT_LENGTH'),
+            'request_file_keys' => array_keys($request->allFiles()),
+            'raw_file_keys' => array_keys($_FILES),
+            'files' => $files,
+            'settings' => [
+                'file_uploads' => ini_get('file_uploads'),
+                'upload_max_filesize' => ini_get('upload_max_filesize'),
+                'post_max_size' => ini_get('post_max_size'),
+                'upload_tmp_dir' => ini_get('upload_tmp_dir') ?: null,
+            ],
+            'effective_temp_directory' => $temporaryDirectory,
+            'temp_exists' => is_dir($temporaryDirectory),
+            'temp_writable' => is_writable($temporaryDirectory),
+        ]);
     }
 
     /**

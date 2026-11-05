@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\CdcAssessment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PredictionResult extends Model
 {
@@ -50,6 +51,11 @@ class PredictionResult extends Model
     public function healthRecord(): BelongsTo
     {
         return $this->belongsTo(HealthRecord::class);
+    }
+
+    public function recommendations(): HasMany
+    {
+        return $this->hasMany(Recommendation::class);
     }
 
     public function hasTestOrDemoVersion(): bool

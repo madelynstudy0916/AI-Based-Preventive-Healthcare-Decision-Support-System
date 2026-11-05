@@ -133,7 +133,7 @@ class NewPasswordRequirementsTest extends TestCase
 
         $this->post(route('profile.email.confirm-password'), [
             'password' => 'legacy-password',
-        ])->assertRedirect(route('profile.preferences.edit'))
+        ])->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasNoErrors();
     }
 

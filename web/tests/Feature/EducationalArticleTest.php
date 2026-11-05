@@ -509,6 +509,48 @@ class EducationalArticleTest extends TestCase
         );
     }
 
+    public function test_cloudinary_timeout_rolls_back_new_article_and_cleans_uploaded_assets(): void
+    {
+        $uploadedCover = [
+            'url' => 'https://res.cloudinary.com/test/image/upload/cover-timeout.jpg',
+            'public_id' => 'carepulse/educational-articles/timeout/cover',
+        ];
+        $storage = Mockery::mock(CloudinaryImageStorage::class);
+        $storage->shouldReceive('upload')->once()->andReturn($uploadedCover);
+        $storage->shouldReceive('upload')
+            ->once()
+            ->andThrow(new \RuntimeException('Cloudinary request timed out.'));
+        $storage->shouldReceive('delete')
+            ->once()
+            ->with($uploadedCover['public_id']);
+        $this->app->instance(CloudinaryImageStorage::class, $storage);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->from(route('admin.articles.create'))
+            ->post(route('admin.articles.store'), [
+                'title' => 'Timed out article',
+                'summary' => 'An article whose image upload timed out.',
+                'body' => 'General educational content.',
+                'category' => 'diet',
+                'cover_image' => UploadedFile::fake()->image('cover.jpg'),
+                'cover_image_alt' => 'Cover image',
+                'supporting_images' => [
+                    0 => UploadedFile::fake()->image('supporting.jpg'),
+                ],
+                'supporting_image_alts' => [
+                    0 => 'Supporting image',
+                ],
+            ])
+            ->assertRedirect(route('admin.articles.create'))
+            ->assertSessionHasErrors('supporting_images.0');
+
+        $this->assertDatabaseMissing('educational_articles', [
+            'title' => 'Timed out article',
+        ]);
+    }
+
     public function test_article_form_prevents_repeat_submit_and_keeps_save_separate_from_publish(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

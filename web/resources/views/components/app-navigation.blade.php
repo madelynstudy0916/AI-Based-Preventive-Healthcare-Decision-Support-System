@@ -47,7 +47,7 @@
             'active' => request()->routeIs('education.*'),
             'items' => [
                 ['Health education', 'Browse educational articles', 'book', route('education.index')],
-                ['Personalised recommendations', 'Explore preference-matched education', 'heart', route('education.index').'#recommendations-heading'],
+                ['Personalised recommendations', 'View your personalised recommendations', 'heart', route('recommendations.index')],
             ],
         ],
         'reports' => [
@@ -149,8 +149,8 @@
             <span class="cp-account-copy"><strong id="cp-account-title">{{ $member->name }}</strong><span class="cp-notification-text">{{ $member->email }}</span></span>
         </div>
         <div class="cp-popover-divider"></div>
-        <a class="cp-popover-row" href="{{ route('profile.preferences.edit') }}">Settings</a>
-        <a class="cp-popover-row" href="{{ route('profile.preferences.edit').'#health-reminders-heading' }}">Reminder preferences</a>
+        <a class="cp-popover-row" href="{{ route('profile.settings.edit') }}">Settings</a>
+        <a class="cp-popover-row" href="{{ route('profile.preferences.edit').'#reminder-preferences-heading' }}">Reminder preferences</a>
         <div class="cp-popover-divider"></div>
         <form method="POST" action="{{ route('logout') }}">
             @csrf

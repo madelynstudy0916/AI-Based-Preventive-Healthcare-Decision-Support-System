@@ -128,6 +128,7 @@ class EmailVerificationTest extends TestCase
             'health-reports.index',
             'health-reports.pdf',
             'profile.preferences.edit',
+            'profile.settings.edit',
             'notifications.index',
             'education.index',
         ] as $name) {
@@ -370,11 +371,11 @@ class EmailVerificationTest extends TestCase
         $originalEmail = $user->email;
 
         $this->actingAs($user)
-            ->from(route('profile.preferences.edit'))
+            ->from(route('profile.settings.edit'))
             ->post(route('profile.email.confirm-password'), [
                 'password' => 'WrongPassword123!',
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasErrors(
                 ['password'],
                 null,
@@ -396,15 +397,15 @@ class EmailVerificationTest extends TestCase
             ->post(route('profile.email.confirm-password'), [
                 'password' => 'TestingOnly123!',
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasNoErrors();
 
         $this->actingAs($user)
-            ->from(route('profile.preferences.edit'))
+            ->from(route('profile.settings.edit'))
             ->put(route('profile.email.update'), [
                 'email' => strtoupper($otherUser->email),
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasErrors(
                 ['email'],
                 null,
@@ -426,14 +427,14 @@ class EmailVerificationTest extends TestCase
             ->post(route('profile.email.confirm-password'), [
                 'password' => 'TestingOnly123!',
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasNoErrors();
 
         $this->actingAs($user)
             ->put(route('profile.email.update'), [
                 'email' => '  '.strtoupper($user->email).'  ',
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHas('status');
 
         $this->assertSame($originalEmail, $user->fresh()->email);
@@ -460,7 +461,7 @@ class EmailVerificationTest extends TestCase
             ->post(route('profile.email.confirm-password'), [
                 'password' => 'TestingOnly123!',
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasNoErrors();
 
         $this->actingAs($user)
@@ -517,7 +518,7 @@ class EmailVerificationTest extends TestCase
             ->post(route('profile.email.confirm-password'), [
                 'password' => 'TestingOnly123!',
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasNoErrors();
 
         $this->actingAs($user)
@@ -549,13 +550,13 @@ class EmailVerificationTest extends TestCase
         $originalEmail = $user->email;
 
         $this->actingAs($user)
-            ->from(route('profile.preferences.edit'))
+            ->from(route('profile.settings.edit'))
             ->put(route('profile.email.update'), [
                 'email' => 'bypass@example.com',
                 'password' => 'TestingOnly123!',
                 'emailChangeUnlocked' => true,
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasErrors(['password'], null, 'emailPassword');
 
         $this->assertSame($originalEmail, $user->fresh()->email);
@@ -568,16 +569,16 @@ class EmailVerificationTest extends TestCase
         $user = $this->makeUser(verified: true);
 
         $this->actingAs($user)
-            ->get(route('profile.preferences.edit'))
+            ->get(route('profile.settings.edit'))
             ->assertOk()
             ->assertViewHas('emailChangeUnlocked', false);
 
         $this->post(route('profile.email.confirm-password'), [
             'password' => 'TestingOnly123!',
-        ])->assertRedirect(route('profile.preferences.edit'))
+        ])->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasNoErrors();
 
-        $this->get(route('profile.preferences.edit'))
+        $this->get(route('profile.settings.edit'))
             ->assertOk()
             ->assertViewHas('emailChangeUnlocked', true);
 
@@ -593,18 +594,18 @@ class EmailVerificationTest extends TestCase
         $this->actingAs($user)
             ->post(route('profile.email.confirm-password'), [
                 'password' => 'TestingOnly123!',
-            ])->assertRedirect(route('profile.preferences.edit'));
+            ])->assertRedirect(route('profile.settings.edit'));
 
         $this->travel(300)->seconds();
 
-        $this->from(route('profile.preferences.edit'))
+        $this->from(route('profile.settings.edit'))
             ->put(route('profile.email.update'), [
                 'email' => 'expired@example.com',
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasErrors(['password'], null, 'emailPassword');
 
-        $this->get(route('profile.preferences.edit'))
+        $this->get(route('profile.settings.edit'))
             ->assertOk()
             ->assertViewHas('emailChangeUnlocked', false);
 
@@ -620,20 +621,20 @@ class EmailVerificationTest extends TestCase
         $this->actingAs($user)
             ->post(route('profile.email.confirm-password'), [
                 'password' => 'TestingOnly123!',
-            ])->assertRedirect(route('profile.preferences.edit'));
+            ])->assertRedirect(route('profile.settings.edit'));
 
-        $this->from(route('profile.preferences.edit'))
+        $this->from(route('profile.settings.edit'))
             ->post(route('profile.email.confirm-password'), [
                 'password' => 'WrongPassword123!',
             ])
-            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasErrors(['password'], null, 'emailPassword');
 
         $this->put(route('profile.email.update'), [
             'email' => 'relocked@example.com',
         ])->assertSessionHasErrors(['password'], null, 'emailPassword');
 
-        $this->get(route('profile.preferences.edit'))
+        $this->get(route('profile.settings.edit'))
             ->assertOk()
             ->assertViewHas('emailChangeUnlocked', false);
 
@@ -647,7 +648,7 @@ class EmailVerificationTest extends TestCase
         $this->actingAs($user);
 
         for ($attempt = 0; $attempt < 5; $attempt++) {
-            $this->from(route('profile.preferences.edit'))
+            $this->from(route('profile.settings.edit'))
                 ->post(route('profile.email.confirm-password'), [
                     'password' => 'WrongPassword123!',
                 ])
@@ -658,7 +659,7 @@ class EmailVerificationTest extends TestCase
             'password' => 'TestingOnly123!',
         ])->assertStatus(429);
 
-        $this->get(route('profile.preferences.edit'))
+        $this->get(route('profile.settings.edit'))
             ->assertOk()
             ->assertViewHas('emailChangeUnlocked', false);
 
