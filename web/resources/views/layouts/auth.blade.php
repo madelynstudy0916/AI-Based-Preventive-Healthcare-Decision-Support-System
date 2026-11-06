@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>@yield('title', 'Account') | CarePulse</title>
+    <x-page-title :title="trim($__env->yieldContent('title', 'CarePulse'))" />
     @include('layouts.partials.assets')
 </head>
 <body>

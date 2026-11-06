@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Account Settings | {{ config('app.name', 'Laravel') }}</title>
+    <x-page-title title="Account Settings" />
     @include('layouts.partials.assets')
 </head>
 <body class="carepulse-authenticated">
@@ -206,122 +206,139 @@
                 @csrf
                 @method('PUT')
 
-                <div class="form-field">
-                    <label for="current_password">Current password</label>
-                    <div class="password-input-wrap">
-                        <input
-                            id="current_password"
-                            name="current_password"
-                            type="password"
-                            required
-                            autocomplete="current-password"
-                            @if ($errors->getBag('passwordUpdate')->has('current_password')) aria-invalid="true" @endif
-                        >
-                        <button
-                            class="password-visibility-toggle"
-                            type="button"
-                            aria-label="Show current password"
-                            data-password-visibility-label="current password"
-                            aria-controls="current_password"
-                            aria-pressed="false"
-                            data-password-visibility-toggle
-                        >
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                                <path class="password-eye-slash" d="m3 3 18 18"></path>
-                            </svg>
-                        </button>
-                    </div>
-                    @error('current_password', 'passwordUpdate')
-                        <span class="field-error" role="alert">{{ $message }}</span>
-                    @enderror
-                </div>
+                <div class="settings-flow">
+                    <div class="settings-step">
+                        <div class="settings-step-marker" aria-hidden="true">1</div>
+                        <div class="settings-step-content">
+                            <h3>Confirm your current password</h3>
+                            <p class="settings-step-description">This is the password you currently use to sign in to CarePulse.</p>
 
-                <div class="settings-password-grid">
-                    <div class="form-field">
-                        <label for="password">New password</label>
-                        <div class="password-input-wrap">
-                            <input
-                                id="password"
-                                name="password"
-                                type="password"
-                                required
-                                autocomplete="new-password"
-                                data-password-policy
-                                @if ($errors->getBag('passwordUpdate')->has('password')) aria-invalid="true" @endif
-                            >
-                            <button
-                                class="password-visibility-toggle"
-                                type="button"
-                                aria-label="Show new password"
-                                data-password-visibility-label="new password"
-                                aria-controls="password"
-                                aria-pressed="false"
-                                data-password-visibility-toggle
-                            >
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
-                                    <circle cx="12" cy="12" r="3"></circle>
-                                    <path class="password-eye-slash" d="m3 3 18 18"></path>
-                                </svg>
-                            </button>
-                        </div>
-                        @error('password', 'passwordUpdate')
-                            <span class="field-error" role="alert">{{ $message }}</span>
-                        @enderror
-
-                        <div class="password-policy settings-password-policy" data-password-checklist aria-label="Password requirements">
-                            <p class="password-policy-title">Password requirements</p>
-                            <div class="password-progress-track" role="progressbar" aria-label="Password requirements progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-password-progress>
-                                <div class="password-progress-fill" data-password-progress-fill></div>
+                            <div class="form-field">
+                                <label for="current_password">Current CarePulse password</label>
+                                <div class="password-input-wrap">
+                                    <input
+                                        id="current_password"
+                                        name="current_password"
+                                        type="password"
+                                        required
+                                        autocomplete="current-password"
+                                        @if ($errors->getBag('passwordUpdate')->has('current_password')) aria-invalid="true" @endif
+                                    >
+                                    <button
+                                        class="password-visibility-toggle"
+                                        type="button"
+                                        aria-label="Show current password"
+                                        data-password-visibility-label="current password"
+                                        aria-controls="current_password"
+                                        aria-pressed="false"
+                                        data-password-visibility-toggle
+                                    >
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
+                                            <path class="password-eye-slash" d="m3 3 18 18"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                                @error('current_password', 'passwordUpdate')
+                                    <span class="field-error" role="alert">{{ $message }}</span>
+                                @enderror
                             </div>
-                            <p class="password-progress-text" aria-live="polite" data-password-progress-text>0 of 5 requirements met — 0%</p>
-                            <ul class="password-requirements">
-                                <li data-password-requirement="length" data-met="false"><span class="password-requirement-icon" aria-hidden="true">✕</span><span>At least 8 characters</span><span class="password-requirement-status">Not met</span></li>
-                                <li data-password-requirement="lowercase" data-met="false"><span class="password-requirement-icon" aria-hidden="true">✕</span><span>One lowercase letter</span><span class="password-requirement-status">Not met</span></li>
-                                <li data-password-requirement="uppercase" data-met="false"><span class="password-requirement-icon" aria-hidden="true">✕</span><span>One uppercase letter</span><span class="password-requirement-status">Not met</span></li>
-                                <li data-password-requirement="number" data-met="false"><span class="password-requirement-icon" aria-hidden="true">✕</span><span>One number</span><span class="password-requirement-status">Not met</span></li>
-                                <li data-password-requirement="special" data-met="false"><span class="password-requirement-icon" aria-hidden="true">✕</span><span>One ASCII symbol</span><span class="password-requirement-status">Not met</span></li>
-                            </ul>
                         </div>
                     </div>
 
-                    <div class="form-field">
-                        <label for="password_confirmation">Confirm new password</label>
-                        <div class="password-input-wrap">
-                            <input
-                                id="password_confirmation"
-                                name="password_confirmation"
-                                type="password"
-                                required
-                                autocomplete="new-password"
-                                data-password-confirmation-for="password"
-                                data-password-mismatch-message-id="password-confirmation-mismatch"
-                                @if ($errors->getBag('passwordUpdate')->has('password')) aria-invalid="true" @endif
-                            >
-                            <button
-                                class="password-visibility-toggle"
-                                type="button"
-                                aria-label="Show confirm new password"
-                                data-password-visibility-label="confirm new password"
-                                aria-controls="password_confirmation"
-                                aria-pressed="false"
-                                data-password-visibility-toggle
-                            >
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
-                                    <circle cx="12" cy="12" r="3"></circle>
-                                    <path class="password-eye-slash" d="m3 3 18 18"></path>
-                                </svg>
-                            </button>
-                        </div>
-                        <p class="field-error password-confirmation-message" id="password-confirmation-mismatch" role="status" aria-live="polite" hidden>Your password confirmation does not match.</p>
-                    </div>
-                </div>
+                    <div class="settings-step">
+                        <div class="settings-step-marker" aria-hidden="true">2</div>
+                        <div class="settings-step-content">
+                            <h3>Create your new password</h3>
 
-                <div class="settings-form-actions">
-                    <button type="submit">Change password</button>
+                            <div class="settings-password-grid">
+                                <div class="form-field">
+                                    <label for="new_password">New password</label>
+                                    <div class="password-input-wrap">
+                                        <input
+                                            id="new_password"
+                                            name="password"
+                                            type="password"
+                                            required
+                                            autocomplete="new-password"
+                                            data-password-policy
+                                            @if ($errors->getBag('passwordUpdate')->has('password')) aria-invalid="true" @endif
+                                        >
+                                        <button
+                                            class="password-visibility-toggle"
+                                            type="button"
+                                            aria-label="Show new password"
+                                            data-password-visibility-label="new password"
+                                            aria-controls="new_password"
+                                            aria-pressed="false"
+                                            data-password-visibility-toggle
+                                        >
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                                                <circle cx="12" cy="12" r="3"></circle>
+                                                <path class="password-eye-slash" d="m3 3 18 18"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    @error('password', 'passwordUpdate')
+                                        <span class="field-error" role="alert">{{ $message }}</span>
+                                    @enderror
+                                </div>
+
+                                <div class="form-field">
+                                    <label for="password_confirmation">Confirm new password</label>
+                                    <div class="password-input-wrap">
+                                        <input
+                                            id="password_confirmation"
+                                            name="password_confirmation"
+                                            type="password"
+                                            required
+                                            autocomplete="new-password"
+                                            data-password-confirmation-for="new_password"
+                                            data-password-mismatch-message-id="password-confirmation-mismatch"
+                                            @if ($errors->getBag('passwordUpdate')->has('password')) aria-invalid="true" @endif
+                                        >
+                                        <button
+                                            class="password-visibility-toggle"
+                                            type="button"
+                                            aria-label="Show confirm new password"
+                                            data-password-visibility-label="confirm new password"
+                                            aria-controls="password_confirmation"
+                                            aria-pressed="false"
+                                            data-password-visibility-toggle
+                                        >
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"></path>
+                                                <circle cx="12" cy="12" r="3"></circle>
+                                                <path class="password-eye-slash" d="m3 3 18 18"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    <p class="field-error password-confirmation-message" id="password-confirmation-mismatch" role="status" aria-live="polite" hidden>Your password confirmation does not match.</p>
+                                </div>
+                            </div>
+
+                            <div class="password-policy settings-password-policy" data-password-checklist aria-label="Password requirements">
+                                <p class="password-policy-title">Password requirements</p>
+                                <div class="password-progress-track" role="progressbar" aria-label="Password requirements progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-password-progress>
+                                    <div class="password-progress-fill" data-password-progress-fill></div>
+                                </div>
+                                <p class="password-progress-text" aria-live="polite" data-password-progress-text>0 of 5 requirements met — 0%</p>
+                                <ul class="password-requirements">
+                                    <li data-password-requirement="length" data-met="false"><span class="password-requirement-icon" data-password-requirement-icon aria-hidden="true">✕</span><span>At least 8 characters</span><span class="password-requirement-status" data-password-requirement-status>Not met</span></li>
+                                    <li data-password-requirement="lowercase" data-met="false"><span class="password-requirement-icon" data-password-requirement-icon aria-hidden="true">✕</span><span>One lowercase letter</span><span class="password-requirement-status" data-password-requirement-status>Not met</span></li>
+                                    <li data-password-requirement="uppercase" data-met="false"><span class="password-requirement-icon" data-password-requirement-icon aria-hidden="true">✕</span><span>One uppercase letter</span><span class="password-requirement-status" data-password-requirement-status>Not met</span></li>
+                                    <li data-password-requirement="number" data-met="false"><span class="password-requirement-icon" data-password-requirement-icon aria-hidden="true">✕</span><span>One number</span><span class="password-requirement-status" data-password-requirement-status>Not met</span></li>
+                                    <li data-password-requirement="special" data-met="false"><span class="password-requirement-icon" data-password-requirement-icon aria-hidden="true">✕</span><span>One ASCII symbol</span><span class="password-requirement-status" data-password-requirement-status>Not met</span></li>
+                                </ul>
+                            </div>
+
+                            <div class="settings-form-actions">
+                                <button type="submit">Change password</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </form>
         </section>

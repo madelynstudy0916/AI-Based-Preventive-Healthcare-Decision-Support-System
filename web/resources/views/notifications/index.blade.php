@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Notifications | {{ config('app.name', 'Laravel') }}</title>
+    <x-page-title title="Notifications" />
     <style>
         * { box-sizing: border-box; }
         body { margin: 0; background: #f2f7f4; color: #18332d; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }

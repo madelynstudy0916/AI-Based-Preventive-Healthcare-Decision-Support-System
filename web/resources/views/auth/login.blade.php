@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Sign in')
+@section('title', 'Sign In')
 @section('auth-mode', 'login')
 
 @section('content')
