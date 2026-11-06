@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="@yield('description', 'CarePulse brings your health measurements, assessment history and education together.')">
-    <title>@yield('title', 'Your health, thoughtfully connected') | CarePulse</title>
+    <x-page-title :title="trim($__env->yieldContent('title', 'CarePulse'))" />
     @include('layouts.partials.assets')
 </head>
 <body class="carepulse-experience @yield('body-class') @hasSection('authenticated-navigation') carepulse-authenticated @endif">

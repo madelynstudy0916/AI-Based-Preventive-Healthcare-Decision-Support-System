@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Verify your email')
+@section('title', 'Verify Your Email')
 
 @section('content')
     <h1>Verify your email</h1>

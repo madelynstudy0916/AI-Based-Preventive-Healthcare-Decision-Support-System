@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Health report</title>
+    <x-page-title title="Health Reports" />
+    @include('layouts.partials.favicon')
     <style>
         body { color: #18332d; font-family: DejaVu Sans, sans-serif; font-size: 10px; }
         h1 { margin-bottom: 4px; font-size: 22px; }

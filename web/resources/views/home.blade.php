@@ -1,6 +1,6 @@
 @extends('layouts.experience')
 
-@section('title', 'Your home')
+@section('title', 'Your Home')
 @section('body-class', 'personal-home')
 @section('authenticated-navigation', 'true')
 

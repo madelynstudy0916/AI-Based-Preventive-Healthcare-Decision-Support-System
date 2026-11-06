@@ -1,6 +1,6 @@
 @extends('layouts.experience')
 
-@section('title', 'A little clarity. A healthier perspective.')
+@section('title', 'CarePulse')
 @section('body-class', 'landing-page')
 @section('description', 'Bring your health measurements, experimental assessments and health education together with CarePulse.')
 

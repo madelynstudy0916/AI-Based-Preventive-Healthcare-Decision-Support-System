@@ -488,7 +488,7 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .settings-locked-message { border: 1px solid var(--cp-border); background: var(--cp-page); color: var(--cp-muted); }
 .settings-success-icon { flex: 0 0 auto; font-weight: 850; }
 .settings-lock-icon { flex: 0 0 auto; font-size: 1rem; line-height: 1.45; }
-.settings-password-form { margin-top: var(--cp-space-6); }
+.settings-password-form { margin-top: 0; }
 .settings-password-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-6); }
 .settings-password-grid > .form-field { min-width: 0; }
 .profile-settings .password-input-wrap { position: relative; }

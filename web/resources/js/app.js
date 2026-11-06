@@ -262,8 +262,10 @@ const initializePasswordPolicies = (root) => root.querySelectorAll('[data-passwo
                 if (!(item instanceof HTMLElement)) return;
 
                 item.dataset.met = String(met);
-                item.querySelector('[data-password-requirement-icon]').textContent = met ? '✓' : '✕';
-                item.querySelector('[data-password-requirement-status]').textContent = met ? 'Met' : 'Not met';
+                const icon = item.querySelector('[data-password-requirement-icon]');
+                const status = item.querySelector('[data-password-requirement-status]');
+                if (icon) icon.textContent = met ? '✓' : '✕';
+                if (status) status.textContent = met ? 'Met' : 'Not met';
             });
         }
 

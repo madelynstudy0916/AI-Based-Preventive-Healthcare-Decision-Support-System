@@ -1,5 +1,5 @@
 @extends('layouts.experience')
-@section('title', 'Your existing care')
+@section('title', 'Your Existing Care')
 @section('authenticated-navigation', 'true')
 @section('navigation')<x-app-navigation />@endsection
 @section('content')

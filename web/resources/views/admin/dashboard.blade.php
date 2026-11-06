@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Admin Dashboard | {{ config('app.name', 'CarePulse') }}</title>
+    <x-page-title title="Admin Dashboard" />
     @include('layouts.partials.assets')
 </head>
 <body class="carepulse-authenticated carepulse-admin">

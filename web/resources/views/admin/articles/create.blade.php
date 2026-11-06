@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Create education article | {{ config('app.name', 'Laravel') }}</title>
+    <x-page-title title="Create Education Article" />
     @include('layouts.partials.assets')
 </head>
 <body class="carepulse-authenticated carepulse-admin">

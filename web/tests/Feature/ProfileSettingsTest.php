@@ -22,7 +22,11 @@ class ProfileSettingsTest extends TestCase
             ->assertSee('Account Information')
             ->assertSee($user->email)
             ->assertSee('Change Email Address')
-            ->assertSee('Change Password');
+            ->assertSee('Change Password')
+            ->assertSee('id="new_password"', false)
+            ->assertSee('data-password-checklist', false)
+            ->assertSee('data-password-requirement-icon', false)
+            ->assertSee('data-password-requirement-status', false);
 
         $this->actingAs($user)
             ->get(route('profile.preferences.edit'))
@@ -79,13 +83,13 @@ class ProfileSettingsTest extends TestCase
         $this->actingAs($user)
             ->put(route('profile.settings.password.update'), [
                 'current_password' => 'CurrentPass123!',
-                'password' => 'NewPass456!',
-                'password_confirmation' => 'NewPass456!',
+                'password' => 'Test123!',
+                'password_confirmation' => 'Test123!',
             ])
             ->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHas('status', 'Your password has been changed.');
 
-        $this->assertTrue(Hash::check('NewPass456!', $user->fresh()->password));
+        $this->assertTrue(Hash::check('Test123!', $user->fresh()->password));
         $this->assertFalse(Hash::check('CurrentPass123!', $user->fresh()->password));
 
         $this->post(route('logout'));
@@ -97,7 +101,7 @@ class ProfileSettingsTest extends TestCase
 
         $this->post(route('login.store'), [
             'email' => $user->email,
-            'password' => 'NewPass456!',
+            'password' => 'Test123!',
         ])->assertRedirect(route('home'));
     }
 

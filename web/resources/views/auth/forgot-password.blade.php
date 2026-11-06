@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Reset your password')
+@section('title', 'Reset Your Password')
 @section('auth-mode', 'forgot')
 
 @section('content')

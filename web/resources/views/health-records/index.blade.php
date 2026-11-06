@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>My health records | {{ config('app.name', 'Laravel') }}</title>
+    <x-page-title title="My Health" />
     <style>
         body { margin: 0; background: #f2f7f4; color: #18332d; font-family: system-ui, sans-serif; }
         main { width: min(100% - 32px, 900px); margin: 40px auto; }
