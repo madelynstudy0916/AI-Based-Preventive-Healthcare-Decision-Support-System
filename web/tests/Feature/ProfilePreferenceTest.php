@@ -30,6 +30,8 @@ class ProfilePreferenceTest extends TestCase
             ->assertSee('no_preference')
             ->assertSee('plant_forward')
             ->assertSee('pescatarian')
+            ->assertDontSee('id="dietary_restriction_vegetarian"', false)
+            ->assertDontSee('id="dietary_restriction_vegan"', false)
             ->assertSee('gardening')
             ->assertSee('7 days')
             ->assertSee('14 days')
@@ -39,7 +41,7 @@ class ProfilePreferenceTest extends TestCase
         $this->put(route('profile.preferences.update'), [
             'health_goal' => 'weight_management',
             'food_pattern' => 'vegan',
-            'dietary_restrictions' => ['vegetarian', 'lactose_free'],
+            'dietary_restrictions' => ['lactose_free', 'gluten_free'],
             'movement_interest' => 'cycling',
             'exercise_ability' => 'moderate_activity',
             'health_update_reminders_enabled' => '1',
@@ -48,7 +50,7 @@ class ProfilePreferenceTest extends TestCase
         $savedUser = $user->fresh();
         $this->assertSame('weight_management', $savedUser->health_goal);
         $this->assertSame('vegan', $savedUser->food_pattern);
-        $this->assertSame(['vegetarian', 'lactose_free'], $savedUser->dietary_restrictions);
+        $this->assertSame(['lactose_free', 'gluten_free'], $savedUser->dietary_restrictions);
         $this->assertSame('cycling', $savedUser->movement_interest);
         $this->assertSame('moderate_activity', $savedUser->exercise_ability);
         $this->assertTrue($savedUser->health_update_reminders_enabled);
@@ -61,11 +63,11 @@ class ProfilePreferenceTest extends TestCase
             ->assertSee('value="moderate_activity" selected', false);
 
         $this->assertMatchesRegularExpression(
-            '/id="dietary_restriction_vegetarian"[^>]*\bchecked\b/s',
+            '/id="dietary_restriction_lactose_free"[^>]*\bchecked\b/s',
             $response->getContent(),
         );
         $this->assertMatchesRegularExpression(
-            '/id="dietary_restriction_lactose_free"[^>]*\bchecked\b/s',
+            '/id="dietary_restriction_gluten_free"[^>]*\bchecked\b/s',
             $response->getContent(),
         );
     }
@@ -100,7 +102,7 @@ class ProfilePreferenceTest extends TestCase
         $user = User::factory()->create([
             'health_goal' => 'maintain_general_health',
             'food_pattern' => 'plant_forward',
-            'dietary_restrictions' => ['vegetarian'],
+            'dietary_restrictions' => ['lactose_free'],
             'movement_interest' => 'walking',
             'exercise_ability' => 'light_activity_only',
         ]);
@@ -110,7 +112,7 @@ class ProfilePreferenceTest extends TestCase
             ->put(route('profile.preferences.update'), [
                 'health_goal' => 'diagnosis',
                 'food_pattern' => 'medical_diet',
-                'dietary_restrictions' => ['vegetarian', 'unapproved_restriction'],
+                'dietary_restrictions' => ['lactose_free', 'unapproved_restriction'],
                 'movement_interest' => 'running',
                 'exercise_ability' => 'athlete',
             ])
@@ -126,7 +128,7 @@ class ProfilePreferenceTest extends TestCase
         $savedUser = $user->fresh();
         $this->assertSame('maintain_general_health', $savedUser->health_goal);
         $this->assertSame('plant_forward', $savedUser->food_pattern);
-        $this->assertSame(['vegetarian'], $savedUser->dietary_restrictions);
+        $this->assertSame(['lactose_free'], $savedUser->dietary_restrictions);
         $this->assertSame('walking', $savedUser->movement_interest);
         $this->assertSame('light_activity_only', $savedUser->exercise_ability);
     }
@@ -137,17 +139,87 @@ class ProfilePreferenceTest extends TestCase
 
         $this->actingAs($user)
             ->put(route('profile.preferences.update'), [
-                'dietary_restrictions' => ['none', 'vegan', 'gluten_free', 'vegan'],
+                'dietary_restrictions' => ['none', 'gluten_free', 'nut_avoidance', 'gluten_free'],
             ])
             ->assertRedirect(route('profile.preferences.edit'));
 
-        $this->assertSame(['vegan', 'gluten_free'], $user->fresh()->dietary_restrictions);
+        $this->assertSame(['gluten_free', 'nut_avoidance'], $user->fresh()->dietary_restrictions);
 
         $this->put(route('profile.preferences.update'), [
             'dietary_restrictions' => [],
         ])->assertRedirect(route('profile.preferences.edit'));
 
         $this->assertSame(['none'], $user->fresh()->dietary_restrictions);
+    }
+
+    public function test_food_patterns_are_separate_from_restrictions_and_other_is_saved_and_cleared(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('profile.preferences.edit'))
+            ->assertOk()
+            ->assertSee('value="no_preference"', false)
+            ->assertSee('value="plant_forward"', false)
+            ->assertSee('value="vegetarian"', false)
+            ->assertSee('value="vegan"', false)
+            ->assertSee('value="pescatarian"', false)
+            ->assertSee('Please specify')
+            ->assertDontSee('id="dietary_restriction_vegetarian"', false)
+            ->assertDontSee('id="dietary_restriction_vegan"', false);
+
+        $this->put(route('profile.preferences.update'), [
+            'food_pattern' => 'vegan',
+            'dietary_restrictions' => ['other', 'lactose_free'],
+            'dietary_restriction_other' => 'Egg avoidance',
+        ])->assertRedirect(route('profile.preferences.edit'));
+
+        $savedUser = $user->fresh();
+        $this->assertSame('vegan', $savedUser->food_pattern);
+        $this->assertSame(['other', 'lactose_free'], $savedUser->dietary_restrictions);
+        $this->assertSame('Egg avoidance', $savedUser->dietary_restriction_other);
+
+        $this->put(route('profile.preferences.update'), [
+            'dietary_restrictions' => ['gluten_free'],
+            'dietary_restriction_other' => 'This should be cleared',
+        ])->assertRedirect(route('profile.preferences.edit'));
+
+        $this->assertNull($user->fresh()->dietary_restriction_other);
+    }
+
+    public function test_other_restriction_requires_a_description(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from(route('profile.preferences.edit'))
+            ->put(route('profile.preferences.update'), [
+                'dietary_restrictions' => ['other'],
+                'dietary_restriction_other' => '   ',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'))
+            ->assertSessionHasErrors('dietary_restriction_other');
+
+        $this->assertNull($user->fresh()->dietary_restrictions);
+        $this->assertNull($user->fresh()->dietary_restriction_other);
+    }
+
+    public function test_legacy_restriction_codes_are_removed_on_next_save_without_changing_food_pattern(): void
+    {
+        $user = User::factory()->create([
+            'food_pattern' => 'pescatarian',
+            'dietary_restrictions' => ['vegan', 'gluten_free'],
+        ]);
+
+        $this->actingAs($user)
+            ->put(route('profile.preferences.update'), [
+                'movement_interest' => 'walking',
+            ])
+            ->assertRedirect(route('profile.preferences.edit'));
+
+        $savedUser = $user->fresh();
+        $this->assertSame('pescatarian', $savedUser->food_pattern);
+        $this->assertSame(['gluten_free'], $savedUser->dietary_restrictions);
     }
 
     public function test_user_can_enable_and_disable_health_update_reminders(): void

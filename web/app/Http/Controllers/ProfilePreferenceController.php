@@ -24,6 +24,12 @@ class ProfilePreferenceController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        if (is_string($request->input('dietary_restriction_other'))) {
+            $request->merge([
+                'dietary_restriction_other' => trim($request->input('dietary_restriction_other')),
+            ]);
+        }
+
         $validated = $request->validate([
             'health_goal' => [
                 'sometimes',
@@ -41,6 +47,18 @@ class ProfilePreferenceController extends Controller
             'dietary_restrictions.*' => [
                 'string',
                 Rule::in(array_keys(User::DIETARY_RESTRICTIONS)),
+            ],
+            'dietary_restriction_other' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::requiredIf(function () use ($request): bool {
+                    return in_array(
+                        'other',
+                        (array) $request->input('dietary_restrictions', []),
+                        true,
+                    );
+                }),
             ],
             'movement_interest' => [
                 'sometimes',
@@ -63,17 +81,28 @@ class ProfilePreferenceController extends Controller
             ],
         ]);
 
-        if (array_key_exists('dietary_restrictions', $validated)) {
-            $restrictions = array_values(array_unique($validated['dietary_restrictions']));
+        $restrictions = $validated['dietary_restrictions']
+            ?? $request->user()->dietary_restrictions
+            ?? ['none'];
+        $restrictions = is_array($restrictions) ? $restrictions : ['none'];
+        $restrictions = array_values(array_unique(array_filter(
+            $restrictions,
+            static fn (mixed $value): bool => is_string($value)
+                && array_key_exists($value, User::DIETARY_RESTRICTIONS),
+        )));
 
-            if (count($restrictions) === 0) {
-                $restrictions = ['none'];
-            } elseif (count($restrictions) > 1) {
-                $restrictions = array_values(array_diff($restrictions, ['none']));
-            }
-
-            $validated['dietary_restrictions'] = $restrictions;
+        if (count($restrictions) > 1) {
+            $restrictions = array_values(array_diff($restrictions, ['none']));
         }
+
+        if ($restrictions === []) {
+            $restrictions = ['none'];
+        }
+
+        $validated['dietary_restrictions'] = $restrictions;
+        $validated['dietary_restriction_other'] = in_array('other', $restrictions, true)
+            ? trim((string) ($validated['dietary_restriction_other'] ?? ''))
+            : null;
 
         $request->user()->update($validated);
 

@@ -379,6 +379,8 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .checkbox-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-2) var(--cp-space-6); margin-top: var(--cp-space-2); }
 .checkbox-option { display: flex; align-items: flex-start; gap: var(--cp-space-2); min-height: 2.75rem; padding: .5rem 0; color: var(--cp-text) !important; font-weight: 400; }
 .checkbox-option input { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin-top: .125rem; }
+.dietary-other-field { margin-top: var(--cp-space-3) !important; padding: var(--cp-space-4); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); background: var(--cp-page); }
+.dietary-other-field[hidden] { display: none; }
 .reminder-option { display: grid; gap: var(--cp-space-2); }
 .reminder-option .checkbox-option { padding: 0; }
 .reminder-option .field-help { margin: 0; }

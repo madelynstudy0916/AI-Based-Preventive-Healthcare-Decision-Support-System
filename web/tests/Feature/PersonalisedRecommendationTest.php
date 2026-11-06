@@ -79,6 +79,49 @@ class PersonalisedRecommendationTest extends TestCase
         $this->assertSame(0, Recommendation::where('user_id', $otherUser->id)->firstOrFail()->predictionResult->predicted_outcome);
     }
 
+    public function test_lower_and_higher_estimated_likelihoods_produce_different_safe_guidance(): void
+    {
+        $preferences = [
+            'health_goal' => 'improve_eating_habits',
+            'food_pattern' => 'vegetarian',
+            'dietary_restrictions' => ['none'],
+            'movement_interest' => 'walking',
+            'exercise_ability' => 'light_activity_only',
+        ];
+        $lowerUser = User::factory()->create($preferences);
+        $higherUser = User::factory()->create($preferences);
+        $this->createPrediction($lowerUser, 0);
+        $this->createPrediction($higherUser, 1);
+
+        $this->actingAs($lowerUser)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Lower estimated likelihood (0)')
+            ->assertSee('Continue sustainable prevention habits')
+            ->assertSee('your saved assessment contains the existing lower estimated-likelihood outcome')
+            ->assertDontSee('Consider follow-up for this estimated result')
+            ->assertDontSee('You have diabetes')
+            ->assertDontSee('You are diabetic')
+            ->assertDontSee('You will develop diabetes');
+
+        $this->actingAs($higherUser)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Higher estimated likelihood (1)')
+            ->assertSee('Consider follow-up for this estimated result')
+            ->assertSee('your saved assessment contains the existing higher estimated-likelihood outcome')
+            ->assertSee('Use plant-based protein choices')
+            ->assertSee('Keep activity gentle')
+            ->assertDontSee('Continue sustainable prevention habits')
+            ->assertDontSee('You have diabetes')
+            ->assertDontSee('You are diabetic')
+            ->assertDontSee('You will develop diabetes');
+
+        $lowerTitles = $this->recommendationTitles($lowerUser);
+        $higherTitles = $this->recommendationTitles($higherUser);
+        $this->assertNotSame($lowerTitles, $higherTitles);
+    }
+
     public function test_health_goal_and_food_preference_affect_applicable_recommendations_and_explanations(): void
     {
         $user = User::factory()->create([
@@ -99,6 +142,43 @@ class PersonalisedRecommendationTest extends TestCase
             ->assertSee('you selected Cycling as your preferred activity');
     }
 
+    public function test_food_pattern_remains_distinct_from_dietary_restrictions_in_recommendations(): void
+    {
+        $user = User::factory()->create([
+            'food_pattern' => 'vegan',
+            'dietary_restrictions' => ['none'],
+        ]);
+        $this->createPrediction($user, 0);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Use plant-based protein choices')
+            ->assertSee('you indicated a Vegan food preference');
+
+        $snapshot = Recommendation::firstOrFail()->preferences_snapshot;
+        $this->assertSame('vegan', $snapshot['food_pattern']);
+        $this->assertSame(['none'], $snapshot['dietary_restrictions']);
+    }
+
+    public function test_other_restriction_is_traced_without_affecting_recommendation_matching(): void
+    {
+        $user = User::factory()->create([
+            'dietary_restrictions' => ['other'],
+            'dietary_restriction_other' => 'Egg avoidance',
+        ]);
+        $this->createPrediction($user, 0);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('self-reported dietary preference/restriction, not medically verified information');
+
+        $snapshot = Recommendation::firstOrFail()->preferences_snapshot;
+        $this->assertSame(['other'], $snapshot['dietary_restrictions']);
+        $this->assertSame('Egg avoidance', $snapshot['dietary_restriction_other']);
+    }
+
     public function test_exercise_ability_changes_activity_recommendations(): void
     {
         $lightUser = User::factory()->create(['exercise_ability' => 'light_activity_only']);
@@ -115,6 +195,86 @@ class PersonalisedRecommendationTest extends TestCase
             ->get(route('recommendations.index'))
             ->assertSee('Try moderate everyday movement')
             ->assertDontSee('Keep activity gentle');
+    }
+
+    public function test_higher_estimated_likelihood_still_respects_dietary_restrictions(): void
+    {
+        $unsafeRule = RecommendationRule::create([
+            'name' => 'Unsafe higher-risk gluten example',
+            'category' => 'nutrition',
+            'conditions' => [
+                'predicted_outcome' => 1,
+                'dietary_restrictions_excludes' => ['gluten_free'],
+            ],
+            'recommendation_text' => 'Choose wheat bread regardless of the saved restriction.',
+            'priority' => 100,
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create([
+            'food_pattern' => 'vegetarian',
+            'dietary_restrictions' => ['gluten_free'],
+        ]);
+        $this->createPrediction($user, 1);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Consider follow-up for this estimated result')
+            ->assertSee('Use plant-based protein choices')
+            ->assertDontSee('Unsafe higher-risk gluten example')
+            ->assertDontSee('Choose wheat bread regardless of the saved restriction.');
+
+        $this->assertDatabaseMissing('recommendation_items', [
+            'recommendation_rule_id' => $unsafeRule->id,
+        ]);
+    }
+
+    public function test_general_activity_guidance_is_suppressed_when_specific_activity_guidance_matches(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'increase_physical_activity',
+            'movement_interest' => 'walking',
+            'exercise_ability' => 'light_activity_only',
+        ]);
+        $this->createPrediction($user, 0);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Build activity around your goal')
+            ->assertSee('Keep activity gentle')
+            ->assertDontSee('Choose movement that fits you');
+
+        $titles = $this->recommendationTitles($user);
+        $this->assertSame(2, count(array_intersect([
+            'Build activity around your goal',
+            'Keep activity gentle',
+        ], $titles)));
+    }
+
+    public function test_distinct_specific_nutrition_guidance_is_kept_for_multiple_needs(): void
+    {
+        RecommendationRule::create([
+            'name' => 'Avoid nuts in compatible meals',
+            'category' => 'nutrition',
+            'conditions' => ['dietary_restrictions_includes' => ['nut_avoidance']],
+            'recommendation_text' => 'Check ingredients and avoid nuts where your saved restriction requires it.',
+            'priority' => 25,
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create([
+            'food_pattern' => 'vegan',
+            'dietary_restrictions' => ['gluten_free', 'nut_avoidance'],
+        ]);
+        $this->createPrediction($user, 0);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Use plant-based protein choices')
+            ->assertSee('Choose naturally gluten-free staples')
+            ->assertSee('Avoid nuts in compatible meals')
+            ->assertDontSee('Build balanced everyday meals');
     }
 
     public function test_multiple_dietary_restrictions_exclude_incompatible_rules(): void
@@ -254,5 +414,19 @@ class PersonalisedRecommendationTest extends TestCase
             'predicted_outcome' => $outcome,
             'probability_of_outcome_1' => $outcome === 1 ? 0.73 : 0.24,
         ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function recommendationTitles(User $user): array
+    {
+        return Recommendation::query()
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->firstOrFail()
+            ->items()
+            ->pluck('title')
+            ->all();
     }
 }
