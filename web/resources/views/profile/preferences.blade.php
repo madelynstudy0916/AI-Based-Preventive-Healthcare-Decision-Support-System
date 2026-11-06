@@ -55,11 +55,13 @@
             @php
                 $selectedDietaryRestrictions = old('dietary_restrictions', $user->dietary_restrictions ?? ['none']);
                 $selectedDietaryRestrictions = is_array($selectedDietaryRestrictions) ? $selectedDietaryRestrictions : ['none'];
+                $selectedOtherRestriction = in_array('other', $selectedDietaryRestrictions, true);
             @endphp
-            <fieldset class="form-field checkbox-fieldset" @if ($errors->has('dietary_restrictions') || $errors->has('dietary_restrictions.*')) aria-invalid="true" @endif>
+            <fieldset class="form-field checkbox-fieldset" data-dietary-restrictions @if ($errors->has('dietary_restrictions') || $errors->has('dietary_restrictions.*')) aria-invalid="true" @endif>
                 <legend>Dietary restrictions</legend>
                 <p class="field-help">Choose any that apply.</p>
                 <div class="checkbox-list">
+                    <input type="hidden" name="dietary_restrictions[]" value="none">
                     @foreach ($dietaryRestrictions as $value => $label)
                         <label class="checkbox-option" for="dietary_restriction_{{ $value }}">
                             <input
@@ -75,6 +77,22 @@
                 </div>
                 @error('dietary_restrictions') <p class="field-error" id="dietary_restrictions-error">{{ $message }}</p> @enderror
                 @error('dietary_restrictions.*') <p class="field-error" id="dietary_restrictions-item-error">{{ $message }}</p> @enderror
+
+                <div class="form-field dietary-other-field" data-dietary-other-field @if (! $selectedOtherRestriction) hidden @endif>
+                    <label for="dietary_restriction_other">Please specify</label>
+                    <input
+                        id="dietary_restriction_other"
+                        name="dietary_restriction_other"
+                        type="text"
+                        value="{{ old('dietary_restriction_other', $user->dietary_restriction_other) }}"
+                        maxlength="255"
+                        aria-describedby="dietary-restriction-other-help"
+                        data-dietary-other-input
+                        @if ($errors->has('dietary_restriction_other')) aria-invalid="true" @endif
+                    >
+                    <span class="field-help" id="dietary-restriction-other-help">This is saved as a self-reported preference/restriction and is not interpreted as a medical condition.</span>
+                    @error('dietary_restriction_other') <p class="field-error" id="dietary_restriction_other-error">{{ $message }}</p> @enderror
+                </div>
             </fieldset>
 
             <div class="form-field">

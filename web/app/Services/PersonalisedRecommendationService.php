@@ -46,6 +46,7 @@ class PersonalisedRecommendationService
 
         $matchingRules = $rules
             ->filter(fn (RecommendationRule $rule): bool => $this->matches($rule, $prediction, $preferences))
+            ->pipe(fn (Collection $matchingRules): Collection => $this->suppressRedundantRules($matchingRules))
             ->values();
 
         return DB::transaction(function () use (
@@ -86,13 +87,17 @@ class PersonalisedRecommendationService
     }
 
     /**
-     * @return array{health_goal: string, food_pattern: string, dietary_restrictions: list<string>, movement_interest: string, exercise_ability: string}
+     * @return array{health_goal: string, food_pattern: string, dietary_restrictions: list<string>, dietary_restriction_other: ?string, movement_interest: string, exercise_ability: string}
      */
     public function preferenceSnapshot(User $user): array
     {
         $restrictions = $user->dietary_restrictions;
         $restrictions = is_array($restrictions) ? array_values(array_unique($restrictions)) : ['none'];
-        $restrictions = array_values(array_filter($restrictions, static fn (mixed $value): bool => is_string($value)));
+        $restrictions = array_values(array_filter(
+            $restrictions,
+            static fn (mixed $value): bool => is_string($value)
+                && array_key_exists($value, User::DIETARY_RESTRICTIONS),
+        ));
         $restrictions = $restrictions === [] ? ['none'] : $restrictions;
         if (count($restrictions) > 1) {
             $restrictions = array_values(array_diff($restrictions, ['none']));
@@ -103,6 +108,9 @@ class PersonalisedRecommendationService
             'health_goal' => $user->health_goal ?: 'no_preference',
             'food_pattern' => $user->food_pattern ?: 'no_preference',
             'dietary_restrictions' => $restrictions,
+            'dietary_restriction_other' => in_array('other', $restrictions, true)
+                ? $user->dietary_restriction_other
+                : null,
             'movement_interest' => $user->movement_interest ?: 'no_preference',
             'exercise_ability' => $user->exercise_ability ?: 'no_preference',
         ];
@@ -200,6 +208,31 @@ class PersonalisedRecommendationService
     }
 
     /**
+     * Remove a broad category fallback when a more specific rule in that same
+     * category already matched. Distinct specific rules remain available.
+     *
+     * @param  Collection<int, RecommendationRule>  $rules
+     * @return Collection<int, RecommendationRule>
+     */
+    private function suppressRedundantRules(Collection $rules): Collection
+    {
+        $categoriesWithSpecificRules = $rules
+            ->filter(fn (RecommendationRule $rule): bool => $this->ruleSpecificity($rule) > 0)
+            ->pluck('category')
+            ->unique();
+
+        return $rules->reject(function (RecommendationRule $rule) use ($categoriesWithSpecificRules): bool {
+            return $this->ruleSpecificity($rule) === 0
+                && $categoriesWithSpecificRules->contains($rule->category);
+        });
+    }
+
+    private function ruleSpecificity(RecommendationRule $rule): int
+    {
+        return count($rule->conditions ?? []);
+    }
+
+    /**
      * @param  array<string, mixed>  $preferences
      */
     private function explanation(RecommendationRule $rule, PredictionResult $prediction, array $preferences): string
@@ -237,6 +270,10 @@ class PersonalisedRecommendationService
 
         if ($preferences['dietary_restrictions'] !== ['none'] && $rule->category === 'nutrition') {
             $reasons[] = 'the guidance was checked against your self-reported dietary restrictions';
+
+            if (in_array('other', $preferences['dietary_restrictions'], true)) {
+                $reasons[] = 'any additional restriction detail is a self-reported dietary preference/restriction, not medically verified information';
+            }
         }
 
         if ($reasons === []) {

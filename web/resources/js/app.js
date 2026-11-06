@@ -211,6 +211,42 @@ const initializePasswordPolicies = (root) => root.querySelectorAll('[data-passwo
 
 initializePasswordPolicies(document);
 
+const initializeDietaryRestrictions = (root) => root.querySelectorAll('[data-dietary-restrictions]').forEach((group) => {
+    const inputs = [...group.querySelectorAll('input[type="checkbox"][name="dietary_restrictions[]"]')];
+    const noneInput = inputs.find((input) => input.value === 'none');
+    const otherInput = inputs.find((input) => input.value === 'other');
+    const otherField = group.querySelector('[data-dietary-other-field]');
+    const otherText = group.querySelector('[data-dietary-other-input]');
+
+    if (!(noneInput instanceof HTMLInputElement)) return;
+
+    const sync = (changedInput = null) => {
+        const actualRestrictions = inputs.filter((input) => input !== noneInput && input.checked);
+
+        if (changedInput === noneInput && noneInput.checked) {
+            actualRestrictions.forEach((input) => {
+                input.checked = false;
+            });
+        } else if (actualRestrictions.length > 0) {
+            noneInput.checked = false;
+        }
+
+        const otherSelected = otherInput instanceof HTMLInputElement && otherInput.checked;
+        if (otherField instanceof HTMLElement) {
+            otherField.hidden = !otherSelected;
+            otherField.setAttribute('aria-hidden', String(!otherSelected));
+        }
+        if (!otherSelected && otherText instanceof HTMLInputElement) {
+            otherText.value = '';
+        }
+    };
+
+    inputs.forEach((input) => input.addEventListener('change', () => sync(input)));
+    sync();
+});
+
+initializeDietaryRestrictions(document);
+
 const authPage = document.querySelector('[data-auth-page]');
 if (authPage instanceof HTMLElement) {
     const authModes = new Set(['login', 'register', 'forgot', 'reset']);

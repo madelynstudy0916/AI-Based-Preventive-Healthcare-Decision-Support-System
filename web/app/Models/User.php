@@ -18,6 +18,7 @@ use Illuminate\Notifications\Notifiable;
     'health_goal',
     'food_pattern',
     'dietary_restrictions',
+    'dietary_restriction_other',
     'movement_interest',
     'exercise_ability',
     'health_update_reminders_enabled',
@@ -48,8 +49,6 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public const DIETARY_RESTRICTIONS = [
         'none' => 'None',
-        'vegetarian' => 'Vegetarian',
-        'vegan' => 'Vegan',
         'lactose_free' => 'Lactose-free',
         'gluten_free' => 'Gluten-free',
         'nut_avoidance' => 'Nut avoidance',
@@ -89,6 +88,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'health_goal' => 'string',
             'food_pattern' => 'string',
             'dietary_restrictions' => 'array',
+            'dietary_restriction_other' => 'string',
             'movement_interest' => 'string',
             'exercise_ability' => 'string',
             'health_update_reminders_enabled' => 'boolean',

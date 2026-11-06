@@ -46,7 +46,7 @@
                 <span class="tag">Prototype support · not a diagnosis</span>
             </div>
             <p>Based on your latest assessment from <strong>{{ $prediction->assessment_date->format('j F Y') }}</strong>.</p>
-            <p><strong>Saved estimated result:</strong> {{ $prediction->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</p>
+            <p><strong>Saved estimated result:</strong> {{ $prediction->predicted_outcome === 1 ? 'Higher estimated likelihood (1)' : 'Lower estimated likelihood (0)' }}</p>
             <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($prediction->probability_of_outcome_1 * 100, 1) }}%</p>
             <p class="field-help">This page reuses the existing saved selected-model result. It does not calculate risk independently or create a new risk category.</p>
         </section>
