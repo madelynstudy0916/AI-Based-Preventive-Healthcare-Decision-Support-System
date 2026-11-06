@@ -121,6 +121,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
     Route::get('/profile/settings', [ProfileSettingsController::class, 'edit'])
         ->name('profile.settings.edit');
 
+    Route::patch('/profile/theme', [ProfileSettingsController::class, 'updateTheme'])
+        ->name('profile.theme.update');
+
     Route::post('/profile/email/confirm-password', [ProfileSettingsController::class, 'confirmEmailPassword'])
         ->middleware('throttle:5,1')
         ->name('profile.email.confirm-password');

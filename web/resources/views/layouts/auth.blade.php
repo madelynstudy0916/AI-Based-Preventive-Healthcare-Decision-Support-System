@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @hasSection('auth-mode') class="auth-page-shell" @endif>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ auth()->user()?->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE }}" @hasSection('auth-mode') class="auth-page-shell" @endif>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Account') | CarePulse</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('layouts.partials.assets')
 </head>
 <body>
     @hasSection('auth-mode')

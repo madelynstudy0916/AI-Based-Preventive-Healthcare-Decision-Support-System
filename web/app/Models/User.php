@@ -23,6 +23,7 @@ use Illuminate\Notifications\Notifiable;
     'exercise_ability',
     'health_update_reminders_enabled',
     'health_update_reminder_interval_days',
+    'theme_preference',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
@@ -30,6 +31,10 @@ class User extends Authenticatable implements MustVerifyEmail
     public const HEALTH_UPDATE_REMINDER_INTERVALS = [7, 14, 30];
 
     public const DEMO_ACCOUNT_EMAIL = 'test@example.com';
+
+    public const THEME_PREFERENCES = ['light', 'dark'];
+
+    public const DEFAULT_THEME_PREFERENCE = 'light';
 
     public const FOOD_PATTERNS = [
         'no_preference' => 'No preference',
@@ -93,6 +98,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'exercise_ability' => 'string',
             'health_update_reminders_enabled' => 'boolean',
             'health_update_reminder_interval_days' => 'integer',
+            'theme_preference' => 'string',
         ];
     }
 
