@@ -6,12 +6,14 @@ use App\Models\User;
 use App\Rules\NewPasswordRequirements;
 use App\Rules\UniqueNormalizedEmail;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
@@ -27,6 +29,22 @@ class ProfileSettingsController extends Controller
         return view('profile.settings', [
             'user' => $request->user(),
             'emailChangeUnlocked' => $this->emailChangeIsConfirmed($request),
+        ]);
+    }
+
+    public function updateTheme(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'theme' => ['bail', 'required', 'string', Rule::in(User::THEME_PREFERENCES)],
+        ]);
+
+        $request->user()->forceFill([
+            'theme_preference' => $validated['theme'],
+        ])->save();
+
+        return response()->json([
+            'message' => 'Appearance preference saved.',
+            'theme' => $request->user()->theme_preference,
         ]);
     }
 

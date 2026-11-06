@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ $user->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -43,13 +43,56 @@
             </dl>
         </section>
 
+        <section class="settings-card panel" aria-labelledby="appearance-heading" data-theme-picker data-theme-update-url="{{ route('profile.theme.update') }}" data-current-theme="{{ $user->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE }}">
+            <div class="settings-card-header">
+                <div>
+                    <div class="settings-card-eyebrow">Appearance</div>
+                    <h2 id="appearance-heading">Theme</h2>
+                </div>
+                <span class="settings-card-index" aria-hidden="true">02</span>
+            </div>
+            <p class="settings-card-description">Choose how CarePulse looks. Your choice applies immediately and is saved to your account.</p>
+
+            <fieldset class="theme-options" aria-describedby="theme-description" data-theme-options>
+                <legend class="sr-only">Choose a CarePulse theme</legend>
+                <p class="sr-only" id="theme-description">Select Light or Dark theme. The selected theme is saved automatically.</p>
+
+                <label class="theme-option" data-theme-option-card>
+                    <input type="radio" name="theme" value="light" @checked(($user->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE) === 'light') data-theme-option>
+                    <span class="theme-option-preview theme-option-preview-light" aria-hidden="true">
+                        <span class="theme-preview-toolbar"></span>
+                        <span class="theme-preview-panel"><span></span><span></span><span></span></span>
+                    </span>
+                    <span class="theme-option-copy">
+                        <span class="theme-option-title"><span aria-hidden="true">☀</span> Light</span>
+                        <span class="theme-option-description">Soft white with green accents</span>
+                    </span>
+                    <span class="theme-option-check" aria-hidden="true">✓</span>
+                </label>
+
+                <label class="theme-option" data-theme-option-card>
+                    <input type="radio" name="theme" value="dark" @checked(($user->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE) === 'dark') data-theme-option>
+                    <span class="theme-option-preview theme-option-preview-dark" aria-hidden="true">
+                        <span class="theme-preview-toolbar"></span>
+                        <span class="theme-preview-panel"><span></span><span></span><span></span></span>
+                    </span>
+                    <span class="theme-option-copy">
+                        <span class="theme-option-title"><span aria-hidden="true">☾</span> Dark</span>
+                        <span class="theme-option-description">Deep navy with lime accents</span>
+                    </span>
+                    <span class="theme-option-check" aria-hidden="true">✓</span>
+                </label>
+            </fieldset>
+            <p class="theme-feedback settings-theme-feedback" data-theme-feedback role="status" aria-live="polite" hidden></p>
+        </section>
+
         <section class="settings-card panel" aria-labelledby="email-heading">
             <div class="settings-card-header">
                 <div>
                     <div class="settings-card-eyebrow">Account access</div>
                     <h2 id="email-heading">Change Email Address</h2>
                 </div>
-                <span class="settings-card-index" aria-hidden="true">02</span>
+                <span class="settings-card-index" aria-hidden="true">03</span>
             </div>
             <p class="settings-card-description">Confirm your current password first. Your new address must be verified before you continue using CarePulse.</p>
 
@@ -155,7 +198,7 @@
                     <div class="settings-card-eyebrow">Sign-in security</div>
                     <h2 id="password-heading">Change Password</h2>
                 </div>
-                <span class="settings-card-index" aria-hidden="true">03</span>
+                <span class="settings-card-index" aria-hidden="true">04</span>
             </div>
             <p class="settings-card-description">Choose a strong password you do not use elsewhere. Your current password is required to make this change.</p>
 

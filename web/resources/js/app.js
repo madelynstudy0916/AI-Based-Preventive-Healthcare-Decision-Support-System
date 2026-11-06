@@ -2,6 +2,93 @@ import './navigation';
 import './assessment';
 import './admin-dashboard';
 
+const supportedThemes = new Set(['light', 'dark']);
+
+const syncThemePicker = (picker, theme) => {
+    picker.dataset.currentTheme = theme;
+    picker.querySelectorAll('[data-theme-option]').forEach((option) => {
+        if (!(option instanceof HTMLInputElement)) return;
+        option.checked = option.value === theme;
+        option.closest('[data-theme-option-card]')?.toggleAttribute('data-selected', option.checked);
+    });
+};
+
+const showThemeFeedback = (feedback, message, type) => {
+    if (!(feedback instanceof HTMLElement)) return;
+
+    feedback.hidden = !message;
+    feedback.textContent = message;
+    feedback.classList.toggle('is-error', type === 'error');
+    feedback.classList.toggle('is-success', type === 'success');
+    feedback.setAttribute('role', type === 'error' ? 'alert' : 'status');
+};
+
+const initializeThemePreference = (root) => root.querySelectorAll('[data-theme-picker]').forEach((picker) => {
+    if (!(picker instanceof HTMLElement) || picker.dataset.themeInitialized === 'true') return;
+    picker.dataset.themeInitialized = 'true';
+
+    const options = [...picker.querySelectorAll('[data-theme-option]')]
+        .filter((option) => option instanceof HTMLInputElement && supportedThemes.has(option.value));
+    const feedback = picker.querySelector('[data-theme-feedback]');
+    const updateUrl = picker.dataset.themeUpdateUrl;
+    const initialTheme = supportedThemes.has(document.documentElement.dataset.theme)
+        ? document.documentElement.dataset.theme
+        : 'light';
+
+    syncThemePicker(picker, initialTheme);
+    if (!(updateUrl && options.length)) return;
+
+    options.forEach((option) => option.addEventListener('change', async () => {
+        if (!option.checked || picker.dataset.themeSaving === 'true') return;
+
+        const previousTheme = picker.dataset.currentTheme || initialTheme;
+        const selectedTheme = option.value;
+        document.documentElement.dataset.theme = selectedTheme;
+        syncThemePicker(picker, selectedTheme);
+        picker.dataset.themeSaving = 'true';
+        picker.setAttribute('aria-busy', 'true');
+        options.forEach((themeOption) => { themeOption.disabled = true; });
+        showThemeFeedback(feedback, 'Saving appearance preference…', 'success');
+
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            const response = await fetch(updateUrl, {
+                method: 'PATCH',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}),
+                },
+                body: JSON.stringify({ theme: selectedTheme }),
+            });
+
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(payload.message || 'We could not save your appearance preference.');
+            }
+
+            const savedTheme = supportedThemes.has(payload.theme) ? payload.theme : selectedTheme;
+            document.documentElement.dataset.theme = savedTheme;
+            syncThemePicker(picker, savedTheme);
+            showThemeFeedback(feedback, payload.message || 'Appearance preference saved.', 'success');
+        } catch (error) {
+            document.documentElement.dataset.theme = previousTheme;
+            syncThemePicker(picker, previousTheme);
+            showThemeFeedback(feedback, error instanceof Error
+                ? `${error.message} Your previous theme has been restored.`
+                : 'We could not save your appearance preference. Your previous theme has been restored.', 'error');
+        } finally {
+            picker.dataset.themeSaving = 'false';
+            picker.removeAttribute('aria-busy');
+            options.forEach((themeOption) => { themeOption.disabled = false; });
+        }
+    }));
+});
+
+initializeThemePreference(document);
+
 // Reveal content once, with a fully visible fallback when motion or observers are unavailable.
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const revealElements = document.querySelectorAll('.carepulse-experience [data-reveal]');
