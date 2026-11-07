@@ -170,6 +170,19 @@
         @endif
 
         <div id="health-indicator-trends"></div>
+        @if ($healthMeasurementCharts)
+            <section class="charts" aria-labelledby="recorded-trends-heading">
+                <div>
+                    <h3 id="recorded-trends-heading">Health measurement trends</h3>
+                    <p class="panel-intro">These charts show only the measurements you recorded. CarePulse does not add alert bands, diagnostic cut-offs, or clinical interpretation.</p>
+                </div>
+                <div class="chart-grid">
+                    @foreach ($healthMeasurementCharts as $chart)
+                        @include('components.line-chart', ['chart' => $chart])
+                    @endforeach
+                </div>
+            </section>
+        @endif
         @if (! $hasMultipleMeasurementTimes)
             <p class="notice" id="risk-trends">At least two different measurement times in the selected range are needed to draw visual trends. Add another real assessment at a different time, or broaden the date filter. No sample data is added.</p>
         @else
@@ -215,7 +228,7 @@
                             $result = $record->predictionResults->first();
                         @endphp
                         <tr>
-                            <th scope="row">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i:s A') }} MYT</th>
+                            <th scope="row"><time datetime="{{ ($record->measured_at ?? $record->assessment_date)->format('c') }}">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i:s A') }} MYT</time></th>
                             <td>{{ $record->pregnancies ?? 'Not provided' }}</td>
                             <td>{{ $record->glucose ?? 'Not provided' }}</td>
                             <td>{{ $record->blood_pressure ?? 'Not provided' }}</td>

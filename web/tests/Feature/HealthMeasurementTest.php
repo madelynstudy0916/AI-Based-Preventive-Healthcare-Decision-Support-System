@@ -1,0 +1,231 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\HealthMeasurement;
+use App\Models\User;
+use App\Support\DisplayTime;
+use Tests\Concerns\UsesFreshInMemoryDatabase;
+use Tests\TestCase;
+
+class HealthMeasurementTest extends TestCase
+{
+    use UsesFreshInMemoryDatabase;
+
+    public function test_create_page_uses_measurement_options_instead_of_legacy_pima_fields(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('health-records.create'))
+            ->assertOk()
+            ->assertSee('Add health update')
+            ->assertSee('Record measurements that you already have')
+            ->assertSee('Blood glucose')
+            ->assertSee('Blood pressure')
+            ->assertSee('Weight')
+            ->assertSee('Heart rate')
+            ->assertDontSee('name="pregnancies"', false)
+            ->assertDontSee('name="glucose"', false)
+            ->assertDontSee('name="diabetes_pedigree_function"', false);
+    }
+
+    public function test_authenticated_user_can_create_all_supported_measurements_without_triggering_prediction(): void
+    {
+        $user = User::factory()->create();
+        $measuredAt = DisplayTime::localInput(now()->subHour());
+
+        $this->actingAs($user)->post(route('health-records.store'), [
+            'measurement_type' => 'blood_glucose',
+            'value_primary' => '6.2',
+            'measurement_context' => 'fasting',
+            'measured_at' => $measuredAt,
+            'notes' => 'Before breakfast',
+        ])->assertRedirect(route('health-records.index'));
+
+        $this->post(route('health-records.store'), [
+            'measurement_type' => 'blood_pressure',
+            'value_primary' => '120',
+            'value_secondary' => '80',
+            'measurement_context' => 'resting',
+            'measured_at' => $measuredAt,
+        ])->assertRedirect(route('health-records.index'));
+
+        $this->post(route('health-records.store'), [
+            'measurement_type' => 'weight',
+            'value_primary' => '70.5',
+            'measured_at' => $measuredAt,
+        ])->assertRedirect(route('health-records.index'));
+
+        $this->post(route('health-records.store'), [
+            'measurement_type' => 'heart_rate',
+            'value_primary' => '72',
+            'measurement_context' => 'resting',
+            'measured_at' => $measuredAt,
+        ])->assertRedirect(route('health-records.index'));
+
+        $this->assertDatabaseCount('health_measurements', 4);
+        $this->assertDatabaseHas('health_measurements', [
+            'user_id' => $user->id,
+            'measurement_type' => 'blood_glucose',
+            'value_primary' => '6.2000',
+            'value_secondary' => null,
+            'unit' => 'mmol/L',
+            'measurement_context' => 'fasting',
+            'meal_context' => null,
+        ]);
+        $this->assertDatabaseHas('health_measurements', [
+            'user_id' => $user->id,
+            'measurement_type' => 'blood_pressure',
+            'value_primary' => '120.0000',
+            'value_secondary' => '80.0000',
+            'unit' => 'mmHg',
+        ]);
+        $this->assertDatabaseHas('health_measurements', ['measurement_type' => 'weight', 'unit' => 'kg']);
+        $this->assertDatabaseHas('health_measurements', ['measurement_type' => 'heart_rate', 'unit' => 'bpm']);
+        $this->assertDatabaseCount('prediction_results', 0);
+    }
+
+    public function test_optional_meal_context_is_preserved_when_glucose_context_is_before_or_after_meal(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('health-records.store'), [
+            'measurement_type' => 'blood_glucose',
+            'value_primary' => 7.1,
+            'measurement_context' => 'after_meal',
+            'meal_context' => 'lunch',
+            'measured_at' => DisplayTime::localInput(now()->subDay()),
+        ])->assertRedirect(route('health-records.index'));
+
+        $this->assertDatabaseHas('health_measurements', [
+            'user_id' => $user->id,
+            'measurement_context' => 'after_meal',
+            'meal_context' => 'lunch',
+        ]);
+    }
+
+    public function test_invalid_measurement_type_numeric_input_and_incomplete_blood_pressure_are_rejected(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $this->post(route('health-records.store'), [
+            'measurement_type' => 'oxygen_saturation',
+            'value_primary' => 98,
+            'measured_at' => DisplayTime::localInput(now()),
+        ])->assertSessionHasErrors('measurement_type');
+
+        $this->post(route('health-records.store'), [
+            'measurement_type' => 'weight',
+            'value_primary' => 'not-a-number',
+            'measured_at' => DisplayTime::localInput(now()),
+        ])->assertSessionHasErrors('value_primary');
+
+        $this->post(route('health-records.store'), [
+            'measurement_type' => 'blood_pressure',
+            'value_primary' => 120,
+            'measured_at' => DisplayTime::localInput(now()),
+        ])->assertSessionHasErrors('value_secondary');
+
+        $this->assertDatabaseCount('health_measurements', 0);
+    }
+
+    public function test_measurement_history_filter_and_legacy_records_are_kept_separate(): void
+    {
+        $user = User::factory()->create();
+        $user->healthRecords()->create([
+            'assessment_date' => now()->subDays(2),
+            'glucose' => 120,
+            'blood_pressure' => 70,
+            'pregnancies' => 2,
+            'skin_thickness' => 20,
+            'insulin' => 80,
+            'bmi' => 25.5,
+            'diabetes_pedigree_function' => .5,
+            'age' => 35,
+        ]);
+        $user->healthMeasurements()->create($this->attributes('blood_glucose', 6.2));
+        $user->healthMeasurements()->create($this->attributes('heart_rate', 72, ['measurement_context' => 'resting']));
+
+        $this->actingAs($user)
+            ->get(route('health-records.index', ['measurement_type' => 'blood_glucose']))
+            ->assertOk()
+            ->assertSee('Recent measurements')
+            ->assertSee('6.20')
+            ->assertSee('Legacy health records')
+            ->assertSee('120')
+            ->assertDontSee('72.00 bpm');
+    }
+
+    public function test_measurements_are_private_and_only_the_owner_can_edit_or_delete(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $measurement = $owner->healthMeasurements()->create($this->attributes('weight', 70));
+
+        $this->actingAs($otherUser)
+            ->get(route('health-records.index'))
+            ->assertOk()
+            ->assertDontSee('70.00 kg');
+
+        $this->get(route('health-measurements.edit', $measurement))->assertNotFound();
+        $otherUpdate = $this->attributes('weight', 71);
+        $otherUpdate['measured_at'] = DisplayTime::localInput(now()->subHour());
+        $this->put(route('health-measurements.update', $measurement), $otherUpdate)->assertNotFound();
+        $this->delete(route('health-measurements.destroy', $measurement))->assertNotFound();
+        $this->assertDatabaseHas('health_measurements', ['id' => $measurement->id, 'value_primary' => '70.0000']);
+
+        $ownerUpdate = $this->attributes('weight', 71, ['notes' => 'Updated']);
+        $ownerUpdate['measured_at'] = DisplayTime::localInput(now()->subHour());
+        $this->actingAs($owner)
+            ->put(route('health-measurements.update', $measurement), $ownerUpdate)
+            ->assertRedirect(route('health-records.index'));
+
+        $this->assertDatabaseHas('health_measurements', ['id' => $measurement->id, 'value_primary' => '71.0000', 'notes' => 'Updated']);
+        $this->delete(route('health-measurements.destroy', $measurement))
+            ->assertRedirect(route('health-records.index'));
+        $this->assertDatabaseMissing('health_measurements', ['id' => $measurement->id]);
+    }
+
+    public function test_measurement_model_relationships_and_controlled_types_are_available(): void
+    {
+        $user = User::factory()->create();
+        $measurement = $user->healthMeasurements()->create($this->attributes('blood_pressure', 120, ['value_secondary' => 80]));
+
+        $this->assertTrue($measurement->user->is($user));
+        $this->assertTrue($user->healthMeasurements->contains($measurement));
+        $this->assertSame(['blood_glucose', 'blood_pressure', 'weight', 'heart_rate'], HealthMeasurement::TYPES);
+        $this->assertSame('120.00 / 80.00', $measurement->displayValue());
+    }
+
+    public function test_dashboard_adds_new_measurement_trends_without_replacing_legacy_trends(): void
+    {
+        $user = User::factory()->create();
+        $user->healthMeasurements()->create($this->attributes('blood_glucose', 6.2));
+        $user->healthMeasurements()->create($this->attributes('blood_glucose', 6.8, ['measured_at' => now()]));
+        $user->healthMeasurements()->create($this->attributes('blood_pressure', 120, ['value_secondary' => 80]));
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Health measurement trends')
+            ->assertSee('Blood glucose trend')
+            ->assertSee('Blood pressure trend')
+            ->assertSee('Systolic')
+            ->assertSee('Diastolic')
+            ->assertSee('does not add alert bands, diagnostic cut-offs, or clinical interpretation');
+    }
+
+    private function attributes(string $type, float $value, array $overrides = []): array
+    {
+        return array_merge([
+            'measurement_type' => $type,
+            'value_primary' => $value,
+            'value_secondary' => null,
+            'unit' => HealthMeasurement::UNITS[$type],
+            'measurement_context' => null,
+            'meal_context' => null,
+            'measured_at' => now()->subHour(),
+            'notes' => null,
+        ], $overrides);
+    }
+}

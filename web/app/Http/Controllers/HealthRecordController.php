@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\HealthMeasurement;
 use App\Services\ModelSelection;
 use App\Support\DisplayTime;
 use Illuminate\Http\RedirectResponse;
@@ -22,12 +23,28 @@ class HealthRecordController extends Controller
         'age',
     ];
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('health-records.create');
+        $measurementType = $request->query('type', $request->old('measurement_type'));
+
+        return view('health-records.create', [
+            'measurementType' => in_array($measurementType, HealthMeasurement::TYPES, true)
+                ? $measurementType
+                : null,
+            'measurement' => null,
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
+    {
+        if ($request->filled('measurement_type')) {
+            return app(HealthMeasurementController::class)->store($request);
+        }
+
+        return $this->storeLegacy($request);
+    }
+
+    private function storeLegacy(Request $request): RedirectResponse
     {
         $rules = array_fill_keys(self::FIELDS, ['nullable', 'numeric']);
         $rules['pregnancies'][] = 'integer';
@@ -92,6 +109,16 @@ class HealthRecordController extends Controller
     public function index(Request $request, ModelSelection $modelSelection): View
     {
         $user = $request->user();
+        $measurementType = $request->validate([
+            'measurement_type' => ['nullable', 'in:blood_glucose,blood_pressure,weight,heart_rate'],
+        ])['measurement_type'] ?? null;
+
+        $measurementQuery = $user->healthMeasurements()->latest('measured_at')->latest('id');
+        if ($measurementType !== null) {
+            $measurementQuery->where('measurement_type', $measurementType);
+        }
+
+        $measurements = $measurementQuery->paginate(20, ['*'], 'measurements_page')->withQueryString();
         $records = $user
             ->healthRecords()
             ->with([
@@ -101,6 +128,10 @@ class HealthRecordController extends Controller
             ->latest('assessment_date')
             ->paginate(20);
 
-        return view('health-records.index', ['records' => $records]);
+        return view('health-records.index', [
+            'records' => $records,
+            'measurements' => $measurements,
+            'measurementType' => $measurementType,
+        ]);
     }
 }

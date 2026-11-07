@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\HealthRecordController;
+use App\Http\Controllers\HealthMeasurementController;
 use App\Http\Controllers\HealthReportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ModelEvaluationController;
@@ -103,6 +104,18 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
 
     Route::post('/health-records', [HealthRecordController::class, 'store'])
         ->name('health-records.store');
+
+    Route::put('/health-measurements/{healthMeasurement}', [HealthMeasurementController::class, 'update'])
+        ->whereNumber('healthMeasurement')
+        ->name('health-measurements.update');
+
+    Route::delete('/health-measurements/{healthMeasurement}', [HealthMeasurementController::class, 'destroy'])
+        ->whereNumber('healthMeasurement')
+        ->name('health-measurements.destroy');
+
+    Route::get('/health-measurements/{healthMeasurement}/edit', [HealthMeasurementController::class, 'edit'])
+        ->whereNumber('healthMeasurement')
+        ->name('health-measurements.edit');
 
     Route::get('/health-records', [HealthRecordController::class, 'index'])
         ->name('health-records.index');
