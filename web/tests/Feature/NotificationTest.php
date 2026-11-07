@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\HealthUpdateReminderMail;
 use App\Models\HealthRecord;
+use App\Models\InAppNotification;
 use App\Models\PredictionResult;
 use App\Models\User;
 use App\Services\AssessmentNotificationService;
@@ -87,6 +88,42 @@ class NotificationTest extends TestCase
             ->assertOk()
             ->assertSee('0 unread notification(s)')
             ->assertSee('Read');
+    }
+
+    public function test_notification_filters_keep_the_new_today_section_in_sync(): void
+    {
+        $user = User::factory()->create();
+        Carbon::setTestNow(Carbon::parse('2026-11-07 12:00:00', 'UTC'));
+
+        try {
+            $todayUnread = $this->createNotification($user, 'today-unread', '2026-11-07 01:00:00');
+            $todayRead = $this->createNotification($user, 'today-read', '2026-11-07 02:00:00', true);
+            $yesterdayUnread = $this->createNotification($user, 'yesterday-unread', '2026-11-06 01:00:00');
+
+            $unreadResponse = $this->actingAs($user)
+                ->get(route('notifications.index', ['filter' => 'unread']))
+                ->assertViewHas('filter', 'unread')
+                ->assertViewHas('todayNotifications', fn ($items) => $items->contains('id', $todayUnread->id)
+                    && ! $items->contains('id', $todayRead->id));
+            $unreadResponse->assertViewHas('notifications', fn ($items) => $items->getCollection()->contains('id', $todayUnread->id)
+                && $items->getCollection()->contains('id', $yesterdayUnread->id)
+                && ! $items->getCollection()->contains('id', $todayRead->id));
+
+            $this->actingAs($user)
+                ->get(route('notifications.index', ['filter' => 'read']))
+                ->assertViewHas('filter', 'read')
+                ->assertViewHas('todayNotifications', fn ($items) => $items->contains('id', $todayRead->id)
+                    && ! $items->contains('id', $todayUnread->id));
+
+            $this->actingAs($user)
+                ->get(route('notifications.index', ['filter' => 'today']))
+                ->assertViewHas('filter', 'today')
+                ->assertViewHas('notifications', fn ($items) => $items->getCollection()->contains('id', $todayUnread->id)
+                    && $items->getCollection()->contains('id', $todayRead->id)
+                    && ! $items->getCollection()->contains('id', $yesterdayUnread->id));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_cdc_completion_notices_stay_generic_regardless_of_score_or_legacy_pima_gate(): void
@@ -228,5 +265,23 @@ class NotificationTest extends TestCase
                 ],
             ],
         ];
+    }
+
+    private function createNotification(User $user, string $key, string $createdAt, bool $read = false): InAppNotification
+    {
+        $notification = $user->inAppNotifications()->create([
+            'type' => 'test_notification',
+            'deduplication_key' => $key,
+            'title' => str($key)->headline(),
+            'message' => 'A notification for filter testing.',
+            'read_at' => $read ? now() : null,
+        ]);
+
+        $notification->forceFill([
+            'created_at' => Carbon::parse($createdAt, 'UTC'),
+            'updated_at' => Carbon::parse($createdAt, 'UTC'),
+        ])->save();
+
+        return $notification->fresh();
     }
 }
