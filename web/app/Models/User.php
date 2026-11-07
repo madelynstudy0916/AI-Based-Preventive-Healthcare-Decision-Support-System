@@ -107,6 +107,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(HealthRecord::class);
     }
 
+    public function healthMeasurements(): HasMany
+    {
+        return $this->hasMany(HealthMeasurement::class);
+    }
+
     public function predictionResults(): HasMany
     {
         return $this->hasMany(PredictionResult::class);
