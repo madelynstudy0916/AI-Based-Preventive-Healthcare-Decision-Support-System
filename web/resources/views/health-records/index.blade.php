@@ -108,7 +108,7 @@
                 <h2 id="legacy-records-heading">Legacy health records</h2>
                 <span class="muted">Previous assessment-compatible records</span>
             </div>
-            <p class="muted">Older Pima and assessment records remain available for prediction history, reports, and compatibility. They are kept separate from ongoing measurements.</p>
+            <p class="muted">These older Pima records were used by the previous assessment flow. They are retained for historical compatibility and are separate from current My Health measurements and Assessment inputs.</p>
             @forelse ($records as $record)
                 <article class="legacy-record">
                     <h3>{{ $record->predictionResults->isNotEmpty() ? 'Assessment' : 'Legacy health information update' }} · {{ \App\Support\DisplayTime::format($record->assessment_date) }}</h3>

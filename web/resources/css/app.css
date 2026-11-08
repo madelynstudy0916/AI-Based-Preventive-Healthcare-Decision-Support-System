@@ -410,6 +410,52 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .line-chart .grid-line { stroke: var(--cp-chart-grid) !important; }
 .line-chart .axis-line { stroke: var(--cp-chart-axis) !important; }
 
+.health-trends-note, .health-trends-panel, .health-latest-card, .health-trend-card, .health-trends-empty {
+    border: 1px solid var(--cp-border);
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface);
+    color: var(--cp-text);
+}
+.health-trends-note { margin: 1.5rem 0; border-left: .25rem solid var(--cp-brand-teal); padding: 1rem 1.25rem; background: var(--cp-info-bg); }
+.health-latest, .health-trends-panel { margin-top: 1.5rem; padding: 1.5rem; }
+.health-trends-section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+.health-latest-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.health-latest-card { min-width: 0; padding: 1rem; }
+.health-latest-card h3 { margin: 0; color: var(--cp-muted); font-size: .9rem; }
+.health-latest-value { margin: 1rem 0 .25rem; font-size: 1.5rem; font-weight: 750; overflow-wrap: anywhere; }
+.health-latest-value span, .health-latest-date { color: var(--cp-muted); font-size: .875rem; font-weight: 400; }
+.health-latest-date, .health-latest-missing { margin: .25rem 0 0; }
+.health-trends-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin: 1rem 0 1.5rem; padding: 1rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface-alt); }
+.health-trends-filter fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.health-trends-filter legend { margin-bottom: .5rem; font-weight: 700; }
+.health-trends-filter label { display: grid; gap: .35rem; color: var(--cp-text); font-size: .875rem; font-weight: 650; }
+.health-trends-filter input, .health-trends-filter select { min-height: 2.75rem; max-width: 100%; border: 1px solid var(--cp-input-border); border-radius: var(--cp-radius-control); padding: .5rem .75rem; background: var(--cp-surface); color: var(--cp-text); font: inherit; }
+.health-context-filter { min-width: 12rem; }
+.health-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.health-filter-actions button, .health-trends-empty .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; border: 0; border-radius: var(--cp-radius-control); padding: .625rem 1rem; background: var(--cp-primary); color: var(--cp-on-primary); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.health-filter-actions a { display: inline-flex; min-height: 2.75rem; align-items: center; }
+.health-filter-error { color: var(--cp-danger); font-size: .8rem; }
+.health-trends-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.health-trend-card { min-width: 0; padding: 1.25rem; }
+.health-trend-card h3 { margin: 0; font-size: 1.125rem; }
+.health-trend-description, .health-trend-empty { color: var(--cp-muted); font-size: .875rem; line-height: 1.5; }
+.health-trend-empty { margin-block: 1rem; padding: .75rem; background: var(--cp-surface-alt); }
+.health-trends-empty { margin: 1rem 0; padding: 1.25rem; }
+.health-trends-empty h3 { margin-top: 0; }
+.health-trend-card .line-chart { width: 100%; min-width: 31rem; }
+.health-trend-card .chart-scroll { width: 100%; }
+.health-trend-card .chart-data .table-wrap { max-width: 100%; overflow-x: auto; }
+.health-trend-card .chart-data table { min-width: 100%; }
+@media (max-width: 48rem) {
+    .health-latest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .health-trends-grid { grid-template-columns: minmax(0, 1fr); }
+    .health-latest, .health-trends-panel { padding: 1rem; }
+}
+@media (max-width: 24rem) {
+    .health-latest-grid { grid-template-columns: minmax(0, 1fr); }
+    .health-trends-filter fieldset { flex-direction: column; align-items: stretch; width: 100%; }
+}
+
 .cp-dialog {
     width: min(42rem, calc(100% - 2rem));
     max-height: min(85vh, 48rem);

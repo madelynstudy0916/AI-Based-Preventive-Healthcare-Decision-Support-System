@@ -6,6 +6,7 @@
     <x-page-header eyebrow="All 4 sections complete" title="Review your answers" description="Check your information before generating an experimental assessment. Editing a section retains your other answers. Results depend on the accuracy of the information you provide." />
     @if (isset($apiError))<x-alert type="error">{{ $apiError }}</x-alert>@endif
     @if ($errors->any())<x-alert type="error">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</x-alert>@endif
+    <p class="assessment-callout">These answers are a snapshot for this specific risk assessment and its prediction. They are separate from ongoing My Health measurements; adding or editing those measurements will not automatically update this assessment.</p>
     <p class="assessment-callout">Previous diabetes or prediabetes diagnosis: <strong>{{ $draft['inputs']['diagnosed'] === 'unknown' ? 'Not sure' : 'No' }}</strong>. This answer provides context and is not one of the ten model inputs.</p>
     <div class="assessment-review-grid">
         @foreach ($summary as $key => $section)

@@ -17,11 +17,11 @@
             'tag' => 'Health management',
             'headline' => 'A clearer picture of your health.',
             'small' => 'Keep records organised and review changes over time.',
-            'active' => request()->routeIs('health-records.*'),
+            'active' => request()->routeIs('health-records.*', 'health-trends'),
             'items' => [
                 ['Add health update', 'Record new measurements', 'plus', route('health-records.create')],
                 ['Health records', 'View your saved information', 'records', route('health-records.index')],
-                ['Health indicator trends', 'Review measurements over time', 'chart', route('dashboard').'#health-indicator-trends'],
+                ['Health indicator trends', 'Review measurements over time', 'chart', route('health-trends')],
             ],
         ],
         'assessments' => [

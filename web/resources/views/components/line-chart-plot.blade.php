@@ -35,7 +35,7 @@
         : array_values(array_unique([0, (int) floor(($dateCount - 1) / 2), $dateCount - 1]));
 @endphp
 
-@if ($hasValues)
+@if ($hasValues && ($chart['show_chart'] ?? true))
     <div class="chart-scroll" role="region" tabindex="0" aria-label="{{ $chart['title'] }} chart, horizontally scrollable">
         <svg
             class="line-chart"
@@ -76,13 +76,13 @@
                     }
                 @endphp
                 @if ($path !== '')
-                    <path d="{{ trim($path) }}" fill="none" stroke="{{ $series['color'] }}" stroke-width="3" @if ($series['dash'] !== '') stroke-dasharray="{{ $series['dash'] }}" @endif></path>
+                    <path data-series-index="{{ $loop->index }}" d="{{ trim($path) }}" fill="none" stroke="{{ ($chart['theme_series'] ?? false) ? 'var(--cp-chart-series-'.$loop->iteration.', '.$series['color'].')' : $series['color'] }}" stroke-width="3" @if ($series['dash'] !== '') stroke-dasharray="{{ $series['dash'] }}" @endif></path>
                     @foreach ($series['values'] as $index => $value)
                         @if (is_numeric($value))
                             @if ($series['marker'] === 'square')
-                                <rect x="{{ $xFor($index) - 4 }}" y="{{ $yFor((float) $value) - 4 }}" width="8" height="8" fill="white" stroke="{{ $series['color'] }}" stroke-width="2"></rect>
+                                <rect data-series-index="{{ $loop->parent->index }}" x="{{ $xFor($index) - 4 }}" y="{{ $yFor((float) $value) - 4 }}" width="8" height="8" fill="{{ ($chart['theme_series'] ?? false) ? 'var(--cp-surface)' : 'white' }}" stroke="{{ ($chart['theme_series'] ?? false) ? 'var(--cp-chart-series-'.$loop->parent->iteration.', '.$series['color'].')' : $series['color'] }}" stroke-width="2"></rect>
                             @else
-                                <circle cx="{{ $xFor($index) }}" cy="{{ $yFor((float) $value) }}" r="4" fill="white" stroke="{{ $series['color'] }}" stroke-width="2"></circle>
+                                <circle data-series-index="{{ $loop->parent->index }}" cx="{{ $xFor($index) }}" cy="{{ $yFor((float) $value) }}" r="4" fill="{{ ($chart['theme_series'] ?? false) ? 'var(--cp-surface)' : 'white' }}" stroke="{{ ($chart['theme_series'] ?? false) ? 'var(--cp-chart-series-'.$loop->parent->iteration.', '.$series['color'].')' : $series['color'] }}" stroke-width="2"></circle>
                             @endif
                         @endif
                     @endforeach
@@ -97,14 +97,14 @@
     @if (count($chart['series']) > 1)
         <div class="legend" aria-label="Chart series">
             @foreach ($chart['series'] as $series)
-                <span class="legend-item" style="color: {{ $series['color'] }}">
+                <span class="legend-item" style="color: {{ ($chart['theme_series'] ?? false) ? 'var(--cp-chart-series-'.$loop->iteration.', '.$series['color'].')' : $series['color'] }}">
                     <span class="legend-mark {{ $series['dash'] !== '' ? 'dashed' : '' }}" aria-hidden="true"></span>
                     <span>{{ $series['label'] }}</span>
                 </span>
             @endforeach
         </div>
     @endif
-@else
+@elseif (! $hasValues && ! ($chart['suppress_empty_message'] ?? false))
     <p class="muted">No non-missing values are available for this chart in the selected dates.</p>
 @endif
 
@@ -117,6 +117,9 @@
                 <th scope="col">Measurement date and time</th>
                 @foreach ($chart['series'] as $series)
                     <th scope="col">{{ $series['label'] }} ({{ $chart['unit'] }})</th>
+                @endforeach
+                @foreach ($chart['table_columns'] ?? [] as $label => $values)
+                    <th scope="col">{{ $label }}</th>
                 @endforeach
             </tr>
             </thead>
@@ -134,6 +137,9 @@
                                 Not available
                             @endif
                         </td>
+                    @endforeach
+                    @foreach ($chart['table_columns'] ?? [] as $values)
+                        <td>{{ $values[$index] ?? 'Not recorded' }}</td>
                     @endforeach
                 </tr>
             @endforeach

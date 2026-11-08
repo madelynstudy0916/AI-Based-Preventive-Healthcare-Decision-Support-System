@@ -6,8 +6,9 @@ use App\Http\Controllers\CdcModelEvaluationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EducationalArticleController;
 use App\Http\Controllers\EmailVerificationController;
-use App\Http\Controllers\HealthRecordController;
+use App\Http\Controllers\HealthIndicatorTrendController;
 use App\Http\Controllers\HealthMeasurementController;
+use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HealthReportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ModelEvaluationController;
@@ -74,6 +75,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
 
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
+
+    Route::get('/health-trends', HealthIndicatorTrendController::class)
+        ->name('health-trends');
 
     Route::get('/prediction', [PredictionController::class, 'create'])
         ->middleware('cache.headers:private;no_store;max_age=0')

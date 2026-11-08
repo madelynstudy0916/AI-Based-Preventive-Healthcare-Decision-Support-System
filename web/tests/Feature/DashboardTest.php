@@ -129,10 +129,10 @@ class DashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Glucose over assessment dates')
-            ->assertSee('06-12 10:00')
-            ->assertSee('06-12 14:30')
-            ->assertSee('2026-06-12 10:00')
-            ->assertSee('2026-06-12 14:30')
+            ->assertSee('06-12 18:00')
+            ->assertSee('06-12 22:30')
+            ->assertSee('2026-06-12 18:00')
+            ->assertSee('2026-06-12 22:30')
             ->assertDontSee('At least two different measurement times');
     }
 
