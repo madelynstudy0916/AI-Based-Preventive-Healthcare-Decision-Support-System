@@ -18,7 +18,7 @@ class HealthMeasurementTest extends TestCase
             ->get(route('health-records.create'))
             ->assertOk()
             ->assertSee('Add health update')
-            ->assertSee('Record measurements that you already have')
+            ->assertSee('My Health keeps measurements you record over time')
             ->assertSee('Blood glucose')
             ->assertSee('Blood pressure')
             ->assertSee('Weight')
@@ -197,7 +197,7 @@ class HealthMeasurementTest extends TestCase
         $this->assertSame('120.00 / 80.00', $measurement->displayValue());
     }
 
-    public function test_dashboard_adds_new_measurement_trends_without_replacing_legacy_trends(): void
+    public function test_dashboard_shows_a_compact_summary_and_links_to_health_measurement_trends(): void
     {
         $user = User::factory()->create();
         $user->healthMeasurements()->create($this->attributes('blood_glucose', 6.2));
@@ -207,12 +207,19 @@ class HealthMeasurementTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Health measurement trends')
-            ->assertSee('Blood glucose trend')
-            ->assertSee('Blood pressure trend')
+            ->assertSee('Latest Health Measurements')
+            ->assertSee('View health trends')
+            ->assertSee('href="'.route('health-trends').'"', false)
+            ->assertDontSee('Blood Glucose Trend')
+            ->assertDontSee('View data table for Blood Glucose Trend');
+
+        $this->get(route('health-trends'))
+            ->assertOk()
+            ->assertSee('Blood Glucose Trend')
+            ->assertSee('Blood Pressure Trend')
             ->assertSee('Systolic')
             ->assertSee('Diastolic')
-            ->assertSee('does not add alert bands, diagnostic cut-offs, or clinical interpretation');
+            ->assertSee('does not diagnose conditions');
     }
 
     private function attributes(string $type, float $value, array $overrides = []): array

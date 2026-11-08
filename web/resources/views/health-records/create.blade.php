@@ -43,7 +43,7 @@
     <main>
         <p class="muted">My Health</p>
         <h1>{{ $measurement ? 'Edit health measurement' : 'Add health update' }}</h1>
-        <p class="intro">Record measurements that you already have. You do not need to perform a new test for CarePulse. You may leave any field blank when it is not available; no new laboratory tests or prediction assessment are required.</p>
+        <p class="intro">My Health keeps measurements you record over time for personal history and trend monitoring. It is separate from Assessment and does not automatically run a prediction. Record only measurements you already have; you do not need to perform new tests for CarePulse.</p>
 
         @if (session('status'))
             <p class="flash" role="status">{{ session('status') }}</p>

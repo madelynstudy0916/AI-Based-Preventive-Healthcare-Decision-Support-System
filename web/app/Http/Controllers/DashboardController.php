@@ -28,6 +28,12 @@ class DashboardController extends Controller
             ->latest('id')
             ->first();
 
+        $latestHealthMeasurements = collect(HealthMeasurement::TYPES)
+            ->mapWithKeys(fn (string $type): array => [
+                $type => $user->healthMeasurements()->where('measurement_type', $type)
+                    ->orderByDesc('measured_at')->orderByDesc('id')->first(),
+            ]);
+
         $historyQuery = $user->healthRecords()
             ->with([
                 'predictionResults' => fn ($query) => $query
@@ -52,62 +58,6 @@ class DashboardController extends Controller
             ->orderByRaw('COALESCE(measured_at, assessment_date)')
             ->orderBy('id')
             ->get();
-
-        $healthMeasurementsQuery = $user->healthMeasurements()
-            ->orderBy('measured_at')
-            ->orderBy('id');
-        if (! empty($filters['start_date'])) {
-            $healthMeasurementsQuery->where('measured_at', '>=', DisplayTime::localDayStartUtc($filters['start_date']));
-        }
-        if (! empty($filters['end_date'])) {
-            $healthMeasurementsQuery->where('measured_at', '<', DisplayTime::localDayEndExclusiveUtc($filters['end_date']));
-        }
-        $healthMeasurements = $healthMeasurementsQuery->get();
-        $healthMeasurementCharts = collect(HealthMeasurement::TYPES)
-            ->map(function (string $type) use ($healthMeasurements): ?array {
-                $measurements = $healthMeasurements->where('measurement_type', $type)->values();
-                if ($measurements->isEmpty()) {
-                    return null;
-                }
-
-                $dates = $measurements->map(fn (HealthMeasurement $measurement) => $measurement->measured_at->format('Y-m-d\TH:i:sP'))->all();
-                $label = HealthMeasurement::LABELS[$type];
-
-                return match ($type) {
-                    'blood_pressure' => [
-                        'title' => 'Blood pressure trend',
-                        'description' => 'Your recorded systolic and diastolic values over time. Values are shown as recorded and are not interpreted clinically.',
-                        'axis_label' => 'Blood pressure (mmHg)',
-                        'unit' => 'mmHg',
-                        'dates' => $dates,
-                        'series' => [
-                            ['label' => 'Systolic', 'values' => $measurements->pluck('value_primary')->map(fn ($value) => (float) $value)->all(), 'color' => '#00804C', 'dash' => '', 'marker' => 'circle'],
-                            ['label' => 'Diastolic', 'values' => $measurements->pluck('value_secondary')->map(fn ($value) => $value === null ? null : (float) $value)->all(), 'color' => '#1E488F', 'dash' => '6 4', 'marker' => 'square'],
-                        ],
-                    ],
-                    default => [
-                        'title' => "{$label} trend",
-                        'description' => "Your recorded {$label} values over time. Values are shown as recorded and are not interpreted clinically.",
-                        'axis_label' => "{$label} (".HealthMeasurement::UNITS[$type].')',
-                        'unit' => HealthMeasurement::UNITS[$type],
-                        'dates' => $dates,
-                        'series' => [[
-                            'label' => $label,
-                            'values' => $measurements->pluck('value_primary')->map(fn ($value) => (float) $value)->all(),
-                            'color' => match ($type) {
-                                'blood_glucose' => '#00804C',
-                                'weight' => '#7046A0',
-                                'heart_rate' => '#A34524',
-                            },
-                            'dash' => '',
-                            'marker' => 'circle',
-                        ]],
-                    ],
-                };
-            })
-            ->filter()
-            ->values()
-            ->all();
 
         $legacyVersion = $history->flatMap->predictionResults
             ->where('model_name', $selectedModel)->last()?->model_version;
@@ -153,8 +103,8 @@ class DashboardController extends Controller
             [
                 'title' => 'BMI over assessment dates',
                 'description' => 'Separate line chart of body mass index measurements in kilograms per square metre.',
-                'axis_label' => 'BMI (kg/m²)',
-                'unit' => 'kg/m²',
+                'axis_label' => 'BMI (kg/mÂ²)',
+                'unit' => 'kg/mÂ²',
                 'dates' => $dates,
                 'series' => [[
                     'label' => 'BMI',
@@ -200,11 +150,11 @@ class DashboardController extends Controller
         return view('dashboard', [
             'user' => $user,
             'latestRecord' => $latestRecord,
+            'latestHealthMeasurements' => $latestHealthMeasurements,
             'history' => $history,
             'historyRows' => $historyRows,
             'hasMultipleMeasurementTimes' => $hasMultipleMeasurementTimes,
             'measurementCharts' => $measurementCharts,
-            'healthMeasurementCharts' => $healthMeasurementCharts,
             'predictionChart' => $predictionChart,
             'latestCdcAssessment' => $user->predictionResults()->where('model_name', CdcAssessment::MODEL)
                 ->whereHas('healthRecord', fn ($query) => $query->where('user_id', $user->id))

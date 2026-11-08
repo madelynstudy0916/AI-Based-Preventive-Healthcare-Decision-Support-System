@@ -66,6 +66,10 @@
         .legend-mark.dashed { border-top-style: dashed; }
         .empty { margin-top: 22px; padding: 26px; }
         .notice { margin-top: 18px; border-left: 4px solid #52846d; padding: 12px 15px; background: #e9f3ed; color: #40564f; font-size: .88rem; }
+        .health-measurements-overview { margin-top: 22px; padding: 18px; border: 1px solid var(--cp-border); border-radius: 15px; background: var(--cp-surface); color: var(--cp-text); }
+        .health-measurements-overview .cards { margin-top: 14px; }
+        .health-measurements-overview .card { border-color: var(--cp-border); background: var(--cp-surface); color: var(--cp-text); }
+        .health-measurements-overview .card h2, .health-measurements-overview .unit { color: var(--cp-muted); }
         .error { color: #a33f3f; font-size: .82rem; }
         @media (max-width: 600px) { main { padding-top: 24px; } .panel { padding: 16px; } }
     </style>
@@ -83,6 +87,29 @@
         </div>
         <a class="button-link" href="{{ route('prediction.create') }}">Enter a new assessment</a>
     </header>
+
+    <section class="health-measurements-overview" aria-labelledby="dashboard-health-heading">
+        <div class="section-heading">
+            <h2 id="dashboard-health-heading">Latest Health Measurements</h2>
+            <a class="button-link" href="{{ route('health-trends') }}">View health trends</a>
+        </div>
+        <div class="cards">
+            @foreach (\App\Models\HealthMeasurement::TYPES as $type)
+                @php
+                    $measurement = $latestHealthMeasurements[$type];
+                @endphp
+                <article class="card">
+                    <h2>{{ \App\Models\HealthMeasurement::LABELS[$type] }}</h2>
+                    @if ($measurement)
+                        <div class="metric">{{ $measurement->displayValue() }}</div>
+                        <div class="unit">{{ $measurement->unit }} · {{ \App\Support\DisplayTime::format($measurement->measured_at, 'j M Y, g:i A') }} MYT</div>
+                    @else
+                        <div class="unit">No measurement yet</div>
+                    @endif
+                </article>
+            @endforeach
+        </div>
+    </section>
 
     <div id="latest-assessment-result"></div>
     @if ($latestCdcAssessment)
@@ -169,20 +196,6 @@
             <p class="empty">No assessments were found in this date range.</p>
         @endif
 
-        <div id="health-indicator-trends"></div>
-        @if ($healthMeasurementCharts)
-            <section class="charts" aria-labelledby="recorded-trends-heading">
-                <div>
-                    <h3 id="recorded-trends-heading">Health measurement trends</h3>
-                    <p class="panel-intro">These charts show only the measurements you recorded. CarePulse does not add alert bands, diagnostic cut-offs, or clinical interpretation.</p>
-                </div>
-                <div class="chart-grid">
-                    @foreach ($healthMeasurementCharts as $chart)
-                        @include('components.line-chart', ['chart' => $chart])
-                    @endforeach
-                </div>
-            </section>
-        @endif
         @if (! $hasMultipleMeasurementTimes)
             <p class="notice" id="risk-trends">At least two different measurement times in the selected range are needed to draw visual trends. Add another real assessment at a different time, or broaden the date filter. No sample data is added.</p>
         @else

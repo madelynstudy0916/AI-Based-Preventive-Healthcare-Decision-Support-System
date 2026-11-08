@@ -24,6 +24,7 @@ class AuthenticatedNavigationTest extends TestCase
         foreach ([
             route('home'), route('dashboard'), route('prediction.create'),
             route('health-records.create'), route('health-records.index'),
+            route('health-trends'),
             route('health-reports.index'), route('education.index'),
             route('education.show', $article), route('profile.preferences.edit'),
             route('profile.settings.edit'),
@@ -102,9 +103,11 @@ class AuthenticatedNavigationTest extends TestCase
     public function test_dashboard_navigation_targets_exist_even_without_saved_records(): void
     {
         $response = $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertOk();
-        foreach (['latest-assessment-result', 'assessment-history', 'health-indicator-trends', 'risk-trends'] as $id) {
+        foreach (['latest-assessment-result', 'assessment-history', 'risk-trends'] as $id) {
             $response->assertSee('id="'.$id.'"', false);
         }
+        $this->actingAs(User::factory()->create())->get(route('health-trends'))->assertOk()
+            ->assertSee('id="health-indicator-trends"', false);
     }
 
     public function test_report_download_uses_the_existing_pdf_route_after_selecting_dates(): void
