@@ -118,7 +118,9 @@ class EmailVerificationTest extends TestCase
 
         $this->get(route('verification.notice'))
             ->assertOk()
-            ->assertSee($user->email);
+            ->assertSee($user->email)
+            ->assertSee('data-confirm-logout', false)
+            ->assertSee('Sign out of CarePulse?');
 
         foreach ([
             'home',

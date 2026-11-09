@@ -27,6 +27,10 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+Route::view('/about', 'welcome')->name('about');
+Route::view('/how-our-ai-works', 'public.how-our-ai-works')->name('public.ai');
+Route::view('/privacy-my-health-data', 'public.privacy-my-health-data')->name('public.privacy');
+
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegistrationForm'])
         ->name('register');

@@ -152,7 +152,7 @@
         <a class="cp-popover-row" href="{{ route('profile.settings.edit') }}">Settings</a>
         <a class="cp-popover-row" href="{{ route('profile.preferences.edit').'#reminder-preferences-heading' }}">Reminder preferences</a>
         <div class="cp-popover-divider"></div>
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('logout') }}" data-confirm-logout>
             @csrf
             <button type="submit" class="cp-popover-row cp-sign-out">Sign out</button>
         </form>
@@ -170,4 +170,5 @@
             </div>
         @endforeach
     </nav>
+    <x-logout-confirmation />
 </div>
