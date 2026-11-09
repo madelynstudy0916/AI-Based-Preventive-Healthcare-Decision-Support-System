@@ -105,6 +105,17 @@ class EmailVerificationTest extends TestCase
         $this->assertNull($user->email_verified_at);
         Notification::assertSentToTimes($user, VerifyEmail::class, 1);
         Notification::assertCount(1);
+        Notification::assertSentTo($user, VerifyEmail::class, function (VerifyEmail $notification) use ($user): bool {
+            $mail = $notification->toMail($user);
+
+            return $mail->subject === 'Verify your CarePulse email address'
+                && $mail->greeting === 'Verify your email'
+                && $mail->actionText === 'Verify Email Address'
+                && $mail->introLines === [
+                    'Welcome to CarePulse.',
+                    'Please verify your email address to finish setting up your account and securely access your CarePulse features.',
+                ];
+        });
     }
 
     public function test_existing_unverified_users_can_log_in_but_are_restricted(): void
@@ -118,7 +129,9 @@ class EmailVerificationTest extends TestCase
 
         $this->get(route('verification.notice'))
             ->assertOk()
+            ->assertSee('Verify your email')
             ->assertSee($user->email)
+            ->assertSee('carepulse-logo.png')
             ->assertSee('data-confirm-logout', false)
             ->assertSee('Sign out of CarePulse?');
 
@@ -219,6 +232,61 @@ class EmailVerificationTest extends TestCase
             ->assertSessionHas('verification_error');
 
         Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+    }
+
+    public function test_admin_can_resend_the_admin_specific_verification_email(): void
+    {
+        $admin = $this->makeUser(admin: true);
+
+        $this->actingAs($admin)
+            ->post(route('verification.send'))
+            ->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('status', 'A new verification email has been sent. Please check your inbox and spam or junk folder.');
+
+        Notification::assertSentTo($admin, VerifyEmail::class, function (VerifyEmail $notification) use ($admin): bool {
+            $mail = $notification->toMail($admin);
+
+            return $mail->subject === 'Verify your CarePulse Admin account'
+                && $mail->greeting === 'Verify your Admin email'
+                && $mail->actionText === 'Verify Admin Email'
+                && $mail->introLines === [
+                    'A CarePulse Admin account has been created for you.',
+                    'Please verify this email address before accessing the CarePulse administration area.',
+                ];
+        });
+    }
+
+    public function test_admin_verification_page_uses_admin_heading_and_keeps_account_unverified(): void
+    {
+        $admin = $this->makeUser(admin: true);
+
+        $this->actingAs($admin)
+            ->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee('Verify your Admin email')
+            ->assertSee($admin->email)
+            ->assertSee('Check your inbox and spam or junk folder.')
+            ->assertSee('Sign out');
+
+        $this->assertFalse($admin->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_failed_resend_does_not_show_a_success_message(): void
+    {
+        $user = $this->makeUser();
+
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new RuntimeException('Simulated SMTP authentication failure'));
+
+        $this->actingAs($user)
+            ->from(route('verification.notice'))
+            ->post(route('verification.send'))
+            ->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('verification_error', "We couldn't send the verification email right now. Please try again.")
+            ->assertSessionMissing('status');
+
+        $this->assertFalse($user->fresh()->hasVerifiedEmail());
     }
 
     public function test_verified_users_are_not_sent_another_verification_email(): void
