@@ -58,13 +58,14 @@ class EmailVerificationController extends Controller
         } catch (Throwable $exception) {
             Log::warning('Verification email delivery failed.', [
                 'exception' => $exception::class,
+                'message' => $exception->getMessage(),
             ]);
 
             return redirect()
                 ->route('verification.notice')
                 ->with(
                     'verification_error',
-                    'We could not send the verification email. Your account is safe. Please try again in one minute.'
+                    "We couldn't send the verification email right now. Please try again."
                 );
         }
 
@@ -72,7 +73,7 @@ class EmailVerificationController extends Controller
             ->route('verification.notice')
             ->with(
                 'status',
-                'A verification email has been sent. Please check your inbox and Spam folder.'
+                'A new verification email has been sent. Please check your inbox and spam or junk folder.'
             );
     }
 

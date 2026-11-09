@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use RuntimeException;
 
 #[Fillable([
     'name',
@@ -118,6 +120,15 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isSuperAdmin(): bool
     {
         return $this->role === self::ROLE_SUPER_ADMIN;
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        if (! app()->environment('testing') && in_array(config('mail.default'), ['log', 'array'], true)) {
+            throw new RuntimeException('The configured mailer does not deliver email. Configure SMTP or another delivery transport.');
+        }
+
+        $this->notify(new VerifyEmail);
     }
 
     public function healthRecords(): HasMany

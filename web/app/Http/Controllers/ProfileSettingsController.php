@@ -156,13 +156,14 @@ class ProfileSettingsController extends Controller
         } catch (Throwable $exception) {
             Log::warning('Email-change verification delivery failed.', [
                 'exception' => $exception::class,
+                'message' => $exception->getMessage(),
             ]);
 
             return redirect()
                 ->route('verification.notice')
                 ->with(
                     'verification_error',
-                    'Your email address was updated, but we could not send the verification email. Please use the resend button after one minute.'
+                    "We couldn't send the verification email right now. Please try again."
                 );
         }
 

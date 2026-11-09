@@ -10,6 +10,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -67,7 +68,27 @@ class AdminManagementController extends Controller
             ]);
         }
 
-        return redirect()->route('admin.admins.index')->with('status', 'Admin created successfully.');
+        RateLimiter::hit('email-verification:'.$admin->getAuthIdentifier(), 60);
+
+        try {
+            $admin->sendEmailVerificationNotification();
+        } catch (Throwable $exception) {
+            Log::warning('Admin verification email delivery failed.', [
+                'admin_id' => $admin->getKey(),
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return redirect()->route('admin.admins.index')->with(
+                'error',
+                "We couldn't send the verification email right now. Please try again."
+            );
+        }
+
+        return redirect()->route('admin.admins.index')->with(
+            'status',
+            'Admin created successfully. A verification email has been sent.'
+        );
     }
 
     public function edit(User $admin)
