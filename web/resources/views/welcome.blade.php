@@ -23,11 +23,11 @@
 @section('content')
     <section class="landing-hero" aria-labelledby="hero-heading">
         <div class="hero-ambient" aria-hidden="true"></div>
-        <div class="hero-copy" data-reveal>
-            <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> A thoughtful approach to wellbeing</p>
-            <h1 id="hero-heading">A little clarity.<br>A <span class="gradient-text">healthier</span><br>perspective.</h1>
-            <p class="hero-description">Your health is a story, not a single number. Bring your measurements, assessments and everyday learning into one clearer picture.</p>
-            <div class="experience-actions">
+        <div class="hero-copy">
+            <p class="eyebrow" data-reveal><span class="live-dot" aria-hidden="true"></span> A thoughtful approach to wellbeing</p>
+            <h1 id="hero-heading" data-reveal class="reveal-delay-1">A little clarity.<br>A <span class="gradient-text">healthier</span><br>perspective.</h1>
+            <p class="hero-description reveal-delay-2" data-reveal>Your health is a story, not a single number. Bring your measurements, assessments and everyday learning into one clearer picture.</p>
+            <div class="experience-actions reveal-delay-3" data-reveal>
                 @auth
                     <a class="button" href="{{ auth()->user()->role === 'admin' ? route('admin.dashboard') : route('home') }}">Return to your space <x-icon size="18" /></a>
                 @else
@@ -35,7 +35,7 @@
                 @endauth
                 <a class="text-action" href="#preview">Take a closer look <span aria-hidden="true">↗</span></a>
             </div>
-            <div class="hero-principles"><span><x-icon name="shield" size="16" /> Your own health records</span><span><x-icon name="leaf" size="16" /> Small steps, lasting perspective</span></div>
+            <div class="hero-principles reveal-delay-3" data-reveal><span><x-icon name="shield" size="16" /> Your own health records</span><span><x-icon name="leaf" size="16" /> Small steps, lasting perspective</span></div>
         </div>
         <div class="hero-visual" data-reveal>
             <div class="orbit orbit-one" aria-hidden="true"></div><div class="orbit orbit-two" aria-hidden="true"></div>
@@ -61,8 +61,8 @@
         <div class="section-intro" data-reveal><div><p class="eyebrow">Less scattered. More connected.</p><h2 id="features-heading">A home for your<br>health perspective.</h2></div><p>From your first measurement to your next question, CarePulse helps you keep the pieces together.</p></div>
         <div class="feature-grid">
             <a class="feature-card feature-card-wide" href="{{ route('health-records.index') }}" data-reveal><div class="feature-card-top"><span class="icon-tile tone-teal"><x-icon name="records" /></span><span class="feature-number">01 / RECORD</span><x-icon name="arrow" /></div><h3>The details, beautifully organised.</h3><p>Keep your measured values and assessment history in one place, with dates that help you put them in context.</p><div class="record-illustration" aria-hidden="true"><div><span>Health records</span><span class="mini-dot"></span></div><i></i><i></i><i></i><span class="record-illustration-label">Your story, over time <x-icon name="clock" size="16" /></span></div><span class="feature-link">Explore your health records <x-icon size="16" /></span></a>
-            <a class="feature-card feature-card-blue" href="{{ route('dashboard') }}" data-reveal><div class="feature-card-top"><span class="icon-tile tone-blue"><x-icon name="chart" /></span><span class="feature-number">02 / REFLECT</span><x-icon name="arrow" /></div><h3>Make space for perspective.</h3><p>Review your saved measurements over time and explore experimental assessment outputs.</p><div class="mini-chart" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span class="feature-link">Discover your dashboard <x-icon size="16" /></span></a>
-            <a class="feature-card feature-card-lavender" href="{{ route('education.index') }}" data-reveal><div class="feature-card-top"><span class="icon-tile tone-lavender"><x-icon name="book" /></span><span class="feature-number">03 / LEARN</span><x-icon name="arrow" /></div><h3>A little learning goes a long way.</h3><p>Explore health education and find topics that fit your food and movement interests.</p><div class="learning-tags" aria-hidden="true"><span><x-icon name="leaf" size="16" /> Everyday nutrition</span><span><x-icon name="heart" size="16" /> Movement & wellbeing</span></div><span class="feature-link">Find something to learn <x-icon size="16" /></span></a>
+            <a class="feature-card feature-card-blue reveal-delay-1" href="{{ route('dashboard') }}" data-reveal><div class="feature-card-top"><span class="icon-tile tone-blue"><x-icon name="chart" /></span><span class="feature-number">02 / REFLECT</span><x-icon name="arrow" /></div><h3>Make space for perspective.</h3><p>Review your saved measurements over time and explore experimental assessment outputs.</p><div class="mini-chart" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span class="feature-link">Discover your dashboard <x-icon size="16" /></span></a>
+            <a class="feature-card feature-card-lavender reveal-delay-2" href="{{ route('education.index') }}" data-reveal><div class="feature-card-top"><span class="icon-tile tone-lavender"><x-icon name="book" /></span><span class="feature-number">03 / LEARN</span><x-icon name="arrow" /></div><h3>A little learning goes a long way.</h3><p>Explore health education and find topics that fit your food and movement interests.</p><div class="learning-tags" aria-hidden="true"><span><x-icon name="leaf" size="16" /> Everyday nutrition</span><span><x-icon name="heart" size="16" /> Movement & wellbeing</span></div><span class="feature-link">Find something to learn <x-icon size="16" /></span></a>
         </div>
     </section>
 
@@ -77,5 +77,5 @@
     </section>
 
     <section class="closing-invitation" aria-labelledby="closing-heading" data-reveal><span class="closing-orbit" aria-hidden="true"></span><p class="eyebrow">A little more clarity, starting today</p><h2 id="closing-heading">Your health story.<br>Thoughtfully connected.</h2><p>Give your records, questions and next steps a place to belong.</p><a class="button" href="{{ auth()->check() ? (auth()->user()->role === 'admin' ? route('admin.dashboard') : route('home')) : route('register') }}">{{ auth()->check() ? 'Return to your space' : 'Begin with CarePulse' }} <x-icon size="18" /></a></section>
-    <aside class="prototype-note"><x-icon name="shield" size="20" /><p><strong>A tool for perspective, with clear limits.</strong> CarePulse is a research prototype, not a medical device. Its Pima dataset classifications are experimental, are not clinically validated and are not diagnoses. The dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established.</p></aside>
+    <aside class="prototype-note"><x-icon name="shield" size="20" /><p><strong>A tool for perspective, with clear limits.</strong> CarePulse uses an experimental machine-learning assessment developed for academic research. The final selected model, dataset population and evaluation details are presented on the <a href="{{ route('public.ai') }}">How Our AI Works</a> page once verified. CarePulse does not diagnose or replace advice from a qualified healthcare professional.</p></aside>
 @endsection

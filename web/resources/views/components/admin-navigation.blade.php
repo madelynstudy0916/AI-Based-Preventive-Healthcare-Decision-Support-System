@@ -47,7 +47,7 @@
                 <button type="button" class="cp-icon-button cp-mobile-toggle" data-cp-panel="cp-admin-mobile-nav" aria-label="Toggle admin navigation" aria-expanded="false" aria-controls="cp-admin-mobile-nav">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6H20 M4 12H20 M4 18H20" /></svg>
                 </button>
-                <form method="POST" action="{{ route('logout') }}">
+                <form method="POST" action="{{ route('logout') }}" data-confirm-logout>
                     @csrf
                     <button class="cp-nav-link" type="submit">Sign out</button>
                 </form>
@@ -108,4 +108,5 @@
             </div>
         @endforeach
     </nav>
+    <x-logout-confirmation />
 </div>

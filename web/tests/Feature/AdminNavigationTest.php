@@ -47,7 +47,12 @@ class AdminNavigationTest extends TestCase
                 ->assertSee(route('admin.model-evaluation'))->assertSee(route('research.model-evaluation'))
                 ->assertSee(route('admin.articles.index'))->assertSee(route('admin.education.index'))
                 ->assertSee('method="POST" action="'.route('logout').'"', false)
-                ->assertSee('name="_token"', false)->assertDontSee('cp-account');
+                ->assertSee('name="_token"', false)
+                ->assertSee('data-confirm-logout', false)
+                ->assertSee('Sign out of CarePulse?')
+                ->assertSee('You will need to sign in again to access your account.')
+                ->assertSee('data-logout-dialog', false)
+                ->assertDontSee('cp-account');
 
             $dom = new DOMDocument;
             $dom->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);

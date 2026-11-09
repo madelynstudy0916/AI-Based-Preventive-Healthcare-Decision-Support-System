@@ -1,6 +1,7 @@
 import './navigation';
 import './assessment';
 import './admin-dashboard';
+import './logout-confirmation';
 
 const supportedThemes = new Set(['light', 'dark']);
 
@@ -93,29 +94,32 @@ initializeThemePreference(document);
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const revealElements = document.querySelectorAll('.carepulse-experience [data-reveal]');
 if (!motionPreference.matches && 'IntersectionObserver' in window && revealElements.length) {
-    const revealObserver = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            entry.target.classList.remove('reveal-pending');
-            revealObserver.unobserve(entry.target);
-        });
-    }, { threshold: 0.08 });
+    try {
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.remove('reveal-pending');
+                revealObserver.unobserve(entry.target);
+            });
+        }, { threshold: 0.08 });
 
-    revealElements.forEach((element) => {
-        element.classList.add('reveal-pending');
-        revealObserver.observe(element);
-    });
-    motionPreference.addEventListener('change', (event) => {
-        if (!event.matches) return;
+        revealElements.forEach((element) => revealObserver.observe(element));
+        revealElements.forEach((element) => element.classList.add('reveal-pending'));
+        motionPreference.addEventListener('change', (event) => {
+            if (!event.matches) return;
+            revealElements.forEach((element) => element.classList.remove('reveal-pending'));
+            revealObserver.disconnect();
+        });
+    } catch {
         revealElements.forEach((element) => element.classList.remove('reveal-pending'));
-        revealObserver.disconnect();
-    });
+    }
 }
 
 document.addEventListener('submit', (event) => {
     if (event.defaultPrevented) return;
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() === 'dialog') return;
+    if (form.matches('[data-confirm-logout]') && form.dataset.logoutConfirmed !== 'true') return;
     if (form.dataset.submitting === 'true') {
         event.preventDefault();
         return;
