@@ -10,7 +10,7 @@ class EnsureUserIsNotAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user()?->role === 'admin') {
+        if ($request->user()?->isAdmin()) {
             return redirect()
                 ->route('admin.dashboard')
                 ->with('status', 'That page is available to regular user accounts only.');

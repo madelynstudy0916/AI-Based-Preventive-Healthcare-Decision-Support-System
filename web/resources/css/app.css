@@ -81,6 +81,55 @@
 @source '../../storage/framework/views/*.php';
 @source '../views/**/*.blade.php';
 
+.admin-management { width: min(100% - 2rem, 72rem); margin-inline: auto; padding-block: 2.5rem 4rem; }
+.admin-management-header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
+.admin-management-header h1 { margin-block: .25rem .5rem; }
+.admin-management-header p { color: var(--cp-muted); }
+.admin-management-form-card { max-width: 46rem; }
+.admin-management-form { display: grid; gap: 1rem; }
+.admin-management-form-card { width: min(100%, 46rem); margin-inline: auto; }
+.admin-management-form .password-input-wrap { display: flex; align-items: stretch; width: 100%; }
+.admin-management-form .password-input-wrap input { flex: 1 1 auto; width: 0; min-width: 0; border-radius: var(--cp-radius-control) 0 0 var(--cp-radius-control) !important; }
+.admin-management-form .password-visibility-toggle {
+    display: grid;
+    flex: 0 0 2.75rem;
+    place-items: center;
+    width: 2.75rem;
+    min-height: 2.75rem !important;
+    border: 1px solid var(--cp-input-border) !important;
+    border-left: 0 !important;
+    border-radius: 0 var(--cp-radius-control) var(--cp-radius-control) 0 !important;
+    padding: 0 !important;
+    background: var(--cp-surface) !important;
+    color: var(--cp-muted) !important;
+}
+.admin-management-form .password-visibility-toggle:hover { background: var(--cp-selected) !important; color: var(--cp-primary) !important; }
+.admin-management-form .password-visibility-toggle svg { display: block; width: 1.25rem; height: 1.25rem; }
+.admin-management-form .password-visibility-toggle[aria-pressed="true"] .password-eye-slash { display: none; }
+.admin-management-form .password-policy { padding: var(--cp-space-4); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); background: var(--cp-page); }
+.admin-management-form .password-requirements { gap: .5rem; }
+.admin-management-readonly { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 0 0 1.5rem; }
+.admin-management-readonly dt { margin-bottom: .25rem; color: var(--cp-muted); font-size: .875rem; font-weight: 650; }
+.admin-management-readonly dd { margin: 0; }
+.admin-management-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.admin-management-actions form { margin: 0; }
+.admin-management-muted { color: var(--cp-muted); font-size: .875rem; }
+.admin-management .badge-success { border-color: var(--cp-success-border); background: var(--cp-success-bg); color: var(--cp-success) !important; }
+.admin-management .badge-warning { border-color: var(--cp-border); background: var(--cp-warning-bg); color: var(--cp-warning) !important; }
+.admin-management .badge-info { border-color: var(--cp-border); background: var(--cp-info-bg); color: var(--cp-info) !important; }
+.admin-management-actions .button, .admin-management-actions button { min-height: 2.75rem; }
+.confirmation-dialog-content { width: min(32rem, 90vw); }
+.confirmation-dialog-content h2 { margin: 0; color: var(--cp-text); font-size: 1.25rem; }
+.confirmation-dialog-content > p { margin: var(--cp-space-3) 0 0; color: var(--cp-muted); line-height: 1.6; }
+.confirmation-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cp-space-3); margin-top: var(--cp-space-8); }
+.confirmation-dialog-actions button { min-width: 7rem; }
+@media (max-width: 600px) {
+    .admin-management { padding-block: 1.5rem 3rem; }
+    .admin-management-header > .button { width: 100%; text-align: center; }
+    .confirmation-dialog-actions { flex-direction: column-reverse; }
+    .confirmation-dialog-actions button { width: 100%; }
+}
+
 @theme {
     --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }

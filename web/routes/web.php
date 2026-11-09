@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CdcModelEvaluationController;
 use App\Http\Controllers\DashboardController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\ProfileSettingsController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsNotAdmin;
+use App\Http\Middleware\EnsureUserIsSuperAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -206,3 +208,18 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
             Route::patch('/{article}/unpublish', 'unpublish')->name('unpublish');
         });
 });
+
+Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class, EnsureUserIsSuperAdmin::class])
+    ->prefix('admin/admins')
+    ->name('admin.admins.')
+    ->controller(AdminManagementController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{admin}/edit', 'edit')->whereNumber('admin')->name('edit');
+        Route::patch('/{admin}', 'update')->whereNumber('admin')->name('update');
+        Route::patch('/{admin}/deactivate', 'deactivate')->whereNumber('admin')->name('deactivate');
+        Route::patch('/{admin}/reactivate', 'reactivate')->whereNumber('admin')->name('reactivate');
+        Route::delete('/{admin}', 'destroy')->whereNumber('admin')->name('destroy');
+    });

@@ -1,0 +1,337 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\EducationalArticle;
+use App\Models\User;
+use Database\Seeders\PromoteExistingAdminToSuperAdmin;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
+use Tests\TestCase;
+
+class AdminManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function account(string $role = User::ROLE_USER, array $attributes = []): User
+    {
+        return User::factory()->create(array_merge(['role' => $role], $attributes));
+    }
+
+    public function test_both_admin_roles_can_access_existing_admin_features(): void
+    {
+        foreach ([User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN] as $role) {
+            $account = $this->account($role);
+            $this->assertSame($role, $account->fresh()->role);
+            $this->assertTrue($account->isAdmin());
+            $this->assertTrue($account->fresh()->is_active);
+            $this->actingAs($account)
+                ->get(route('admin.dashboard'))->assertOk()->assertSee('Admin Dashboard');
+            $this->get(route('admin.articles.index'))->assertOk();
+        }
+    }
+
+    public function test_only_super_admin_can_open_management_and_normal_admin_cannot_see_link(): void
+    {
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->get(route('admin.admins.index'))->assertOk()->assertSee('Admin Management')
+            ->assertSee('Protected account')->assertSee('Create Admin');
+
+        $this->actingAs($this->account(User::ROLE_ADMIN))
+            ->get(route('admin.admins.index'))->assertForbidden();
+        $this->get(route('admin.dashboard'))->assertOk()->assertDontSee(route('admin.admins.index'));
+
+        $this->actingAs($this->account())
+            ->get(route('admin.admins.index'))->assertForbidden();
+    }
+
+    public function test_admin_list_shows_super_admin_before_the_normal_admin_empty_state(): void
+    {
+        $superAdmin = $this->account(User::ROLE_SUPER_ADMIN, [
+            'name' => 'CarePulse Admin',
+            'email' => 'carepulse.helpline@example.test',
+        ]);
+
+        $html = $this->actingAs($superAdmin)
+            ->get(route('admin.admins.index'))
+            ->assertOk()
+            ->getContent();
+
+        $this->assertStringContainsString('No normal Admin accounts have been created yet.', $html);
+        $this->assertStringNotContainsString('No Admin accounts yet.', $html);
+        $this->assertLessThan(
+            strpos($html, 'No normal Admin accounts have been created yet.'),
+            strpos($html, 'carepulse.helpline@example.test'),
+        );
+        $this->assertSame(1, substr_count($html, '>Create Admin</a>'));
+        $this->assertStringContainsString('Protected account', $html);
+    }
+
+    public function test_admin_list_hides_normal_admin_empty_state_when_normal_admins_exist(): void
+    {
+        $superAdmin = $this->account(User::ROLE_SUPER_ADMIN, ['name' => 'CarePulse Admin']);
+        $admin = $this->account(User::ROLE_ADMIN, ['name' => 'Lee Wei Quan']);
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.admins.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['CarePulse Admin', 'Super Admin', 'Lee Wei Quan', 'Admin'])
+            ->assertDontSee('No normal Admin accounts have been created yet.');
+    }
+
+    public function test_super_admin_can_create_normal_admin_with_hashed_password(): void
+    {
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->post(route('admin.admins.store'), [
+                'name' => 'New Admin', 'email' => ' NEW.ADMIN@example.test ',
+                'password' => 'SecurePass1!', 'password_confirmation' => 'SecurePass1!',
+            ])->assertRedirect(route('admin.admins.index'));
+
+        $admin = User::query()->where('email', 'new.admin@example.test')->firstOrFail();
+        $this->assertSame(User::ROLE_ADMIN, $admin->role);
+        $this->assertTrue($admin->is_active);
+        $this->assertTrue(Hash::check('SecurePass1!', $admin->getRawOriginal('password')));
+    }
+
+    public function test_creation_rejects_escalation_duplicate_email_and_weak_password(): void
+    {
+        $superAdmin = $this->account(User::ROLE_SUPER_ADMIN);
+        $this->actingAs($superAdmin);
+
+        $this->post(route('admin.admins.store'), [
+            'name' => 'Escalation', 'email' => 'escalation@example.test', 'role' => User::ROLE_SUPER_ADMIN,
+            'password' => 'SecurePass1!', 'password_confirmation' => 'SecurePass1!',
+        ])->assertRedirect(route('admin.admins.index'));
+        $this->assertSame(User::ROLE_ADMIN, User::query()->where('email', 'escalation@example.test')->value('role'));
+
+        $this->post(route('admin.admins.store'), [
+            'name' => 'Duplicate', 'email' => $superAdmin->email,
+            'password' => 'SecurePass1!', 'password_confirmation' => 'SecurePass1!',
+        ])->assertSessionHasErrors('email');
+
+        $this->post(route('admin.admins.store'), [
+            'name' => 'Weak password', 'email' => 'weak@example.test',
+            'password' => 'weakpass', 'password_confirmation' => 'weakpass',
+        ])->assertSessionHasErrors('password');
+
+        $this->assertSame(2, User::query()->count());
+    }
+
+    public function test_super_admin_can_edit_normal_admin_details_but_not_role_or_password(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN);
+        $conflictingUser = $this->account(User::ROLE_USER, ['email' => 'existing-user@example.test']);
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->patch(route('admin.admins.update', $admin), [
+                'name' => 'Duplicate Email', 'email' => $conflictingUser->email,
+            ])->assertSessionHasErrors('email');
+
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->patch(route('admin.admins.update', $admin), [
+                'name' => 'Updated Admin', 'email' => 'updated@example.test',
+                'role' => User::ROLE_SUPER_ADMIN, 'password' => 'ChangedPass1!',
+            ])->assertRedirect(route('admin.admins.index'));
+
+        $admin->refresh();
+        $this->assertSame('Updated Admin', $admin->name);
+        $this->assertSame('updated@example.test', $admin->email);
+        $this->assertSame(User::ROLE_ADMIN, $admin->role);
+        $this->assertTrue(Hash::check('password', $admin->getRawOriginal('password')));
+    }
+
+    public function test_admin_can_be_deactivated_and_cannot_log_in_or_use_admin_area(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, ['email' => 'inactive@example.test']);
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->patch(route('admin.admins.deactivate', $admin))->assertRedirect(route('admin.admins.index'));
+
+        $admin->refresh();
+        $this->assertFalse($admin->is_active);
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertForbidden();
+        auth()->logout();
+        $this->post(route('login.store'), ['email' => $admin->email, 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+    }
+
+    public function test_super_admin_can_reactivate_an_admin(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, ['is_active' => false]);
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->patch(route('admin.admins.reactivate', $admin))
+            ->assertRedirect(route('admin.admins.index'))
+            ->assertSessionHas('status', 'Admin reactivated successfully.');
+
+        $this->assertTrue($admin->fresh()->is_active);
+        $this->actingAs($admin->fresh())->get(route('admin.dashboard'))->assertOk();
+    }
+
+    public function test_each_inactive_admin_row_has_its_own_csrf_protected_patch_and_delete_forms(): void
+    {
+        $firstAdmin = $this->account(User::ROLE_ADMIN, ['is_active' => false]);
+        $secondAdmin = $this->account(User::ROLE_ADMIN, ['is_active' => false]);
+
+        $html = $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->get(route('admin.admins.index'))
+            ->assertOk()
+            ->getContent();
+
+        foreach ([$firstAdmin, $secondAdmin] as $admin) {
+            $this->assertStringContainsString(
+                'action="'.route('admin.admins.reactivate', $admin).'"',
+                $html,
+            );
+            $this->assertStringContainsString(
+                'action="'.route('admin.admins.destroy', $admin).'"',
+                $html,
+            );
+        }
+
+        $this->assertStringContainsString('name="_token"', $html);
+        $this->assertStringContainsString('name="_method" value="PATCH"', $html);
+        $this->assertStringContainsString('name="_method" value="DELETE"', $html);
+    }
+
+    public function test_super_admin_cannot_deactivate_self_or_manage_super_admin_role(): void
+    {
+        $superAdmin = $this->account(User::ROLE_SUPER_ADMIN);
+        $this->actingAs($superAdmin)
+            ->patch(route('admin.admins.deactivate', $superAdmin))->assertForbidden();
+
+        $this->get(route('admin.admins.edit', $superAdmin))->assertNotFound();
+        $this->patch(route('admin.admins.reactivate', $superAdmin))->assertNotFound();
+        $this->delete(route('admin.admins.destroy', $superAdmin))->assertForbidden();
+        $this->patch(route('admin.admins.update', $superAdmin), [
+            'name' => 'Downgraded', 'email' => 'downgraded@example.test',
+        ])->assertNotFound();
+        $this->assertTrue($superAdmin->fresh()->is_active);
+        $this->assertSame(User::ROLE_SUPER_ADMIN, $superAdmin->fresh()->role);
+    }
+
+    public function test_super_admin_cannot_reactivate_or_delete_another_super_admin(): void
+    {
+        $superAdmin = $this->account(User::ROLE_SUPER_ADMIN);
+        $protectedAccount = $this->account(User::ROLE_SUPER_ADMIN, ['is_active' => false]);
+
+        $this->actingAs($superAdmin)
+            ->patch(route('admin.admins.reactivate', $protectedAccount))->assertNotFound();
+        $this->delete(route('admin.admins.destroy', $protectedAccount))->assertNotFound();
+
+        $this->assertSame(User::ROLE_SUPER_ADMIN, $protectedAccount->fresh()->role);
+        $this->assertFalse($protectedAccount->fresh()->is_active);
+    }
+
+    public function test_super_admin_can_delete_admin_without_deleting_education_content(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, ['email' => 'deleted@example.test']);
+        $article = new EducationalArticle;
+        $article->forceFill([
+            'title' => 'Preserved content',
+            'summary' => 'Article remains after account deletion.',
+            'body' => 'Educational content.',
+            'category' => 'diet',
+            'source_name' => 'CarePulse',
+            'source_url' => 'https://example.test/source',
+            'reviewed_at' => '2026-11-01',
+        ])->save();
+
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->delete(route('admin.admins.destroy', $admin))
+            ->assertRedirect(route('admin.admins.index'))
+            ->assertSessionHas('status', 'Admin deleted successfully.');
+
+        $this->assertDatabaseMissing('users', ['id' => $admin->id]);
+        $this->assertDatabaseHas('educational_articles', ['id' => $article->id]);
+
+        $this->post(route('logout'));
+        $this->post(route('login.store'), ['email' => 'deleted@example.test', 'password' => 'password'])
+            ->assertSessionHasErrors('email');
+    }
+
+    public function test_admin_with_linked_carepulse_records_is_kept_when_delete_is_requested(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN);
+        $admin->healthRecords()->create([
+            'assessment_date' => now()->toDateString(),
+            'pregnancies' => 0,
+            'glucose' => 100,
+            'blood_pressure' => 70,
+            'skin_thickness' => 20,
+            'insulin' => 80,
+            'bmi' => 24,
+            'diabetes_pedigree_function' => 0.4,
+            'age' => 35,
+        ]);
+
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->delete(route('admin.admins.destroy', $admin))
+            ->assertRedirect(route('admin.admins.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+        $this->assertDatabaseHas('health_records', ['user_id' => $admin->id]);
+    }
+
+    public function test_normal_admin_and_user_cannot_delete_admin_accounts(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN);
+        $normalAdmin = $this->account(User::ROLE_ADMIN);
+        $this->actingAs($normalAdmin)
+            ->post(route('admin.admins.store'), [
+                'name' => 'Escalation', 'email' => 'blocked@example.test',
+                'password' => 'SecurePass1!', 'password_confirmation' => 'SecurePass1!',
+                'role' => User::ROLE_SUPER_ADMIN,
+            ])->assertForbidden();
+        $this->patch(route('admin.admins.update', $admin), [
+            'name' => 'Blocked update', 'email' => $admin->email, 'role' => User::ROLE_SUPER_ADMIN,
+        ])->assertForbidden();
+        $this->patch(route('admin.admins.deactivate', $admin))->assertForbidden();
+        $this->patch(route('admin.admins.reactivate', $admin))->assertForbidden();
+        $this->delete(route('admin.admins.destroy', $admin))->assertForbidden();
+        $this->actingAs($this->account(User::ROLE_ADMIN))
+            ->delete(route('admin.admins.destroy', $admin))->assertForbidden();
+        $this->actingAs($this->account())
+            ->delete(route('admin.admins.destroy', $admin))->assertForbidden();
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_normal_admin_cannot_promote_self_or_update_another_admin(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN);
+        $otherAdmin = $this->account(User::ROLE_ADMIN);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.admins.update', $otherAdmin), [
+                'name' => 'Compromised', 'email' => $otherAdmin->email,
+                'role' => User::ROLE_SUPER_ADMIN,
+            ])->assertForbidden();
+
+        $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
+        $this->assertNotSame('Compromised', $otherAdmin->fresh()->name);
+    }
+
+    public function test_existing_admin_promotion_is_safe_and_rerunnable(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN);
+        $originalPassword = $admin->getRawOriginal('password');
+
+        $this->seed(PromoteExistingAdminToSuperAdmin::class);
+        $this->seed(PromoteExistingAdminToSuperAdmin::class);
+        $this->account(User::ROLE_ADMIN);
+        $this->seed(PromoteExistingAdminToSuperAdmin::class);
+
+        $admin->refresh();
+        $this->assertSame(User::ROLE_SUPER_ADMIN, $admin->role);
+        $this->assertSame($originalPassword, $admin->getRawOriginal('password'));
+        $this->assertSame(2, User::query()->count());
+    }
+
+    public function test_existing_admin_promotion_refuses_ambiguous_accounts(): void
+    {
+        $this->account(User::ROLE_ADMIN);
+        $this->account(User::ROLE_ADMIN);
+
+        $this->expectException(RuntimeException::class);
+        $this->seed(PromoteExistingAdminToSuperAdmin::class);
+    }
+}

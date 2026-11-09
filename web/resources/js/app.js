@@ -2,6 +2,7 @@ import './navigation';
 import './assessment';
 import './admin-dashboard';
 import './logout-confirmation';
+import './confirmation-dialog';
 
 const supportedThemes = new Set(['light', 'dark']);
 
@@ -120,6 +121,7 @@ document.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() === 'dialog') return;
     if (form.matches('[data-confirm-logout]') && form.dataset.logoutConfirmed !== 'true') return;
+    if (form.matches('[data-confirm-action]') && form.dataset.confirmed !== 'true') return;
     if (form.dataset.submitting === 'true') {
         event.preventDefault();
         return;

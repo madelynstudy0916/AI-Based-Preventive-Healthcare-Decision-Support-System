@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Rules\NewPasswordRequirements;
+use App\Rules\UniqueNormalizedEmail;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
+
+class AdminManagementController extends Controller
+{
+    public function index()
+    {
+        $admins = User::query()
+            ->whereIn('role', [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN])
+            ->orderByRaw("CASE WHEN role = 'super_admin' THEN 0 ELSE 1 END")
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'role', 'is_active', 'created_at']);
+        $hasNormalAdmins = $admins->contains('role', User::ROLE_ADMIN);
+
+        return view('admin.admins.index', compact('admins', 'hasNormalAdmins'));
+    }
+
+    public function create()
+    {
+        return view('admin.admins.create');
+    }
+
+    public function store(Request $request)
+    {
+        $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['bail', 'required', 'string', 'email', 'max:255', new UniqueNormalizedEmail],
+            'password' => ['required', 'string', 'confirmed', new NewPasswordRequirements],
+        ], ['password.confirmed' => 'Your password confirmation does not match.']);
+
+        try {
+            $admin = new User;
+            $admin->forceFill([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => $validated['password'],
+                'role' => User::ROLE_ADMIN,
+                'is_active' => true,
+            ])->save();
+        } catch (UniqueConstraintViolationException $exception) {
+            $emailExists = User::query()
+                ->whereRaw('LOWER(TRIM(email)) = ?', [$validated['email']])
+                ->exists();
+
+            if (! $emailExists) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages([
+                'email' => UniqueNormalizedEmail::MESSAGE,
+            ]);
+        }
+
+        return redirect()->route('admin.admins.index')->with('status', 'Admin created successfully.');
+    }
+
+    public function edit(User $admin)
+    {
+        abort_unless($admin->role === User::ROLE_ADMIN, 404);
+
+        return view('admin.admins.edit', compact('admin'));
+    }
+
+    public function update(Request $request, User $admin)
+    {
+        abort_unless($admin->role === User::ROLE_ADMIN, 404);
+
+        $request->merge([
+            'email' => Str::lower(trim((string) $request->input('email'))),
+        ]);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'bail', 'required', 'string', 'email', 'max:255',
+                new UniqueNormalizedEmail($admin->id),
+            ],
+        ]);
+
+        $admin->forceFill($validated)->save();
+
+        return redirect()->route('admin.admins.index')->with('status', 'Admin updated successfully.');
+    }
+
+    public function deactivate(Request $request, User $admin)
+    {
+        abort_if($request->user()->is($admin), 403);
+        abort_unless($admin->role === User::ROLE_ADMIN, 404);
+
+        $admin->forceFill(['is_active' => false])->save();
+
+        return redirect()->route('admin.admins.index')->with('status', 'Admin deactivated successfully.');
+    }
+
+    public function reactivate(User $admin)
+    {
+        abort_unless($admin->role === User::ROLE_ADMIN, 404);
+
+        $admin->forceFill(['is_active' => true])->save();
+
+        return redirect()->route('admin.admins.index')->with('status', 'Admin reactivated successfully.');
+    }
+
+    public function destroy(Request $request, User $admin)
+    {
+        abort_if($request->user()->is($admin), 403);
+        abort_unless($admin->role === User::ROLE_ADMIN, 404);
+
+        try {
+            $deleted = DB::transaction(function () use ($admin): bool {
+                $target = User::query()->lockForUpdate()->findOrFail($admin->id);
+
+                abort_unless($target->role === User::ROLE_ADMIN, 404);
+
+                if ($this->hasRetainedCarePulseRecords($target)) {
+                    return false;
+                }
+
+                $target->delete();
+
+                return true;
+            });
+        } catch (Throwable $exception) {
+            if ($exception instanceof HttpExceptionInterface || $exception instanceof ModelNotFoundException) {
+                throw $exception;
+            }
+
+            Log::error('Admin account deletion failed.', [
+                'admin_id' => $admin->id,
+                'exception' => $exception,
+            ]);
+
+            return redirect()->route('admin.admins.index')->with(
+                'error',
+                'The Admin account could not be deleted. No changes were saved. Deactivate the account instead.'
+            );
+        }
+
+        if (! $deleted) {
+            return redirect()->route('admin.admins.index')->with(
+                'error',
+                'This Admin has linked CarePulse records. Deactivate the account to preserve those records.'
+            );
+        }
+
+        return redirect()->route('admin.admins.index')->with('status', 'Admin deleted successfully.');
+    }
+
+    private function hasRetainedCarePulseRecords(User $admin): bool
+    {
+        return $admin->healthRecords()->exists()
+            || $admin->healthMeasurements()->exists()
+            || $admin->predictionResults()->exists()
+            || $admin->recommendations()->exists()
+            || $admin->inAppNotifications()->exists()
+            || DB::table('assessment_email_deliveries')->where('user_id', $admin->id)->exists()
+            || DB::table('health_update_reminder_deliveries')->where('user_id', $admin->id)->exists();
+    }
+}
