@@ -127,7 +127,7 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        if (! Auth::attempt($credentials + ['is_active' => true], $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 60);
 
             return back()
@@ -144,7 +144,7 @@ class AuthController extends Controller
             return redirect()->route('verification.notice');
         }
 
-        return Auth::user()?->role === 'admin'
+        return Auth::user()?->isAdmin()
             ? redirect()->intended(route('admin.dashboard'))
             : redirect()->intended(route('home'));
     }

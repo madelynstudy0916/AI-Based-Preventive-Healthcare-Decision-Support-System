@@ -78,7 +78,7 @@ class EmailVerificationController extends Controller
 
     private function redirectHome(Request $request): RedirectResponse
     {
-        return $request->user()->role === 'admin'
+        return $request->user()->isAdmin()
             ? redirect()->intended(route('admin.dashboard'))
             : redirect()->intended(route('home'));
     }

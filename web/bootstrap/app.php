@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return route('verification.notice');
             }
 
-            return route($request->user()->role === 'admin' ? 'admin.dashboard' : 'home');
+            return route($request->user()->isAdmin() ? 'admin.dashboard' : 'home');
         });
     })
     ->withExceptions(function (Exceptions $exceptions): void {

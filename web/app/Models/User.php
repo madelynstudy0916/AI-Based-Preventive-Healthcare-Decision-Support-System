@@ -15,6 +15,7 @@ use Illuminate\Notifications\Notifiable;
     'name',
     'email',
     'password',
+    'is_active',
     'health_goal',
     'food_pattern',
     'dietary_restrictions',
@@ -28,6 +29,12 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
+    public const ROLE_USER = 'user';
+
+    public const ROLE_ADMIN = 'admin';
+
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+
     public const HEALTH_UPDATE_REMINDER_INTERVALS = [7, 14, 30];
 
     public const DEMO_ACCOUNT_EMAIL = 'test@example.com';
@@ -99,7 +106,18 @@ class User extends Authenticatable implements MustVerifyEmail
             'health_update_reminders_enabled' => 'boolean',
             'health_update_reminder_interval_days' => 'integer',
             'theme_preference' => 'string',
+            'is_active' => 'boolean',
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return in_array($this->role, [self::ROLE_ADMIN, self::ROLE_SUPER_ADMIN], true);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPER_ADMIN;
     }
 
     public function healthRecords(): HasMany

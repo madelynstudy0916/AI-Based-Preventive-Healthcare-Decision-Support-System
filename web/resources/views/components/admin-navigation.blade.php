@@ -26,6 +26,19 @@
             ],
         ],
     ];
+    if (auth()->user()?->isSuperAdmin()) {
+        $groups['admin-management'] = [
+            'title' => 'Admin Management',
+            'description' => 'Manage normal administrator accounts and access.',
+            'tag' => 'ACCOUNT MANAGEMENT',
+            'headline' => 'Keep administrator access up to date.',
+            'small' => 'Create, edit, deactivate and reactivate normal Admin accounts.',
+            'active' => request()->routeIs('admin.admins.*'),
+            'items' => [
+                ['Admin accounts', 'View and manage normal Admin accounts', 'shield', route('admin.admins.index')],
+            ],
+        ];
+    }
 @endphp
 
 <div class="cp-navigation cp-admin-navigation" data-carepulse-navigation>

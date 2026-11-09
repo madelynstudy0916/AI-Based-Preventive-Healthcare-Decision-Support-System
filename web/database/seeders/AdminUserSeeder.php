@@ -48,7 +48,7 @@ class AdminUserSeeder extends Seeder
         $admin = User::query()->firstOrNew(['email' => $adminEmail]);
         $attributes = [
             'email' => $adminEmail,
-            'role' => 'admin',
+            'role' => $admin->role === User::ROLE_SUPER_ADMIN ? User::ROLE_SUPER_ADMIN : User::ROLE_ADMIN,
             'password' => Hash::make($adminPassword),
             'email_verified_at' => now(),
         ];
