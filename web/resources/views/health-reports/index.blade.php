@@ -1,146 +1,106 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ auth()->user()?->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <x-page-title title="Health Reports" />
-    <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; background: #f2f7f4; color: #18332d; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-        main { width: min(100% - 32px, 1100px); margin: 0 auto; padding: 34px 0 64px; }
-        nav, header, .section-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
-        nav { margin-bottom: 30px; }
-        a { color: #18704f; font-weight: 700; text-decoration: none; }
-        h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 2.7rem); letter-spacing: -.04em; }
-        h2 { margin: 0; font-size: 1.15rem; }
-        p { line-height: 1.55; }
-        .muted { color: #62766e; }
-        .panel, .record, .notice, .empty { margin-top: 18px; padding: 22px; border: 1px solid #dce9e2; border-radius: 15px; background: #fff; }
-        .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; }
-        label { display: grid; gap: 6px; color: #52685f; font-size: .87rem; font-weight: 700; }
-        input { min-height: 42px; border: 1px solid #cbdad2; border-radius: 8px; padding: 8px 10px; font: inherit; }
-        button { min-height: 42px; border: 0; border-radius: 8px; padding: 0 16px; background: #18704f; color: white; font: inherit; font-weight: 700; cursor: pointer; }
-        .print-button { background: #e9f3ed; color: #18704f; }
-        .error { color: #a33f3f; font-size: .85rem; font-weight: 400; }
-        .record h2 { margin-bottom: 4px; }
-        .measurements { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px 14px; margin-top: 16px; }
-        .measurement { color: #52685f; font-size: .9rem; }
-        .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 18px; }
-        .result { border: 1px solid #dce9e2; border-radius: 11px; padding: 15px; }
-        .result h3 { margin: 0 0 8px; font-size: .98rem; }
-        .result p { margin: 5px 0; font-size: .9rem; }
-        .notice { border-left: 4px solid #52846d; border-radius: 8px; background: #e9f3ed; color: #40564f; font-size: .9rem; }
-        .empty { color: #62766e; }
-        .validation { margin-top: 12px; }
-        @media print {
-            body { background: #fff; color: #111; font-size: 10pt; }
-            main { width: 100%; margin: 0; padding: 0; }
-            .no-print, .filters-panel { display: none !important; }
-            .panel, .record, .notice, .empty, .result { box-shadow: none; break-inside: avoid; }
-            .panel, .record, .notice, .empty { margin-top: 10px; padding: 12px; border-color: #aaa; }
-            a { color: inherit; text-decoration: none; }
-            .notice { background: #fff; }
-        }
-        @media (max-width: 600px) { main { padding-top: 24px; } .panel, .record { padding: 17px; } }
-    </style>
-    @include('layouts.partials.assets')
-</head>
-<body class="carepulse-authenticated">
-<x-app-navigation />
-<main>
+@extends('layouts.experience')
+@section('title', 'Reports')
+@section('authenticated-navigation', 'true')
+@section('navigation')<x-app-navigation />@endsection
+@section('content')
+    <x-page-header eyebrow="Reports" title="Generate Report" description="A concise summary of measurements and assessment information recorded during a period you choose." />
 
-    <header>
-        <div>
-            <h1>My health report</h1>
-            <p class="muted">Your saved CDC assessments, legacy Pima results and health information updates.</p>
-            <p class="muted">Report generated: {{ \App\Support\DisplayTime::format($generatedAt) }} Malaysia time (UTC+08:00)</p>
-        </div>
-        @if ($hasDateRange)
-            <div class="no-print">
-                <a class="print-button" href="{{ route('health-reports.pdf', ['start_date' => $startDate, 'end_date' => $endDate]) }}">Download PDF</a>
-                <button class="print-button" type="button" onclick="window.print()">Print report</button>
+    <section class="health-trends-panel" aria-labelledby="date-range-heading">
+        <div class="health-trends-section-heading">
+            <div>
+                <h2 id="date-range-heading">Reporting period</h2>
+                <p class="muted">Dates use Malaysia time (UTC+08:00).</p>
             </div>
-        @endif
-    </header>
-
-    <section class="panel filters-panel no-print" aria-labelledby="date-range-heading">
-        <h2 id="date-range-heading">Choose assessment date range (Malaysia time)</h2>
-        <form class="filters" method="GET" action="{{ route('health-reports.index') }}">
-            <label for="start_date">
-                From date
-                <input id="start_date" name="start_date" type="date" value="{{ old('start_date', $startDate) }}" required>
-                @error('start_date') <span class="error">{{ $message }}</span> @enderror
-            </label>
-            <label for="end_date">
-                To date
-                <input id="end_date" name="end_date" type="date" value="{{ old('end_date', $endDate) }}" required>
-                @error('end_date') <span class="error">{{ $message }}</span> @enderror
-            </label>
-            <button type="submit">View report</button>
-            <a href="{{ route('health-reports.index') }}">Clear</a>
+            <a href="{{ route('health-reports.history') }}">Report History</a>
+        </div>
+        <form class="health-trends-filter" method="GET" action="{{ route('health-reports.index') }}">
+            <fieldset>
+                <legend>Choose dates</legend>
+                <label for="start_date">From <input id="start_date" name="start_date" type="date" value="{{ old('start_date', $startDate) }}" required></label>
+                @error('start_date')<span class="health-filter-error">{{ $message }}</span>@enderror
+                <label for="end_date">To <input id="end_date" name="end_date" type="date" value="{{ old('end_date', $endDate) }}" required></label>
+                @error('end_date')<span class="health-filter-error">{{ $message }}</span>@enderror
+            </fieldset>
+            <div class="health-filter-actions"><button type="submit">Generate Report</button></div>
         </form>
         @if ($errors->has('start_date') || $errors->has('end_date'))
-            <div class="validation" role="alert">Enter a valid date range with the start date on or before the end date.</div>
+            <p role="alert">Enter a valid date range with the start date on or before the end date.</p>
         @endif
     </section>
 
     @if ($hasDateRange)
-        <section class="panel" aria-labelledby="report-summary-heading">
-            <div class="section-heading">
-                <h2 id="report-summary-heading">Assessment summary</h2>
-                <span>{{ $startDate }} to {{ $endDate }} · {{ $records->count() }} health record(s)</span>
+        <div class="section-heading">
+            <h2>Report</h2>
+            <div class="experience-actions">
+                <a class="button secondary" href="{{ route('health-reports.pdf', ['start_date' => $startDate, 'end_date' => $endDate]) }}">Download PDF</a>
+                <button class="button secondary" type="button" onclick="window.print()">Print report</button>
             </div>
-            <p class="muted">CDC classification scores and legacy Pima scores are separate experimental outputs. They are not comparable measurements or clinically validated disease probabilities.</p>
+        </div>
+
+        <section class="health-trends-panel" aria-labelledby="report-overview-heading">
+            <h2 id="report-overview-heading">Report Overview</h2>
+            <dl class="assessment-answer-list">
+                <div><dt>Generated date</dt><dd>{{ \App\Support\DisplayTime::format($generatedAt, 'j M Y') }} MYT</dd></div>
+                <div><dt>Reporting period</dt><dd>{{ $startDate }} to {{ $endDate }}</dd></div>
+            </dl>
         </section>
 
-        @forelse ($records as $record)
-            <article class="record">
-                <h2>{{ $record->predictionResults->isEmpty() ? 'Health information update' : 'Assessment' }} {{ \App\Support\DisplayTime::format($record->assessment_date) }} MYT</h2>
-                <p class="muted">Measured {{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date) }} MYT</p>
-                @if ($isDemoAccount)
-                    <p class="notice"><strong>Test/demo record:</strong> This assessment belongs to the seeded demo account.</p>
-                @endif
+        <section class="health-trends-panel" aria-labelledby="health-summary-heading">
+            <h2 id="health-summary-heading">Health Summary</h2>
+            <p class="muted">Latest recorded measurements in this period.</p>
+            <div class="health-latest-grid">
+                @foreach (\App\Models\HealthMeasurement::TYPES as $type)
+                    @php($measurement = $latestMeasurements[$type])
+                    <article class="health-latest-card">
+                        <h3>{{ \App\Models\HealthMeasurement::LABELS[$type] }}</h3>
+                        @if ($measurement)
+                            <p class="health-latest-value">{{ $latestValues[$type] }} <span>{{ $measurement->unit }}</span></p>
+                            <p class="health-latest-date">{{ \App\Support\DisplayTime::format($measurement->measured_at, 'j M Y, g:i A') }} MYT</p>
+                        @else
+                            <p class="health-latest-missing">No reading recorded in this period</p>
+                        @endif
+                    </article>
+                @endforeach
+            </div>
+            <p><a href="{{ route('health-records.index') }}">View Health Records</a></p>
+        </section>
 
-                <div class="measurements">
-                    @foreach ($record->isCdc() ? ['BMI (kg/m²)' => 'bmi', 'Age (years)' => 'age'] : [
-                        'Pregnancies (count)' => 'pregnancies',
-                        'Glucose (mg/dL)' => 'glucose',
-                        'Blood pressure (mm Hg; type not specified)' => 'blood_pressure',
-                        'Skin thickness (mm; site not specified)' => 'skin_thickness',
-                        'Insulin (mu U/mL)' => 'insulin',
-                        'BMI (unit not specified by input form)' => 'bmi',
-                        'Diabetes pedigree function (unit not specified)' => 'diabetes_pedigree_function',
-                        'Age (years)' => 'age',
-                    ] as $label => $field)
-                        <div class="measurement"><strong>{{ $label }}:</strong> {{ $record->{$field} ?? 'Not provided' }}</div>
-                    @endforeach
-                </div>
+        <section class="health-trends-panel" aria-labelledby="changes-heading">
+            <h2 id="changes-heading">Changes During This Period</h2>
+            @if ($changes)
+                <ul>@foreach ($changes as $change)<li>{{ $change }}</li>@endforeach</ul>
+            @else
+                <p>No comparison is available because fewer than two measurements were recorded for each indicator.</p>
+            @endif
+            <p class="muted">Changes compare the earliest and latest recorded measurement of each type in this period.</p>
+        </section>
 
-                @if ($record->predictionResults->isEmpty())
-                    <p class="muted">No selected-model result is available for this historical assessment.</p>
+        <section class="health-trends-panel" aria-labelledby="assessment-snapshot-heading">
+            <h2 id="assessment-snapshot-heading">Latest Assessment Snapshot</h2>
+            @if ($latestAssessment)
+                @if ($latestAssessment->isCdc())
+                    <p>Estimated risk level: <strong>{{ $latestAssessment->predicted_outcome === 1 ? 'Higher' : 'Lower' }}</strong></p>
                 @else
-                    @foreach ($record->predictionResults as $result)
-                        <div class="results">
-                            <section class="result" aria-label="Selected prototype result">
-                                <h3>{{ $result->modelLabel() }}</h3>
-                                <p><strong>Prediction assessment date:</strong> {{ \App\Support\DisplayTime::format($result->assessment_date) }} MYT</p>
-                                <x-assessment-summary :result="$result" />
-                                @if ($result->hasTestOrDemoVersion())
-                                    <p class="notice"><strong>Test/demo result:</strong> this result is marked {{ $result->model_version }}.</p>
-                                @endif
-                            </section>
-                        </div>
-                    @endforeach
+                    <p>Recorded assessment result: <strong>{{ $latestAssessment->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</strong></p>
                 @endif
-            </article>
-        @empty
-            <p class="empty">No assessments were found in this date range.</p>
-        @endforelse
+                <p>Assessment date: {{ \App\Support\DisplayTime::format($latestAssessment->assessment_date, 'j M Y') }}</p>
+                <a href="{{ route('prediction.show', $latestAssessment->id) }}">View Assessment Details</a>
+            @else
+                <p>No assessment result was recorded during this period.</p>
+                <a href="{{ route('dashboard') }}#latest-assessment-result">View Assessment Details</a>
+            @endif
+        </section>
 
-        <aside class="notice">
-            Prototype disclaimer: CDC results classify reported status in a US survey and have not been validated for Malaysia. Legacy Pima results represent the Pima Indians Diabetes dataset (Pima Indian women aged 21 and older). These scores are not comparable. Results are not diagnoses, future-onset predictions or personal medical advice.
-        </aside>
+        <section class="health-trends-panel" aria-labelledby="follow-up-heading">
+            <h2 id="follow-up-heading">Follow-Up Links</h2>
+            <ul>
+                <li><a href="{{ route('health-records.create') }}">Add Health Update</a></li>
+                <li><a href="{{ route('health-trends') }}">View Health Indicator Trends</a></li>
+                <li><a href="{{ $latestAssessment ? route('prediction.show', $latestAssessment->id) : route('dashboard').'#latest-assessment-result' }}">View Assessment Details</a></li>
+                <li><a href="{{ route('recommendations.index') }}">View Personalised Guidance</a></li>
+            </ul>
+        </section>
+
+        <x-alert type="info">CarePulse is a preventive healthcare decision-support prototype. This report is not a diagnosis or medical advice and does not replace a healthcare professional.</x-alert>
     @endif
-</main>
-</body>
-</html>
+@endsection

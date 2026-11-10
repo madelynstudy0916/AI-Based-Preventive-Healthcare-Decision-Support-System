@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\DisplayTime;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Tests\Concerns\InteractsWithCdcAssessments;
@@ -112,11 +113,12 @@ class PredictionTest extends TestCase
             ->assertDontSee('mislinked-version');
 
         $this->get(route('health-reports.index', [
-            'start_date' => now()->toDateString(),
-            'end_date' => now()->toDateString(),
+            'start_date' => DisplayTime::format(now(), 'Y-m-d'),
+            'end_date' => DisplayTime::format(now(), 'Y-m-d'),
         ]))
             ->assertOk()
-            ->assertSee('120')
+            ->assertSee('Latest Assessment Snapshot')
+            ->assertSee('Positive (1)')
             ->assertDontSee('199')
             ->assertDontSee('secret-version');
     }

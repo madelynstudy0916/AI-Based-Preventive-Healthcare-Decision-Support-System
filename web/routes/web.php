@@ -133,6 +133,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
     Route::get('/health-reports/pdf', [HealthReportController::class, 'download'])
         ->name('health-reports.pdf');
 
+    Route::get('/health-reports/history', [HealthReportController::class, 'history'])
+        ->name('health-reports.history');
+
     Route::get('/health-reports', [HealthReportController::class, 'index'])
         ->name('health-reports.index');
 
