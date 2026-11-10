@@ -129,5 +129,6 @@
             {{ $records->links() }}
         </section>
     </main>
+    <x-footer />
 </body>
 </html>

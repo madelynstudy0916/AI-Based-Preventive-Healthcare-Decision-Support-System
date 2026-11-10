@@ -138,5 +138,6 @@
     document.getElementById('close-video-dialog').addEventListener('click', () => videoDialog.close());
     videoDialog.addEventListener('close', clearVideoPlayer);
 </script>
+<x-footer />
 </body>
 </html>

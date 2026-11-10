@@ -32,7 +32,7 @@
         <div class="section-heading">
             <h2>Report</h2>
             <div class="experience-actions">
-                <a class="button secondary" href="{{ route('health-reports.pdf', ['start_date' => $startDate, 'end_date' => $endDate]) }}">Download PDF</a>
+                <a class="button secondary" href="{{ route('health-reports.pdf', $healthReport->id) }}">Download PDF</a>
                 <button class="button secondary" type="button" onclick="window.print()">Print report</button>
             </div>
         </div>
@@ -50,12 +50,12 @@
             <p class="muted">Latest recorded measurements in this period.</p>
             <div class="health-latest-grid">
                 @foreach (\App\Models\HealthMeasurement::TYPES as $type)
-                    @php($measurement = $latestMeasurements[$type])
+                    @php($measurement = $latestMeasurements[$type] ?? null)
                     <article class="health-latest-card">
                         <h3>{{ \App\Models\HealthMeasurement::LABELS[$type] }}</h3>
                         @if ($measurement)
-                            <p class="health-latest-value">{{ $latestValues[$type] }} <span>{{ $measurement->unit }}</span></p>
-                            <p class="health-latest-date">{{ \App\Support\DisplayTime::format($measurement->measured_at, 'j M Y, g:i A') }} MYT</p>
+                            <p class="health-latest-value">{{ $measurement['value'] }} <span>{{ $measurement['unit'] }}</span></p>
+                            <p class="health-latest-date">{{ \App\Support\DisplayTime::format(\Illuminate\Support\Carbon::parse($measurement['measured_at']), 'j M Y, g:i A') }} MYT</p>
                         @else
                             <p class="health-latest-missing">No reading recorded in this period</p>
                         @endif
@@ -78,13 +78,11 @@
         <section class="health-trends-panel" aria-labelledby="assessment-snapshot-heading">
             <h2 id="assessment-snapshot-heading">Latest Assessment Snapshot</h2>
             @if ($latestAssessment)
-                @if ($latestAssessment->isCdc())
-                    <p>Estimated risk level: <strong>{{ $latestAssessment->predicted_outcome === 1 ? 'Higher' : 'Lower' }}</strong></p>
-                @else
-                    <p>Recorded assessment result: <strong>{{ $latestAssessment->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</strong></p>
+                <p>Estimated risk level: <strong>{{ $latestAssessment['risk_label'] }}</strong></p>
+                <p>Assessment date: {{ \App\Support\DisplayTime::format(\Illuminate\Support\Carbon::parse($latestAssessment['assessment_date']), 'j M Y') }}</p>
+                @if ($latestAssessment['id'])
+                    <a href="{{ route('prediction.show', $latestAssessment['id']) }}">View Assessment Details</a>
                 @endif
-                <p>Assessment date: {{ \App\Support\DisplayTime::format($latestAssessment->assessment_date, 'j M Y') }}</p>
-                <a href="{{ route('prediction.show', $latestAssessment->id) }}">View Assessment Details</a>
             @else
                 <p>No assessment result was recorded during this period.</p>
                 <a href="{{ route('dashboard') }}#latest-assessment-result">View Assessment Details</a>
@@ -96,7 +94,7 @@
             <ul>
                 <li><a href="{{ route('health-records.create') }}">Add Health Update</a></li>
                 <li><a href="{{ route('health-trends') }}">View Health Indicator Trends</a></li>
-                <li><a href="{{ $latestAssessment ? route('prediction.show', $latestAssessment->id) : route('dashboard').'#latest-assessment-result' }}">View Assessment Details</a></li>
+                <li><a href="{{ $latestAssessment ? route('prediction.show', $latestAssessment['id']) : route('dashboard').'#latest-assessment-result' }}">View Assessment Details</a></li>
                 <li><a href="{{ route('recommendations.index') }}">View Personalised Guidance</a></li>
             </ul>
         </section>

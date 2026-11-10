@@ -66,7 +66,7 @@ class AdminAccessTest extends TestCase
             route('prediction.create'),
             route('health-records.index'),
             route('health-reports.index'),
-            route('health-reports.pdf'),
+            route('health-reports.pdf', 999999),
             route('profile.preferences.edit'),
             route('profile.settings.edit'),
             route('recommendations.index'),

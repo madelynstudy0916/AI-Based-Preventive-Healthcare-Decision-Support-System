@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\EducationalArticle;
+use App\Models\HealthReport;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -117,7 +118,10 @@ class AuthenticatedNavigationTest extends TestCase
     public function test_report_download_uses_the_existing_pdf_route_after_selecting_dates(): void
     {
         $range = ['start_date' => '2026-10-01', 'end_date' => '2026-10-31'];
-        $this->actingAs(User::factory()->create())->get(route('health-reports.index', $range))
-            ->assertOk()->assertSee('href="'.e(route('health-reports.pdf', $range)).'"', false);
+        $user = User::factory()->create();
+        $this->actingAs($user)->get(route('health-reports.index', $range))->assertOk();
+        $report = HealthReport::query()->where('user_id', $user->id)->firstOrFail();
+        $this->get(route('health-reports.show', $report->id))
+            ->assertOk()->assertSee('href="'.e(route('health-reports.pdf', $report->id)).'"', false);
     }
 }

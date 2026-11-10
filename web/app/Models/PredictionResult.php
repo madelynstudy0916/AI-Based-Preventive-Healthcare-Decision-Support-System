@@ -102,4 +102,11 @@ class PredictionResult extends Model
             ? ($this->predicted_outcome === 1 ? 'Class 1: resembles survey reports of prediabetes or diabetes' : 'Class 0: resembles survey reports of no diabetes')
             : 'Pima dataset outcome: '.($this->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)');
     }
+
+    public function estimatedRiskLabel(): string
+    {
+        return $this->predicted_outcome === 1
+            ? 'Higher estimated likelihood'
+            : 'Lower estimated likelihood';
+    }
 }

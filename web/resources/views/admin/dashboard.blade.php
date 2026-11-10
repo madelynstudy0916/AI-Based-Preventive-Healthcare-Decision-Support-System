@@ -110,5 +110,6 @@
             <div><div class="admin-feedback-heading"><h2 id="feedback-heading">Article Feedback</h2><x-badge>Coming Soon</x-badge></div><p>Reader feedback and article helpfulness insights will appear here once feedback collection is enabled.</p></div>
         </x-card>
     </main>
+    <x-footer />
 </body>
 </html>

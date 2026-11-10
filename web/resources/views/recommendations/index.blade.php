@@ -79,5 +79,6 @@
         <p class="notice" role="note">CarePulse provides general preventive health guidance based on your saved preferences and estimated risk result. These suggestions are for health-awareness and educational purposes only and do not constitute a medical diagnosis, treatment plan or substitute for advice from a qualified healthcare professional.</p>
     @endif
 </main>
+<x-footer />
 </body>
 </html>
