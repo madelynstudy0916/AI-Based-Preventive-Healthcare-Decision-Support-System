@@ -1,0 +1,282 @@
+{
+  "version": "brfss2015-rf-bounded-v1.0.0",
+  "frozen_at_utc": "2026-11-10T06:17:34.258793+00:00",
+  "policy": {
+    "reference": "Actual frozen deployed LR, threshold 0.5435921636671758, on identical clean validation respondents.",
+    "constraints": [
+      "Detailed RF recall >= deployed LR recall",
+      "Detailed RF precision >= deployed LR precision"
+    ],
+    "objective": "Highest eligible positive-class F1",
+    "ties": [
+      "Higher recall",
+      "Higher threshold"
+    ],
+    "arithmetic": "Exact integer-count cross-products and rational F1 ranking; prediction is score >= threshold.",
+    "candidate_thresholds": "Distinct detailed RF validation scores only; no test thresholds or relaxed constraints.",
+    "binary_rf": "Reference only; original research threshold is unchanged.",
+    "recommendation_safety_check": "After freezing, require no reversal of the LR precision/recall advantage on the historical held-out subset for A; otherwise B with no retuning. This is not part of threshold optimization.",
+    "test_role": "Previously inspected historical held-out subset; post-hoc operating-point assessment, not untouched independent confirmation.",
+    "no_further_cycle": true
+  },
+  "validation_rows": 19996,
+  "validation_class_counts": {
+    "0": 17443,
+    "1": 2553
+  },
+  "respondent_ids_sha256": "c43b8a1366c4bc002ce6c645902f109f68ec7e8cc9a85a48930533d16c2a90c3",
+  "validation_only_score_sha256": {
+    "deployed_lr": "219b74de2f2f08e65f99305988b643f87a952362ae3f2f27dc1251b74dfa1494",
+    "rf_binary": "c8be098255243cb3ebc40a99acf3860bacd4a19bc01b97fae046f3a301c9a1fc",
+    "rf_detailed": "d917c7b319b93ca9c7be4c267ee8c6d212a50524d172c1b8173dfc515385e536"
+  },
+  "baseline_thresholds": {
+    "deployed_lr": 0.5435921636671758,
+    "rf_binary": 0.3747704237311415,
+    "rf_detailed": 0.4222637843376171
+  },
+  "baseline_metrics": {
+    "deployed_lr": {
+      "accuracy": 0.8087117423484697,
+      "precision": 0.3624567474048443,
+      "recall_sensitivity": 0.6564825695260478,
+      "specificity": 0.8309923751648226,
+      "f1": 0.46704751288839347,
+      "roc_auc": 0.846841524828708,
+      "brier_score": 0.13199165211845285,
+      "confusion_matrix": [
+        [
+          14495,
+          2948
+        ],
+        [
+          877,
+          1676
+        ]
+      ],
+      "average_precision": 0.46457065953710786,
+      "log_loss": 0.4047706740231156
+    },
+    "rf_binary": {
+      "accuracy": 0.8287657531506302,
+      "precision": 0.39158576051779936,
+      "recall_sensitivity": 0.6161378770074423,
+      "specificity": 0.8598864874161555,
+      "f1": 0.4788432267884323,
+      "roc_auc": 0.8490782994396004,
+      "brier_score": 0.09399486381101192,
+      "confusion_matrix": [
+        [
+          14999,
+          2444
+        ],
+        [
+          980,
+          1573
+        ]
+      ],
+      "average_precision": 0.4579906579977764,
+      "log_loss": 0.30640140027181184
+    },
+    "rf_detailed": {
+      "accuracy": 0.8447689537907581,
+      "precision": 0.41984288623799826,
+      "recall_sensitivity": 0.5652173913043478,
+      "specificity": 0.8856848019262742,
+      "f1": 0.4818030050083472,
+      "roc_auc": 0.8518804205849464,
+      "brier_score": 0.09460484507302756,
+      "confusion_matrix": [
+        [
+          15449,
+          1994
+        ],
+        [
+          1110,
+          1443
+        ]
+      ],
+      "average_precision": 0.4705024924562438,
+      "log_loss": 0.3012576608749014
+    }
+  },
+  "calibration": {
+    "deployed_lr": {
+      "observed_positive_fraction": 0.1276755351070214,
+      "mean_score": 0.3077178711376559,
+      "ten_bin_absolute_gap": 0.1803186583109147,
+      "bins": {
+        "mean_predicted_probability": [
+          0.06189746981374596,
+          0.1395811274966233,
+          0.242802779375777,
+          0.34849596197451316,
+          0.45480385523051686,
+          0.5516268478696209,
+          0.6486457103470631,
+          0.742263406608743,
+          0.8310353775541481,
+          0.9251601278150524
+        ],
+        "observed_positive_fraction": [
+          0.005159958720330237,
+          0.03042051893826424,
+          0.06585365853658537,
+          0.1185682326621924,
+          0.16330166270783847,
+          0.23940561364887178,
+          0.30798071772897695,
+          0.4001684919966302,
+          0.6717171717171717,
+          0.961038961038961
+        ],
+        "count": [
+          5814,
+          3353,
+          2460,
+          1341,
+          1684,
+          1817,
+          1867,
+          1187,
+          396,
+          77
+        ]
+      },
+      "interpretation": "Descriptive reliability only; no calibrator fitted. Brier/log loss do not isolate calibration; scores are not clinical probabilities."
+    },
+    "rf_binary": {
+      "observed_positive_fraction": 0.1276755351070214,
+      "mean_score": 0.18242949803038194,
+      "ten_bin_absolute_gap": 0.054817907322820936,
+      "bins": {
+        "mean_predicted_probability": [
+          0.026312899736941613,
+          0.14639721076400627,
+          0.2461157064335287,
+          0.34527930067893725,
+          0.4452017882931563,
+          0.5407360578016577,
+          0.6454577815188697,
+          0.7476525184664283,
+          0.8342041257925977,
+          0.9289648771327675
+        ],
+        "observed_positive_fraction": [
+          0.021728950079610378,
+          0.09262166405023547,
+          0.16997354497354497,
+          0.21755971594577148,
+          0.2849569251159708,
+          0.3822525597269625,
+          0.48242811501597443,
+          0.5549242424242424,
+          0.7610062893081762,
+          1.0
+        ],
+        "count": [
+          10677,
+          2548,
+          1512,
+          1549,
+          1509,
+          879,
+          626,
+          528,
+          159,
+          9
+        ]
+      },
+      "interpretation": "Descriptive reliability only; no calibrator fitted. Brier/log loss do not isolate calibration; scores are not clinical probabilities."
+    },
+    "rf_detailed": {
+      "observed_positive_fraction": 0.1276755351070214,
+      "mean_score": 0.1895778350576796,
+      "ten_bin_absolute_gap": 0.0621674758528931,
+      "bins": {
+        "mean_predicted_probability": [
+          0.02861644849992407,
+          0.1468716488307778,
+          0.24654551024989985,
+          0.3513113845691953,
+          0.44877826951019345,
+          0.5480262228803726,
+          0.6479387646856507,
+          0.7470395554455835,
+          0.8340718825845582,
+          0.9154783363849722
+        ],
+        "observed_positive_fraction": [
+          0.01865122214587219,
+          0.08637640449438203,
+          0.16693333333333332,
+          0.22386953298739806,
+          0.2802155504234026,
+          0.3691542288557214,
+          0.44248985115020295,
+          0.5719557195571956,
+          0.8482758620689655,
+          1.0
+        ],
+        "count": [
+          10187,
+          2848,
+          1875,
+          1349,
+          1299,
+          1005,
+          739,
+          542,
+          145,
+          7
+        ]
+      },
+      "interpretation": "Descriptive reliability only; no calibrator fitted. Brier/log loss do not isolate calibration; scores are not clinical probabilities."
+    }
+  },
+  "candidates_evaluated": 18902,
+  "eligible_candidates": 234,
+  "selected": {
+    "threshold": 0.34274159778638547,
+    "precision": 0.37075430083811206,
+    "recall": 0.6584410497453975,
+    "f1": 0.4743897276703824,
+    "confusion_matrix": [
+      [
+        14590,
+        2853
+      ],
+      [
+        872,
+        1681
+      ]
+    ]
+  },
+  "validation_acceptance_met": true,
+  "test_data_used_for_selection": false,
+  "threshold_table_sha256": "9c41557f9ff4a9b0556168e9075da9c960fa6adb9b7fd8c0d62f03ac79f3d40f",
+  "validation_predictions_sha256": "c59e770ebd0e2a7aab0e9f4873a9018deedc25966a7e29d054862b2c20a91451",
+  "protocol_sha256": "6312af92b2afade5182fc415e621cc7f9e6b188bc9fc680b77d741d0fd299ceb",
+  "selection_code_sha256": "3b04ac187b5d6d3fc6001c1d938a9fa12b221da58979c430d217048482cbeeec",
+  "selected_metrics": {
+    "accuracy": 0.8137127425485097,
+    "precision": 0.37075430083811206,
+    "recall_sensitivity": 0.6584410497453975,
+    "specificity": 0.8364386860058476,
+    "f1": 0.4743897276703824,
+    "roc_auc": 0.8518804205849464,
+    "brier_score": 0.09460484507302756,
+    "confusion_matrix": [
+      [
+        14590,
+        2853
+      ],
+      [
+        872,
+        1681
+      ]
+    ],
+    "average_precision": 0.4705024924562438,
+    "log_loss": 0.3012576608749014
+  }
+}

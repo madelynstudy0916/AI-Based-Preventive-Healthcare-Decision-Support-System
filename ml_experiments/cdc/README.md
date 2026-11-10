@@ -77,7 +77,11 @@ CSV; opening the website never triggers training.
 
 ## Experiment design
 
-- Target: `Diabetes_binary` (0 = no diabetes; 1 = prediabetes or diabetes).
+- Target: `Diabetes_binary` (1 = reported diabetes; 0 = other included statuses:
+  no diabetes, prediabetes/borderline and pregnancy-only diabetes).
+  Raw `DIABETE3=1` maps to 1; `2,3,4` map to 0; unknown/refused/missing are
+  excluded. The original author conversion and all 253,680 prepared rows were
+  verified by the separate lifestyle reconstruction, with zero label mismatches.
 - Full configuration: all 21 input features.
 - Simplified configuration: `HighBP`, `HighChol`, `BMI`, `Smoker`,
   `PhysActivity`, `Fruits`, `Veggies`, `GenHlth`, `Sex`, and `Age`.
@@ -115,12 +119,19 @@ connected to the Pima Flask endpoint or recommendation module.
 ## Interpretation and limitations
 
 This is a classification experiment on prepared 2015 US BRFSS survey
-observations. Its target is a survey-reported diabetes/prediabetes status; it is
+observations. Its positive target is reported diabetes; prediabetes and
+pregnancy-only diabetes are included in class 0. It is
 not a time-defined prediction of future onset. Self-reporting and survey
 preparation can introduce bias. The source population is not validated for
 Malaysian users, and neither test metrics nor subgroup comparisons establish
 clinical validity, calibration for individual use, fairness, or prospective
-benefit. No CDC model is selected for production.
+benefit. These four research fits are separate from the deployed CDC artifact.
+
+Target descriptions in this README, the exporter source and the saved audit and
+evaluation JSON were corrected on 2026-11-09. No labels, partitions, numerical
+results, fitted estimators or thresholds changed, and no training was rerun.
+The deployed bundles and their sidecars retain frozen historical label metadata;
+see the [correction inventory](../cdc_lifestyle_comparison/target-label-corrections.md).
 
 ## Tests
 

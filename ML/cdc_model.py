@@ -64,7 +64,7 @@ def export_model(data_path: Path = DATA_PATH, output_dir: Path | None = None, co
         "preprocessing": ["training-only median imputation", "training-only StandardScaler"],
         "model_parameters": pipeline.named_steps["model"].get_params(),
         "target": TARGET,
-        "class_labels": {"0": "No diabetes reported", "1": "Prediabetes or diabetes reported"},
+        "class_labels": {"0": "Other included statuses (no diabetes, prediabetes/borderline, or pregnancy-only diabetes)", "1": "Reported diabetes"},
         "dataset": DATASET_FILENAME,
         "dataset_identifier": f"sha256:{fingerprint}",
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),

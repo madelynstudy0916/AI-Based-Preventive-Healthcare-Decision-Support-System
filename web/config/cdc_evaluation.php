@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'lifestyle_results_path' => dirname(base_path()).DIRECTORY_SEPARATOR.'ml_experiments'.DIRECTORY_SEPARATOR.'cdc_lifestyle_comparison'.DIRECTORY_SEPARATOR.'results'.DIRECTORY_SEPARATOR.'brfss2015-lifestyle-v1.0.0'.DIRECTORY_SEPARATOR.'lifestyle_evaluation.json',
     'directory' => dirname(base_path())
         .DIRECTORY_SEPARATOR.'ml_experiments'
         .DIRECTORY_SEPARATOR.'cdc',

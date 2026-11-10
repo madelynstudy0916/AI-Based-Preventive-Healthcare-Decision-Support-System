@@ -10,6 +10,15 @@ This report does not claim the shared application is fully working yet.
 
 ## Implemented behavior
 
+Target wording clarification (9 November 2026): `Diabetes_binary` class 1 means
+reported diabetes; class 0 contains other included statuses (no diabetes,
+prediabetes/borderline and pregnancy-only diabetes). Unknown/refused/missing
+status was excluded. The model classifies cross-sectional survey status; it
+does not diagnose diabetes or predict future onset. Display corrections do not
+change saved labels, inference, thresholds or API responses. Frozen deployed
+bundle/sidecar metadata retains its historical wording; see the
+[correction inventory](../ml_experiments/cdc_lifestyle_comparison/target-label-corrections.md).
+
 The ordinary `/prediction` workflow uses genuine **10-feature CDC Logistic
 Regression**, with exactly this order:
 

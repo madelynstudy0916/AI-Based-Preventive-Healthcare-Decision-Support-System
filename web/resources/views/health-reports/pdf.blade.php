@@ -71,6 +71,7 @@
                             @if ($result->isCdc())
                                 <p>CDC ({{ $result->configurationLabel() }}) experimental classification score: {{ $result->model_score === null ? 'Not recorded' : number_format($result->model_score, 4) }}; validation threshold: {{ $result->classification_threshold === null ? 'Not recorded' : number_format($result->classification_threshold, 6) }}.</p>
                                 <p>US survey-reported status; not a clinical probability. Inputs and explanation can be reviewed in the signed-in assessment result.</p>
+                                @foreach ($result->lifestyleMeasurements() as $label => $value)<p>{{ $label }}: {{ $value }}</p>@endforeach
                             @else
                                 <p>Legacy Pima score: {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%.</p>
                             @endif

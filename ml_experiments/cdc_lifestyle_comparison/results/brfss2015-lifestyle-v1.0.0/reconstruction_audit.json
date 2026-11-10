@@ -1,0 +1,695 @@
+{
+  "xport_zero_canonicalization": {
+    "reader_artifact": 5.397605346934028e-79,
+    "counts": {
+      "PA1MIN_": 9010,
+      "PAMISS1_": 382125,
+      "_FRUTSUM": 10804,
+      "_VEGESUM": 1590,
+      "_FRUITEX": 397653,
+      "_VEGETEX": 390292,
+      "FTJUDA1_": 165937,
+      "FRUTDA1_": 16204,
+      "BEANDAY_": 68637,
+      "GRENDAY_": 31418,
+      "ORNGDAY_": 59408,
+      "VEGEDA1_": 7452
+    },
+    "rule": "Only the exact IBM-zero decoding artifact in documented zero-capable fields is restored to zero; NaN and missing codes are unchanged. Original XPT and extracted reader-output cache remain unmodified."
+  },
+  "raw_records": 441456,
+  "eligible_records": 295016,
+  "excluded_records": 146440,
+  "exclusion_flow": [
+    {
+      "rule": "known_diabetes_status",
+      "excluded_at_step": 798,
+      "remaining": 440658,
+      "fails_rule_total": 798
+    },
+    {
+      "rule": "seven_shared_features_available",
+      "excluded_at_step": 102885,
+      "remaining": 337773,
+      "fails_rule_total": 103317
+    },
+    {
+      "rule": "binary_lifestyle_available",
+      "excluded_at_step": 31769,
+      "remaining": 306004,
+      "fails_rule_total": 61486
+    },
+    {
+      "rule": "complete_acceptable_diet",
+      "excluded_at_step": 86,
+      "remaining": 305918,
+      "fails_rule_total": 58949
+    },
+    {
+      "rule": "complete_activity_or_documented_inactivity",
+      "excluded_at_step": 10902,
+      "remaining": 295016,
+      "fails_rule_total": 59331
+    }
+  ],
+  "raw_missing_counts": {
+    "_STATE": 0,
+    "SEQNO": 0,
+    "_PSU": 0,
+    "_STSTR": 0,
+    "_LLCPWT": 0,
+    "DIABETE3": 7,
+    "_RFHYPE5": 0,
+    "TOLDHI2": 59154,
+    "_BMI5": 36398,
+    "SMOKE100": 14255,
+    "GENHLTH": 2,
+    "SEX": 0,
+    "_AGEG5YR": 0,
+    "EXERANY2": 35444,
+    "_TOTINDA": 0,
+    "_FRTLT1": 0,
+    "_VEGLT1": 0,
+    "PA1MIN_": 152419,
+    "PAMISS1_": 0,
+    "_FRUTSUM": 43711,
+    "_VEGESUM": 51117,
+    "_FRUITEX": 0,
+    "_VEGETEX": 0,
+    "FRUITJU1": 27998,
+    "FRUIT1": 29150,
+    "FVBEANS": 30375,
+    "FVGREEN": 31311,
+    "FVORANG": 32115,
+    "VEGETAB1": 33138,
+    "FTJUDA1_": 38535,
+    "FRUTDA1_": 36582,
+    "BEANDAY_": 39947,
+    "GRENDAY_": 37949,
+    "ORNGDAY_": 39258,
+    "VEGEDA1_": 41463
+  },
+  "raw_special_code_counts": {
+    "DIABETE3": {
+      "1": 57256,
+      "2": 3608,
+      "3": 372104,
+      "4": 7690,
+      "7": 598,
+      "9": 193
+    },
+    "_FRUITEX": {
+      "0": 397653,
+      "1": 43711,
+      "2": 92
+    },
+    "_VEGETEX": {
+      "0": 390292,
+      "1": 51117,
+      "2": 47
+    },
+    "PAMISS1_": {
+      "0": 382125,
+      "1": 21339,
+      "9": 37992
+    },
+    "EXERANY2": {
+      "1": 296020,
+      "2": 107444,
+      "7": 602,
+      "9": 1946
+    }
+  },
+  "class_counts": {
+    "0": 252943,
+    "1": 42073
+  },
+  "checks": {
+    "activity_binary_vs_raw": 0,
+    "fruit_binary_vs_frequency": 0,
+    "vegetable_binary_vs_frequency": 0,
+    "FRUITJU1_vs_FTJUDA1_": 0,
+    "FRUIT1_vs_FRUTDA1_": 0,
+    "FVBEANS_vs_BEANDAY_": 0,
+    "FVGREEN_vs_GRENDAY_": 0,
+    "FVORANG_vs_ORNGDAY_": 0,
+    "VEGETAB1_vs_VEGEDA1_": 0,
+    "FruitFrequency_vs_components": 0,
+    "VegetableFrequency_vs_components": 0
+  },
+  "included_profiles": {
+    "Diabetes_binary": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.14261260406215256,
+      "std": 0.3496779428169155,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 0.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "HighBP": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.4366136073975649,
+      "std": 0.49596673177573297,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "HighChol": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.428339479892616,
+      "std": 0.49483896356875817,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "BMI": {
+      "missing": 0,
+      "unique": 84,
+      "mean": 28.296553407272825,
+      "std": 6.618818063420762,
+      "quantiles": {
+        "0": 12.0,
+        "0.01": 18.0,
+        "0.25": 24.0,
+        "0.5": 27.0,
+        "0.75": 31.0,
+        "0.99": 49.84999999997672,
+        "1": 98.0
+      }
+    },
+    "Smoker": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.442186186511918,
+      "std": 0.496647157501968,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "PhysActivity": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.7379192992922418,
+      "std": 0.43976705488840023,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 1.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "Fruits": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.6334978441847222,
+      "std": 0.48184967843009496,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 1.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "Veggies": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.8067664126691434,
+      "std": 0.3948352776623696,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 1.0,
+        "0.5": 1.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "GenHlth": {
+      "missing": 0,
+      "unique": 5,
+      "mean": 2.5496888304363154,
+      "std": 1.0841508130280273,
+      "quantiles": {
+        "0": 1.0,
+        "0.01": 1.0,
+        "0.25": 2.0,
+        "0.5": 2.0,
+        "0.75": 3.0,
+        "0.99": 5.0,
+        "1": 5.0
+      }
+    },
+    "Sex": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.4282615180193617,
+      "std": 0.49482766714592863,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "Age": {
+      "missing": 0,
+      "unique": 13,
+      "mean": 8.159920139924614,
+      "std": 3.1000513789838546,
+      "quantiles": {
+        "0": 1.0,
+        "0.01": 1.0,
+        "0.25": 6.0,
+        "0.5": 9.0,
+        "0.75": 10.0,
+        "0.99": 13.0,
+        "1": 13.0
+      }
+    },
+    "ActivityMinutes": {
+      "missing": 0,
+      "unique": 2715,
+      "mean": 372.1361180410554,
+      "std": 682.931288669043,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 180.0,
+        "0.75": 440.0,
+        "0.99": 3151.6999999999534,
+        "1": 54000.0
+      }
+    },
+    "FruitFrequency": {
+      "missing": 0,
+      "unique": 445,
+      "mean": 1.3688950768771864,
+      "std": 1.1291369781843619,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.57,
+        "0.5": 1.02,
+        "0.75": 2.0,
+        "0.99": 5.0,
+        "1": 16.0
+      }
+    },
+    "VegetableFrequency": {
+      "missing": 0,
+      "unique": 985,
+      "mean": 1.9694812484746589,
+      "std": 1.3296347438835676,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.14,
+        "0.25": 1.14,
+        "0.5": 1.71,
+        "0.75": 2.47,
+        "0.99": 6.72,
+        "1": 23.0
+      }
+    }
+  },
+  "excluded_profiles": {
+    "Diabetes_binary": {
+      "missing": 798,
+      "unique": 2,
+      "mean": 0.10424877439200231,
+      "std": 0.30558404507110004,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 0.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "HighBP": {
+      "missing": 1367,
+      "unique": 2,
+      "mean": 0.34038036023243473,
+      "std": 0.47383870489503727,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "HighChol": {
+      "missing": 62715,
+      "unique": 2,
+      "mean": 0.4013496566139146,
+      "std": 0.4901744378419498,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "BMI": {
+      "missing": 36398,
+      "unique": 84,
+      "mean": 27.29969466203813,
+      "std": 6.716740058352966,
+      "quantiles": {
+        "0": 12.0,
+        "0.01": 17.0,
+        "0.25": 23.0,
+        "0.5": 26.0,
+        "0.75": 30.0,
+        "0.99": 49.0,
+        "1": 100.0
+      }
+    },
+    "Smoker": {
+      "missing": 17549,
+      "unique": 2,
+      "mean": 0.4177716054650829,
+      "std": 0.4931940574572356,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "GenHlth": {
+      "missing": 1247,
+      "unique": 5,
+      "mean": 2.5938647179960466,
+      "std": 1.083104657841242,
+      "quantiles": {
+        "0": 1.0,
+        "0.01": 1.0,
+        "0.25": 2.0,
+        "0.5": 3.0,
+        "0.75": 3.0,
+        "0.99": 5.0,
+        "1": 5.0
+      }
+    },
+    "Sex": {
+      "missing": 0,
+      "unique": 2,
+      "mean": 0.4137803878721661,
+      "std": 0.49251176119567663,
+      "quantiles": {
+        "0": 0.0,
+        "0.01": 0.0,
+        "0.25": 0.0,
+        "0.5": 0.0,
+        "0.75": 1.0,
+        "0.99": 1.0,
+        "1": 1.0
+      }
+    },
+    "Age": {
+      "missing": 5336,
+      "unique": 13,
+      "mean": 6.824363589976188,
+      "std": 3.9319060711304163,
+      "quantiles": {
+        "0": 1.0,
+        "0.01": 1.0,
+        "0.25": 3.0,
+        "0.5": 7.0,
+        "0.75": 10.0,
+        "0.99": 13.0,
+        "1": 13.0
+      }
+    }
+  },
+  "included_state_counts": {
+    "1": 5300,
+    "2": 2398,
+    "4": 5184,
+    "5": 3434,
+    "6": 7764,
+    "8": 8507,
+    "9": 8195,
+    "10": 2686,
+    "11": 2638,
+    "12": 6651,
+    "13": 3097,
+    "15": 5036,
+    "16": 3920,
+    "17": 4039,
+    "18": 4157,
+    "19": 4218,
+    "20": 14710,
+    "21": 5831,
+    "22": 2942,
+    "23": 6836,
+    "24": 8580,
+    "25": 5686,
+    "26": 6338,
+    "27": 11145,
+    "28": 4092,
+    "29": 4953,
+    "30": 4033,
+    "31": 11974,
+    "32": 1923,
+    "33": 4912,
+    "34": 7518,
+    "35": 4504,
+    "36": 8163,
+    "37": 4346,
+    "38": 3421,
+    "39": 8007,
+    "40": 4868,
+    "41": 3399,
+    "42": 3880,
+    "44": 4186,
+    "45": 7933,
+    "46": 5063,
+    "47": 3861,
+    "48": 9109,
+    "49": 7133,
+    "50": 4498,
+    "51": 6023,
+    "53": 10811,
+    "54": 4069,
+    "55": 4289,
+    "56": 3612,
+    "66": 1102,
+    "72": 4042
+  },
+  "excluded_state_counts": {
+    "1": 2650,
+    "2": 1259,
+    "4": 2762,
+    "5": 1822,
+    "6": 4837,
+    "8": 5030,
+    "9": 3704,
+    "10": 1384,
+    "11": 1356,
+    "12": 3088,
+    "13": 1581,
+    "15": 2127,
+    "16": 1882,
+    "17": 1250,
+    "18": 1910,
+    "19": 2009,
+    "20": 8526,
+    "21": 2975,
+    "22": 1774,
+    "23": 2227,
+    "24": 4018,
+    "25": 3608,
+    "26": 2597,
+    "27": 5616,
+    "28": 1943,
+    "29": 2354,
+    "30": 2018,
+    "31": 5587,
+    "32": 1003,
+    "33": 2110,
+    "34": 3947,
+    "35": 2230,
+    "36": 4194,
+    "37": 2352,
+    "38": 1551,
+    "39": 3922,
+    "40": 2075,
+    "41": 1960,
+    "42": 1860,
+    "44": 2020,
+    "45": 3674,
+    "46": 2158,
+    "47": 2118,
+    "48": 5588,
+    "49": 4268,
+    "50": 1991,
+    "51": 2623,
+    "53": 5305,
+    "54": 1888,
+    "55": 1899,
+    "56": 1880,
+    "66": 567,
+    "72": 1363
+  },
+  "structural_zero_activity_count": 77318,
+  "any_activity_but_zero_equivalent_minutes": 3298,
+  "activity_above_20160_minutes": 14,
+  "repeated_binary_vectors_after_first": 206500,
+  "survey_weight_missing": 0,
+  "schema_version": 1,
+  "experiment_version": "brfss2015-lifestyle-v1.0.0",
+  "dataset": "CDC BRFSS 2015 matched lifestyle cohort",
+  "target_definition": "1 = self-reported diabetes (DIABETE3=1); 0 = no diabetes, prediabetes/borderline, or pregnancy-only diabetes (DIABETE3=2,3,4). Unknown/refused/missing excluded.",
+  "target_verification": {
+    "verified": true,
+    "rows_compared": 253680,
+    "feature_row_mismatches": 0,
+    "label_mismatches": 0,
+    "three_class_counts": {
+      "0": 213703,
+      "1": 4631,
+      "2": 35346
+    },
+    "cross_tabulation": {
+      "0.0": {
+        "0.0": 213703,
+        "1.0": 4631,
+        "2.0": 0
+      },
+      "1.0": {
+        "0.0": 0,
+        "1.0": 0,
+        "2.0": 35346
+      }
+    },
+    "definition": "1 = self-reported diabetes (DIABETE3=1); 0 = no diabetes, prediabetes/borderline, or pregnancy-only diabetes (DIABETE3=2,3,4). Unknown/refused/missing excluded.",
+    "three_class_sha256": "a971809d0786d2d7d7f6070f83dfe8af9d860ea33a79e0e2701c8a49f78f9861",
+    "existing_binary_sha256": "19f367e3e3350768f0c144c5d73ee5b355f67a57eaaa86ca7bd8aec594d8b1d0",
+    "author_code": {
+      "author": "Alex Teboul",
+      "notebook_id": 21832498,
+      "source_sha256": "72e481d76bb5bd9bd6fda6fe6e5b7b3cb49f1a495bd2a336832795b57b9cbca9",
+      "raw_to_three_class": {
+        "1": 2,
+        "2": 0,
+        "3": 0,
+        "4": 1
+      },
+      "three_class_to_binary": {
+        "0": 0,
+        "1": 0,
+        "2": 1
+      },
+      "verified": true
+    }
+  },
+  "cohort_sha256": "0317a9aa6208edccb0cb958b12955310ba5afc366188ff7c8baa039f3d143170",
+  "selected_raw_sha256": "bc62455d555a9a0ef4add233dcef83d62703723fefc82e8035b9fac37a6945b4",
+  "original_xpt_sha256": "bfe9e62977cfc5183e51c3e8bdb5193510995cc3c21b225e568f537ad300b1b9",
+  "sources": {
+    "LLCP2015XPT.zip": {
+      "url": "https://www.cdc.gov/brfss/annual_data/2015/files/LLCP2015XPT.zip",
+      "transport_url": "pre-existing local source; acquisition resumed",
+      "sha256": "38bfd48c64b99328c67feac36cedfff6f2991d49e89c4ffd549083cb626764f0",
+      "bytes": 98843355,
+      "acquired_at_utc": "2026-11-09T14:02:10.518480+00:00"
+    },
+    "diabetes_012_health_indicators_BRFSS2015.csv": {
+      "url": "https://huggingface.co/datasets/jason1966/alexteboul_diabetes-health-indicators-dataset/resolve/4a3870447f360a84c4b56f681c6d9db0693f8407/diabetes_012_health_indicators_BRFSS2015.csv",
+      "transport_url": "pre-existing local source; acquisition resumed",
+      "sha256": "a971809d0786d2d7d7f6070f83dfe8af9d860ea33a79e0e2701c8a49f78f9861",
+      "bytes": 22738151,
+      "acquired_at_utc": "2026-11-09T14:02:10.545969+00:00"
+    },
+    "author_notebook_response.json": {
+      "url": "https://www.kaggle.com/api/v1/kernels/pull/alexteboul/diabetes-health-indicators-dataset-notebook",
+      "transport_url": "pre-existing local source; acquisition resumed",
+      "sha256": "72e481d76bb5bd9bd6fda6fe6e5b7b3cb49f1a495bd2a336832795b57b9cbca9",
+      "bytes": 100699,
+      "acquired_at_utc": "2026-11-09T14:02:10.546849+00:00"
+    }
+  },
+  "binary_features": [
+    "HighBP",
+    "HighChol",
+    "BMI",
+    "Smoker",
+    "PhysActivity",
+    "Fruits",
+    "Veggies",
+    "GenHlth",
+    "Sex",
+    "Age"
+  ],
+  "detailed_features": [
+    "HighBP",
+    "HighChol",
+    "BMI",
+    "Smoker",
+    "ActivityMinutes",
+    "FruitFrequency",
+    "VegetableFrequency",
+    "GenHlth",
+    "Sex",
+    "Age"
+  ],
+  "shared_features": [
+    "HighBP",
+    "HighChol",
+    "BMI",
+    "Smoker",
+    "GenHlth",
+    "Sex",
+    "Age"
+  ]
+}

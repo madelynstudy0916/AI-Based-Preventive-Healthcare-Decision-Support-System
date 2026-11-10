@@ -1,0 +1,153 @@
+{
+  "integration_version": "cdc-lifestyle-integration-v1.0.0",
+  "verified_at_utc": "2026-11-10T09:25:24.082410+00:00",
+  "branch": "feature/cdc-detailed-lifestyle-assessment",
+  "model_family": "cdc_random_forest",
+  "model_version": "cdc-rf-lifestyle-prototype-v1.0.0",
+  "threshold": 0.34274159778638547,
+  "artifact_id": "8a0607eddf6e4237a5ab05a0b189fe24f15215684ecd29fd575dee6bbd338c07",
+  "artifact_directory": "ml_experiments/cdc_lifestyle_comparison/data/artifacts/brfss2015-rf-bounded-v1.0.0/prototype/detailed",
+  "artifact_files_sha256": {
+    "pipeline.joblib": "3397ac2efe521f337cbf9dcb182a6acd0ce9dbff66cc3ca6b34087b8f12a1830",
+    "metadata.json": "9760ac32658a9689baac3b6d2bc2d8922bee6ee5a8644b6f0233a262bf5ba152",
+    "feature_schema.json": "0502decbc739be586e1582387e68745f7312b1611fe06a23fae9bbe3d1527131",
+    "manifest.json": "3bbb1388c6ace30085a9ca1eb096e8cf2cdf37496d7407fe52a8c505f7c9b368"
+  },
+  "target_definition": "1 = self-reported diabetes (DIABETE3=1); 0 = no diabetes, prediabetes/borderline, or pregnancy-only diabetes (DIABETE3=2,3,4). Unknown/refused/missing excluded.",
+  "features": [
+    "HighBP",
+    "HighChol",
+    "BMI",
+    "Smoker",
+    "ActivityMinutes",
+    "FruitFrequency",
+    "VegetableFrequency",
+    "GenHlth",
+    "Sex",
+    "Age"
+  ],
+  "schema_version": "cdc_lifestyle_v1",
+  "encoder_version": "brfss2015-cv4-encoder-v1",
+  "encoder_signature": "f705afd23f812010e9590f4b969bcc8abdd932ee49c8735c0150d471451c2438",
+  "encoder_status": "Implemented and source-parity checked. Historical prepared-package encoder status remains unchanged.",
+  "calibration_status": "uncalibrated_classification_score",
+  "activation_policy": {
+    "local_default": "lifestyle_rf",
+    "other_default": "legacy_lr",
+    "rf_allowed_environments": [
+      "local",
+      "testing"
+    ],
+    "override": "CAREPULSE_CDC_ASSESSMENT",
+    "production_rf_allowed": false
+  },
+  "legacy_predict_cdc_function_ast_unchanged": true,
+  "source_file_sha256": {
+    "ML/cdc_activity_codes.json": "09a9dfde96c544c1b0b3ebdf512f0d5a071f457d984de6a5d3eaf14802cffb92",
+    "ML/cdc_lifestyle_encoder.py": "5023826f528447ecc90683e1adb282fd651c1a892bffbad54088094d88ed3334",
+    "ML/cdc_lifestyle.py": "20df0bad8a08b272b83080ebc27d0d60c052554c7c03e3d4743472e00ee40931",
+    "ML/check_cdc_lifestyle_parity.py": "693edc944c6f71f9c489d6eeed64c9fb1f65e63bbdef9bffce81d62de27a14f3",
+    "ML/test_cdc_lifestyle.py": "38b933c37a58d7baf752cb6b32491bfbcae29f838073cac581ebff6a97df4952",
+    "ML/tests/fixtures/cdc_lifestyle_golden.json": "88b7f04cb2a8783c2a8b08f99578e72e632f72885635a8da4f8dcbbb20bdb6e4",
+    "docs/cdc-detailed-lifestyle-integration.md": "c167a6d561b4f0994e5adde01df56feffcbaa774b9e91e2a7765a34c7c9dc5fd",
+    "web/app/Http/Controllers/AssessmentController.php": "c6abbd8eaa2ed446bbed1acbc4d4beab18de6021da482e9118d2ef7f75d9d528",
+    "web/app/Http/Controllers/CdcLifestyleController.php": "296cbed41e6feb3125d3ef8841ea310f8c53166806ddc8e375199a83c6ff7c4a",
+    "web/app/Services/BoundedCdcEvaluationResults.php": "0308e077312eea21623f29470ceaa70935aaecdd8659ea6177f5a413147f5b9c",
+    "web/app/Services/CdcAssessmentMode.php": "3dd47cec89ed570748cf74c9731df4826a07e26fbc81748c91ad5b149456654f",
+    "web/app/Services/CdcLifestyleAssessment.php": "4e26fab335d20018cfe32b50d42b735093f313a141285839d082e9980677b92b",
+    "web/app/Services/CdcLifestylePredictionService.php": "db56d125e8c552b328d5953a5e49a3b8c462ac3175fdbe53a0424b5542ccf053",
+    "web/config/cdc_assessment.php": "a602cb15cbf085a6f5d1855fcaf32ac8f208399f2c34efaa67aa4d7c0caddf52",
+    "web/resources/js/lifestyle-assessment.js": "9b4b44a3df0d5dceb8cd84a47a206cc3c92985612248ace0971b1e935c76fa2f",
+    "web/resources/js/lifestyle-inputs.js": "f669c98c97b6a31a44347cf042e2f60edebe9cf5d2539131663229ee56432871",
+    "web/resources/views/admin/partials/cdc-bounded-validation.blade.php": "fdcb26bcfdbf2ffed908e6abde2c20ca00342179c08c7ad9a4d0e34c5c10d350",
+    "web/resources/views/components/lifestyle-values.blade.php": "445e36f2b160f0d249c5854feab49f833b4b69c3508550eb2bbedd663b629696",
+    "web/resources/views/partials/lifestyle-input.blade.php": "d63aba6ee48d01c7c230d16c57e24007051dce4a80c64ffe4629b486cdf4a782",
+    "web/resources/views/prediction-lifestyle.blade.php": "0b48f30f089e4d7dc55488467d335d0025defc737bd53230fc5f8eb9b966956a",
+    "web/resources/views/prediction-lifestyle-review.blade.php": "deaca2e4d00669dd3cba5b9221be109ce924a38786cd5908708c307119f6ae11",
+    "web/resources/views/prediction-lifestyle-result.blade.php": "d6a386aa7fe42ead95dceceb79760d855e9e8a1ddb07b987e2511eee0a99c9ea",
+    "web/tests/Feature/CdcLifestyleAssessmentTest.php": "ab6fe8e9e8d7bdde917a3d96613a62edb3bcdd2eb8893508688403709c957076",
+    "web/tests/Fixtures/cdc_lifestyle_contract.json": "f1462a26fcf4c7584bf1738ade310955e40485d6343e21dbdf53582c4678b3f9",
+    "web/tests/Frontend/lifestyle.test.mjs": "ea1d8fcc12a9ac08412f0ad0df7a9b9c1b2ab390838211f4b9156f29a2a9290a",
+    "ML/app.py": "5965ef9b404fd9c7b1bfdc5cb2fff34496d0e2613b1513e90ba7234aacc17ae8",
+    "web/app/Http/Controllers/CdcModelEvaluationController.php": "8de6687a8844e63c4203d591cd2d807d5ff9307fac77671eb338bbdb418d7a80",
+    "web/app/Http/Controllers/DashboardController.php": "6b8c02dc4daf8f9efd4666e0b2005315b12f8833bda64f8b5d2a9a118483c4e0",
+    "web/app/Models/PredictionResult.php": "ffa32d7e85238f63913354f83b9da077f6ae82fc629c3f64312a55698de37027",
+    "web/resources/css/app.css": "bd171b7f07623628f12f3c2f915ad1dc55c6587fe6d5ad722243c161127e9b06",
+    "web/resources/js/app.js": "8bde1f2e69dbe3192f5fedd10f23248a63583fd4b4b1ca46fe89895918ccbbd8",
+    "web/resources/views/admin/cdc-model-evaluation.blade.php": "15ad413031aa09cde6f8eec6de5c14d64047fb786c2bb4868e544f8156e7fad9",
+    "web/resources/views/components/assessment-summary.blade.php": "ba58590664361c207959fc3dbf17ba66520b7f34a387b33b2f797e188aaf978b",
+    "web/resources/views/dashboard.blade.php": "9d756d92ba0f41be75653c05171dd956fe03a98fad6c7aba84c47d3133e7ee2e",
+    "web/resources/views/health-reports/pdf.blade.php": "c018df79630cc6b684b463a65c72ab8d44f6282f899331344f67afcdca8e7e06",
+    "web/routes/web.php": "0e29095c5475faceb62e20f6a1331185cd0b9e5c8561fa7ec288ee5d2527763d"
+  },
+  "source_self_hash_convention": "Receipt excludes its own digest to avoid circular hashing. The frozen package retains its original independent manifest.",
+  "parity": {
+    "encoder_version": "brfss2015-cv4-encoder-v1",
+    "encoder_signature": "f705afd23f812010e9590f4b969bcc8abdd932ee49c8735c0150d471451c2438",
+    "counts": {
+      "rows": 441456,
+      "complete_active": 274681,
+      "explicit_inactive": 107444,
+      "age_formula": 256938,
+      "diet_components": 2415002,
+      "diet_totals": 382621
+    },
+    "mismatches": {},
+    "examples": [],
+    "scope": "Official activity intermediates and final totals; exact-age formula parity only where public non-capped age is available. No inferred exact ages above 80.",
+    "reconstruction_performed": false,
+    "model_fits": 0
+  },
+  "tests": {
+    "laravel_full": {
+      "passed": 264,
+      "assertions": 2978,
+      "failed": 0,
+      "skipped": 0
+    },
+    "python_new": 12,
+    "python_existing_research": 28,
+    "frontend": 9,
+    "vite_build": "passed",
+    "pint": "passed",
+    "laravel_admin_focused": {
+      "passed": 17,
+      "assertions": 126,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "preservation": {
+    "protected_files": 349,
+    "intentionally_updated_existing_paths": [
+      "ML/app.py",
+      "web/app/Http/Controllers/CdcModelEvaluationController.php",
+      "web/app/Http/Controllers/DashboardController.php",
+      "web/app/Models/PredictionResult.php",
+      "web/resources/css/app.css",
+      "web/resources/js/app.js",
+      "web/resources/views/admin/cdc-model-evaluation.blade.php",
+      "web/resources/views/components/assessment-summary.blade.php",
+      "web/resources/views/dashboard.blade.php",
+      "web/resources/views/health-reports/pdf.blade.php",
+      "web/routes/web.php"
+    ],
+    "unexpected_changes": [],
+    "env_preserved": true,
+    "fitting_performed": false,
+    "reconstruction_performed": false
+  },
+  "database_migrations_run": false,
+  "model_fits_performed": 0,
+  "dataset_reconstructed": false,
+  "manual_browser_verification": "Pending: browser tool stopped because it could not determine the current Chrome URL confidently. Follow docs checklist before presentation.",
+  "recommendation_integration": "Existing Pima selection preserved; RF outside supported names; no RF-to-Pima interpretation.",
+  "local_runtime_check": {
+    "environment": "local",
+    "driver": "lifestyle_rf",
+    "approved_model_through_configured_laravel_service": "passed",
+    "required_storage_columns_present": true,
+    "assessment_records_created_during_runtime_check": 0,
+    "email_sent_during_runtime_check": false
+  }
+}

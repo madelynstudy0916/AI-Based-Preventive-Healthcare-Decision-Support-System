@@ -1,0 +1,1026 @@
+{
+  "provenance": "Anonymous test fixtures from the existing original BRFSS 2015 XPT; no target labels or respondent identifiers.",
+  "encoder_version": "brfss2015-cv4-encoder-v1",
+  "cases": [
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 493.0,
+        "MAXVO2_": 2876.0,
+        "SEX": 2.0,
+        "_AGE80": 52.0,
+        "PA1MIN_": 168.0,
+        "_FRUTSUM": 24.0,
+        "_VEGESUM": 78.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 69.0,
+        "EXEROFT1": 212.0,
+        "EXEROFT2": 212.0,
+        "EXERHMM1": 100.0,
+        "EXERHMM2": 100.0,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 1.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 2800.0,
+        "PAFREQ2_": 2800.0,
+        "PADUR1_": 60.0,
+        "PADUR2_": 60.0,
+        "_MINAC11": 168.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 168.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 302.0,
+        "FRUIT1": 305.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 2.8,
+          "duration": 60,
+          "weekly_minutes": 168,
+          "equivalent_minutes": 168
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": 2.8,
+          "duration": 60,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 360.0,
+        "MAXVO2_": 2099.0,
+        "SEX": 2.0,
+        "_AGE80": 73.0,
+        "PA1MIN_": 330.0,
+        "_FRUTSUM": 200.0,
+        "_VEGESUM": 600.0,
+        "EXRACT11": 18.0,
+        "EXRACT21": 73.0,
+        "EXEROFT1": 101.0,
+        "EXEROFT2": 107.0,
+        "EXERHMM1": 100.0,
+        "EXERHMM2": 30.0,
+        "METVL11_": 50.0,
+        "METVL21_": 33.0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 1.0,
+        "PAFREQ1_": 1000.0,
+        "PAFREQ2_": 7000.0,
+        "PADUR1_": 60.0,
+        "PADUR2_": 30.0,
+        "_MINAC11": 60.0,
+        "_MINAC21": 210.0,
+        "PAMIN11_": 120.0,
+        "PAMIN21_": 210.0,
+        "FRUITJU1": 101.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 5.0,
+          "intensity": 2,
+          "frequency": 1.0,
+          "duration": 60,
+          "weekly_minutes": 60,
+          "equivalent_minutes": 120
+        },
+        {
+          "met": 3.3,
+          "intensity": 1,
+          "frequency": 7.0,
+          "duration": 30,
+          "weekly_minutes": 210,
+          "equivalent_minutes": 210
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 379.0,
+        "MAXVO2_": 2210.0,
+        "SEX": 2.0,
+        "_AGE80": 70.0,
+        "PA1MIN_": 345.0,
+        "_FRUTSUM": 129.0,
+        "_VEGESUM": 114.0,
+        "EXRACT11": 18.0,
+        "EXRACT21": 64.0,
+        "EXEROFT1": 102.0,
+        "EXEROFT2": 107.0,
+        "EXERHMM1": 100.0,
+        "EXERHMM2": 15.0,
+        "METVL11_": 50.0,
+        "METVL21_": 35.0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 1.0,
+        "PAFREQ1_": 2000.0,
+        "PAFREQ2_": 7000.0,
+        "PADUR1_": 60.0,
+        "PADUR2_": 15.0,
+        "_MINAC11": 120.0,
+        "_MINAC21": 105.0,
+        "PAMIN11_": 240.0,
+        "PAMIN21_": 105.0,
+        "FRUITJU1": 330.0,
+        "FRUIT1": 202.0
+      },
+      "expected_components": [
+        {
+          "met": 5.0,
+          "intensity": 2,
+          "frequency": 2.0,
+          "duration": 60,
+          "weekly_minutes": 120,
+          "equivalent_minutes": 240
+        },
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 7.0,
+          "duration": 15,
+          "weekly_minutes": 105,
+          "equivalent_minutes": 105
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 265.0,
+        "MAXVO2_": 1545.0,
+        "SEX": 1.0,
+        "_AGE80": 80.0,
+        "PA1MIN_": 144.0,
+        "_FRUTSUM": 300.0,
+        "_VEGESUM": 168.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 98.0,
+        "EXEROFT1": 106.0,
+        "EXEROFT2": 107.0,
+        "EXERHMM1": 12.0,
+        "EXERHMM2": 5.0,
+        "METVL11_": 35.0,
+        "METVL21_": 45.0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 2.0,
+        "PAFREQ1_": 6000.0,
+        "PAFREQ2_": 7000.0,
+        "PADUR1_": 12.0,
+        "PADUR2_": 5.0,
+        "_MINAC11": 72.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 144.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 102.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 2,
+          "frequency": 6.0,
+          "duration": 12,
+          "weekly_minutes": 72,
+          "equivalent_minutes": 144
+        },
+        {
+          "met": 4.5,
+          "intensity": 2,
+          "frequency": 7.0,
+          "duration": 5,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 277.0,
+        "MAXVO2_": 1618.0,
+        "SEX": 2.0,
+        "_AGE80": 80.0,
+        "PA1MIN_": 360.0,
+        "_FRUTSUM": null,
+        "_VEGESUM": null,
+        "EXRACT11": 98.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 103.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 100.0,
+        "EXERHMM2": null,
+        "METVL11_": 45.0,
+        "METVL21_": 0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 3000.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 60.0,
+        "PADUR2_": null,
+        "_MINAC11": 180.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 360.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 777.0,
+        "FRUIT1": 777.0
+      },
+      "expected_components": [
+        {
+          "met": 4.5,
+          "intensity": 2,
+          "frequency": 3.0,
+          "duration": 60,
+          "weekly_minutes": 180,
+          "equivalent_minutes": 360
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 387.0,
+        "MAXVO2_": 2260.0,
+        "SEX": 1.0,
+        "_AGE80": 68.0,
+        "PA1MIN_": 300.0,
+        "_FRUTSUM": 114.0,
+        "_VEGESUM": 314.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 106.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 50.0,
+        "EXERHMM2": null,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 1.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 6000.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 50.0,
+        "PADUR2_": null,
+        "_MINAC11": 300.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 300.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 201.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 6.0,
+          "duration": 50,
+          "weekly_minutes": 300,
+          "equivalent_minutes": 300
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 360.0,
+        "MAXVO2_": 2099.0,
+        "SEX": 2.0,
+        "_AGE80": 73.0,
+        "PA1MIN_": 210.0,
+        "_FRUTSUM": 34.0,
+        "_VEGESUM": 267.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 73.0,
+        "EXEROFT1": 103.0,
+        "EXEROFT2": 101.0,
+        "EXERHMM1": 20.0,
+        "EXERHMM2": 230.0,
+        "METVL11_": 35.0,
+        "METVL21_": 33.0,
+        "ACTIN11_": 1.0,
+        "ACTIN21_": 1.0,
+        "PAFREQ1_": 3000.0,
+        "PAFREQ2_": 1000.0,
+        "PADUR1_": 20.0,
+        "PADUR2_": 150.0,
+        "_MINAC11": 60.0,
+        "_MINAC21": 150.0,
+        "PAMIN11_": 60.0,
+        "PAMIN21_": 150.0,
+        "FRUITJU1": 302.0,
+        "FRUIT1": 308.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 3.0,
+          "duration": 20,
+          "weekly_minutes": 60,
+          "equivalent_minutes": 60
+        },
+        {
+          "met": 3.3,
+          "intensity": 1,
+          "frequency": 1.0,
+          "duration": 150,
+          "weekly_minutes": 150,
+          "equivalent_minutes": 150
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 252.0,
+        "MAXVO2_": 1470.0,
+        "SEX": 2.0,
+        "_AGE80": 80.0,
+        "PA1MIN_": 90.0,
+        "_FRUTSUM": 200.0,
+        "_VEGESUM": 229.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 103.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 15.0,
+        "EXERHMM2": null,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 3000.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 15.0,
+        "PADUR2_": null,
+        "_MINAC11": 45.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 90.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 101.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 2,
+          "frequency": 3.0,
+          "duration": 15,
+          "weekly_minutes": 45,
+          "equivalent_minutes": 90
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 254.99999999999997,
+        "MAXVO2_": 1490.0,
+        "SEX": 1.0,
+        "_AGE80": 80.0,
+        "PA1MIN_": 280.0,
+        "_FRUTSUM": 167.0,
+        "_VEGESUM": 183.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 220.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 30.0,
+        "EXERHMM2": null,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 4667.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 30.0,
+        "PADUR2_": null,
+        "_MINAC11": 140.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 280.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 101.0,
+        "FRUIT1": 320.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 2,
+          "frequency": 4.667,
+          "duration": 30,
+          "weekly_minutes": 140,
+          "equivalent_minutes": 280
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 434.99999999999994,
+        "MAXVO2_": 2535.0,
+        "SEX": 1.0,
+        "_AGE80": 63.0,
+        "PA1MIN_": 60.0,
+        "_FRUTSUM": 200.0,
+        "_VEGESUM": 258.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 102.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 30.0,
+        "EXERHMM2": null,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 1.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 2000.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 30.0,
+        "PADUR2_": null,
+        "_MINAC11": 60.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 60.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 101.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 2.0,
+          "duration": 30,
+          "weekly_minutes": 60,
+          "equivalent_minutes": 60
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 416.0,
+        "MAXVO2_": 2425.0,
+        "SEX": 1.0,
+        "_AGE80": 65.0,
+        "PA1MIN_": 90.0,
+        "_FRUTSUM": 100.0,
+        "_VEGESUM": 507.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 98.0,
+        "EXEROFT1": 101.0,
+        "EXEROFT2": 101.0,
+        "EXERHMM1": 30.0,
+        "EXERHMM2": 30.0,
+        "METVL11_": 35.0,
+        "METVL21_": 45.0,
+        "ACTIN11_": 1.0,
+        "ACTIN21_": 2.0,
+        "PAFREQ1_": 1000.0,
+        "PAFREQ2_": 1000.0,
+        "PADUR1_": 30.0,
+        "PADUR2_": 30.0,
+        "_MINAC11": 30.0,
+        "_MINAC21": 30.0,
+        "PAMIN11_": 30.0,
+        "PAMIN21_": 60.0,
+        "FRUITJU1": 555.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 1.0,
+          "duration": 30,
+          "weekly_minutes": 30,
+          "equivalent_minutes": 30
+        },
+        {
+          "met": 4.5,
+          "intensity": 2,
+          "frequency": 1.0,
+          "duration": 30,
+          "weekly_minutes": 30,
+          "equivalent_minutes": 60
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 373.0,
+        "MAXVO2_": 2173.0,
+        "SEX": 2.0,
+        "_AGE80": 71.0,
+        "PA1MIN_": 330.0,
+        "_FRUTSUM": 200.0,
+        "_VEGESUM": 166.0,
+        "EXRACT11": 6.0,
+        "EXRACT21": 73.0,
+        "EXEROFT1": 107.0,
+        "EXEROFT2": 102.0,
+        "EXERHMM1": 15.0,
+        "EXERHMM2": 100.0,
+        "METVL11_": 68.0,
+        "METVL21_": 33.0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 1.0,
+        "PAFREQ1_": 7000.0,
+        "PAFREQ2_": 2000.0,
+        "PADUR1_": 15.0,
+        "PADUR2_": 60.0,
+        "_MINAC11": 105.0,
+        "_MINAC21": 120.0,
+        "PAMIN11_": 210.0,
+        "PAMIN21_": 120.0,
+        "FRUITJU1": 101.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 6.8,
+          "intensity": 2,
+          "frequency": 7.0,
+          "duration": 15,
+          "weekly_minutes": 105,
+          "equivalent_minutes": 210
+        },
+        {
+          "met": 3.3,
+          "intensity": 1,
+          "frequency": 2.0,
+          "duration": 60,
+          "weekly_minutes": 120,
+          "equivalent_minutes": 120
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 525.0,
+        "MAXVO2_": 3061.0,
+        "SEX": 2.0,
+        "_AGE80": 47.0,
+        "PA1MIN_": 180.0,
+        "_FRUTSUM": 36.0,
+        "_VEGESUM": 86.0,
+        "EXRACT11": 67.0,
+        "EXRACT21": 15.0,
+        "EXEROFT1": 102.0,
+        "EXEROFT2": 103.0,
+        "EXERHMM1": 2.0,
+        "EXERHMM2": 100.0,
+        "METVL11_": 0,
+        "METVL21_": 50.0,
+        "ACTIN11_": 0,
+        "ACTIN21_": 1.0,
+        "PAFREQ1_": 2000.0,
+        "PAFREQ2_": 3000.0,
+        "PADUR1_": 2.0,
+        "PADUR2_": 60.0,
+        "_MINAC11": 0,
+        "_MINAC21": 180.0,
+        "PAMIN11_": 0,
+        "PAMIN21_": 180.0,
+        "FRUITJU1": 302.0,
+        "FRUIT1": 202.0
+      },
+      "expected_components": [
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": 2.0,
+          "duration": 2,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        },
+        {
+          "met": 5.0,
+          "intensity": 1,
+          "frequency": 3.0,
+          "duration": 60,
+          "weekly_minutes": 180,
+          "equivalent_minutes": 180
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 385.0,
+        "MAXVO2_": 2247.0,
+        "SEX": 2.0,
+        "_AGE80": 69.0,
+        "PA1MIN_": 45.0,
+        "_FRUTSUM": 200.0,
+        "_VEGESUM": 229.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 103.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 15.0,
+        "EXERHMM2": null,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 1.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 3000.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 15.0,
+        "PADUR2_": null,
+        "_MINAC11": 45.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 45.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 101.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 3.0,
+          "duration": 15,
+          "weekly_minutes": 45,
+          "equivalent_minutes": 45
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 519.0,
+        "MAXVO2_": 3030.0,
+        "SEX": 1.0,
+        "_AGE80": 54.0,
+        "PA1MIN_": 2156.0,
+        "_FRUTSUM": 0,
+        "_VEGESUM": 97.0,
+        "EXRACT11": 13.0,
+        "EXRACT21": 73.0,
+        "EXEROFT1": 208.0,
+        "EXEROFT2": 230.0,
+        "EXERHMM1": 800.0,
+        "EXERHMM2": 300.0,
+        "METVL11_": 30.0,
+        "METVL21_": 33.0,
+        "ACTIN11_": 1.0,
+        "ACTIN21_": 1.0,
+        "PAFREQ1_": 1867.0,
+        "PAFREQ2_": 7000.0,
+        "PADUR1_": 480.0,
+        "PADUR2_": 180.0,
+        "_MINAC11": 896.0,
+        "_MINAC21": 1260.0,
+        "PAMIN11_": 896.0,
+        "PAMIN21_": 1260.0,
+        "FRUITJU1": 555.0,
+        "FRUIT1": 555.0
+      },
+      "expected_components": [
+        {
+          "met": 3.0,
+          "intensity": 1,
+          "frequency": 1.867,
+          "duration": 480,
+          "weekly_minutes": 896,
+          "equivalent_minutes": 896
+        },
+        {
+          "met": 3.3,
+          "intensity": 1,
+          "frequency": 7.0,
+          "duration": 180,
+          "weekly_minutes": 1260,
+          "equivalent_minutes": 1260
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 208.0,
+        "MAXVO2_": 1215.0,
+        "SEX": 1.0,
+        "_AGE80": 80.0,
+        "PA1MIN_": 180.0,
+        "_FRUTSUM": 157.0,
+        "_VEGESUM": 29.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 103.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 30.0,
+        "EXERHMM2": null,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 3000.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 30.0,
+        "PADUR2_": null,
+        "_MINAC11": 90.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 180.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 204.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 2,
+          "frequency": 3.0,
+          "duration": 30,
+          "weekly_minutes": 90,
+          "equivalent_minutes": 180
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 312.0,
+        "MAXVO2_": 1820.0,
+        "SEX": 1.0,
+        "_AGE80": 76.0,
+        "PA1MIN_": 186.0,
+        "_FRUTSUM": 133.0,
+        "_VEGESUM": 110.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 15.0,
+        "EXEROFT1": 210.0,
+        "EXEROFT2": 210.0,
+        "EXERHMM1": 30.0,
+        "EXERHMM2": 10.0,
+        "METVL11_": 35.0,
+        "METVL21_": 50.0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 2.0,
+        "PAFREQ1_": 2333.0,
+        "PAFREQ2_": 2333.0,
+        "PADUR1_": 30.0,
+        "PADUR2_": 10.0,
+        "_MINAC11": 70.0,
+        "_MINAC21": 23.0,
+        "PAMIN11_": 140.0,
+        "PAMIN21_": 46.0,
+        "FRUITJU1": 101.0,
+        "FRUIT1": 310.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 2,
+          "frequency": 2.333,
+          "duration": 30,
+          "weekly_minutes": 70,
+          "equivalent_minutes": 140
+        },
+        {
+          "met": 5.0,
+          "intensity": 2,
+          "frequency": 2.333,
+          "duration": 10,
+          "weekly_minutes": 23,
+          "equivalent_minutes": 46
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 604.0,
+        "MAXVO2_": 3525.0,
+        "SEX": 1.0,
+        "_AGE80": 45.0,
+        "PA1MIN_": 120.0,
+        "_FRUTSUM": 100.0,
+        "_VEGESUM": 60.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 102.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 100.0,
+        "EXERHMM2": null,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 1.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 2000.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 60.0,
+        "PADUR2_": null,
+        "_MINAC11": 120.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 120.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 555.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 2.0,
+          "duration": 60,
+          "weekly_minutes": 120,
+          "equivalent_minutes": 120
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 239.0,
+        "MAXVO2_": 1396.0,
+        "SEX": 2.0,
+        "_AGE80": 80.0,
+        "PA1MIN_": 450.0,
+        "_FRUTSUM": 200.0,
+        "_VEGESUM": 124.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 88.0,
+        "EXEROFT1": 105.0,
+        "EXEROFT2": null,
+        "EXERHMM1": 45.0,
+        "EXERHMM2": null,
+        "METVL11_": 35.0,
+        "METVL21_": 0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 0,
+        "PAFREQ1_": 5000.0,
+        "PAFREQ2_": null,
+        "PADUR1_": 45.0,
+        "PADUR2_": null,
+        "_MINAC11": 225.0,
+        "_MINAC21": 0,
+        "PAMIN11_": 450.0,
+        "PAMIN21_": 0,
+        "FRUITJU1": 101.0,
+        "FRUIT1": 101.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 2,
+          "frequency": 5.0,
+          "duration": 45,
+          "weekly_minutes": 225,
+          "equivalent_minutes": 450
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ]
+    },
+    {
+      "source_activity": {
+        "EXERANY2": 1.0,
+        "PAMISS1_": 0,
+        "FC60_": 303.0,
+        "MAXVO2_": 1766.0,
+        "SEX": 2.0,
+        "_AGE80": 80.0,
+        "PA1MIN_": 640.0,
+        "_FRUTSUM": 157.0,
+        "_VEGESUM": 243.0,
+        "EXRACT11": 64.0,
+        "EXRACT21": 73.0,
+        "EXEROFT1": 104.0,
+        "EXEROFT2": 104.0,
+        "EXERHMM1": 20.0,
+        "EXERHMM2": 100.0,
+        "METVL11_": 35.0,
+        "METVL21_": 33.0,
+        "ACTIN11_": 2.0,
+        "ACTIN21_": 2.0,
+        "PAFREQ1_": 4000.0,
+        "PAFREQ2_": 4000.0,
+        "PADUR1_": 20.0,
+        "PADUR2_": 60.0,
+        "_MINAC11": 80.0,
+        "_MINAC21": 240.0,
+        "PAMIN11_": 160.0,
+        "PAMIN21_": 480.0,
+        "FRUITJU1": 330.0,
+        "FRUIT1": 204.0
+      },
+      "expected_components": [
+        {
+          "met": 3.5,
+          "intensity": 2,
+          "frequency": 4.0,
+          "duration": 20,
+          "weekly_minutes": 80,
+          "equivalent_minutes": 160
+        },
+        {
+          "met": 3.3,
+          "intensity": 2,
+          "frequency": 4.0,
+          "duration": 60,
+          "weekly_minutes": 240,
+          "equivalent_minutes": 480
+        }
+      ]
+    }
+  ]
+}

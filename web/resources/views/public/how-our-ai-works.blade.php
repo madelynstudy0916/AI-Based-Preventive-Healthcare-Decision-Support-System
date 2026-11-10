@@ -26,13 +26,13 @@
         <header class="information-hero">
             <p class="eyebrow" data-reveal><span class="live-dot" aria-hidden="true"></span> Model transparency</p>
             <h1 id="information-title" class="reveal-delay-1" data-reveal>How Our AI Works</h1>
-            <p class="information-lead reveal-delay-2" data-reveal>A clearer look at how CarePulse turns assessment information into an estimated risk result for preventive health awareness.</p>
+            <p class="information-lead reveal-delay-2" data-reveal>A clearer look at how CarePulse turns assessment information into an experimental survey-status classification for preventive health awareness.</p>
             <p class="information-disclaimer reveal-delay-3" data-reveal><x-icon name="shield" size="20" /><span>CarePulse provides experimental decision support for an academic prototype. It does not diagnose diabetes or replace advice from a qualified healthcare professional.</span></p>
         </header>
 
         <section class="information-section" aria-labelledby="assessment-heading">
             <div class="information-section-heading" data-reveal><span class="step-number">01</span><div><p class="eyebrow">The assessment</p><h2 id="assessment-heading">What the assessment does</h2></div></div>
-            <div class="information-card information-card-soft" data-reveal><p>CarePulse collects the supported information entered in an assessment and sends those inputs to the model configured for that assessment flow. The model returns an estimated likelihood or class output, which CarePulse stores with the assessment history for review and reporting.</p><p>The result is an experimental model output. CarePulse does not independently diagnose a medical condition.</p></div>
+            <div class="information-card information-card-soft" data-reveal><p>CarePulse collects the supported information entered in an assessment and sends those inputs to the model configured for that assessment flow. The model returns a classification score and class output, which CarePulse stores with the assessment history for review and reporting.</p><p>For the current CDC assessment, class 1 means reported diabetes in the source survey. Class 0 contains other included statuses: no diabetes, prediabetes/borderline and pregnancy-only diabetes. This cross-sectional classification does not diagnose diabetes or predict future disease onset.</p></div>
         </section>
 
         <section class="information-section" aria-labelledby="data-heading">
@@ -63,7 +63,7 @@
 
         <section class="information-section" aria-labelledby="use-heading">
             <div class="information-section-heading" data-reveal><span class="step-number">05</span><div><p class="eyebrow">From input to next step</p><h2 id="use-heading">How the result is used</h2></div></div>
-            <ol class="information-flow" aria-label="Assessment result flow"><li data-reveal><span class="step-number">1</span><strong>Assessment inputs</strong></li><li aria-hidden="true" class="information-flow-arrow">→</li><li class="reveal-delay-1" data-reveal><span class="step-number">2</span><strong>Selected prediction model</strong></li><li aria-hidden="true" class="information-flow-arrow">→</li><li class="reveal-delay-2" data-reveal><span class="step-number">3</span><strong>Estimated likelihood or class</strong></li><li aria-hidden="true" class="information-flow-arrow">→</li><li class="reveal-delay-3" data-reveal><span class="step-number">4</span><strong>Monitoring, preventive guidance and reports</strong></li></ol>
+            <ol class="information-flow" aria-label="Assessment result flow"><li data-reveal><span class="step-number">1</span><strong>Assessment inputs</strong></li><li aria-hidden="true" class="information-flow-arrow">→</li><li class="reveal-delay-1" data-reveal><span class="step-number">2</span><strong>Selected prediction model</strong></li><li aria-hidden="true" class="information-flow-arrow">→</li><li class="reveal-delay-2" data-reveal><span class="step-number">3</span><strong>Classification score and class</strong></li><li aria-hidden="true" class="information-flow-arrow">→</li><li class="reveal-delay-3" data-reveal><span class="step-number">4</span><strong>Monitoring, preventive guidance and reports</strong></li></ol>
             <p class="information-note" data-reveal>Where enabled, the recommendation module uses an authorised risk result together with the user's preferences to select preventive guidance. It is separate from the prediction model.</p>
         </section>
 

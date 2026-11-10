@@ -9,6 +9,7 @@
             <p>The score was not recorded with this historical result.</p>
         @endif
         <p class="muted">{{ $result->configurationLabel() }} · US BRFSS survey · not a diagnosis or future-onset probability.</p>
+        <x-lifestyle-values :result="$result" />
     @else
         <p>Legacy Pima score: {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%. This historical model is separate from CDC; scores are not comparable.</p>
     @endif

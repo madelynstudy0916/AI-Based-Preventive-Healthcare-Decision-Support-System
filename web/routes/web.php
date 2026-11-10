@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminManagementController;
+use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CdcModelEvaluationController;
 use App\Http\Controllers\DashboardController;
@@ -16,7 +17,6 @@ use App\Http\Controllers\ModelEvaluationController;
 use App\Http\Controllers\NewPasswordController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetLinkController;
-use App\Http\Controllers\PredictionController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Controllers\ProfileSettingsController;
 use App\Http\Controllers\RecommendationController;
@@ -85,19 +85,19 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
     Route::get('/health-trends', HealthIndicatorTrendController::class)
         ->name('health-trends');
 
-    Route::get('/prediction', [PredictionController::class, 'create'])
+    Route::get('/prediction', [AssessmentController::class, 'create'])
         ->middleware('cache.headers:private;no_store;max_age=0')
         ->name('prediction.create');
 
-    Route::post('/prediction', [PredictionController::class, 'store'])
+    Route::post('/prediction', [AssessmentController::class, 'store'])
         ->middleware('cache.headers:private;no_store;max_age=0')
         ->name('prediction.store');
 
-    Route::post('/prediction/review', [PredictionController::class, 'review'])
+    Route::post('/prediction/review', [AssessmentController::class, 'review'])
         ->middleware('cache.headers:private;no_store;max_age=0')
         ->name('prediction.review');
 
-    Route::get('/prediction/review', [PredictionController::class, 'reviewDraft'])
+    Route::get('/prediction/review', [AssessmentController::class, 'reviewDraft'])
         ->middleware('cache.headers:private;no_store;max_age=0')
         ->name('prediction.review.show');
 
@@ -105,7 +105,7 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
         ->middleware('cache.headers:private;no_store;max_age=0')
         ->name('prediction.existing-care');
 
-    Route::get('/prediction/results/{predictionResult}', [PredictionController::class, 'show'])
+    Route::get('/prediction/results/{predictionResult}', [AssessmentController::class, 'show'])
         ->middleware('cache.headers:private;no_store;max_age=0')
         ->whereNumber('predictionResult')->name('prediction.show');
 

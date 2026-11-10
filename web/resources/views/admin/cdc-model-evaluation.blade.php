@@ -1,7 +1,7 @@
 @extends('layouts.experience')
 
 @section('title', 'CDC Diabetes Model Evaluation')
-@section('description', 'Evaluation-only comparison of four models trained on the prepared CDC BRFSS diabetes health indicators dataset.')
+@section('description', 'Saved CDC BRFSS feature-count and lifestyle research comparisons, plus final bounded prototype validation.')
 @section('body-class', 'cdc-evaluation carepulse-admin')
 @section('authenticated-navigation', 'true')
 
@@ -35,7 +35,7 @@
     <div class="page-header cdc-page-header">
         <p class="eyebrow">Research evaluation · administrator access</p>
         <h1>CDC Diabetes Model Evaluation</h1>
-        <p class="panel-intro">A separate, evaluation-only comparison of Logistic Regression and Random Forest on the prepared US BRFSS health indicators dataset.</p>
+        <p class="panel-intro">Two separate US BRFSS research comparisons: the original 21-feature versus 10-feature experiment, followed by the matched-cohort binary versus detailed lifestyle experiment. These historical comparisons retain their original research models and thresholds. Final bounded validation of the frozen LR and RF prototype appears separately below.</p>
         <p class="notice warning">This research page does not predict for CarePulse users, alter the Pima workflow, or provide a diagnosis. Training runs only through the documented Python command.</p>
     </div>
 
@@ -43,7 +43,7 @@
         <div class="cdc-section-heading">
             <div>
                 <p class="eyebrow">Section A</p>
-                <h2 id="cdc-dataset-heading">Dataset overview</h2>
+                <h2 id="cdc-dataset-heading">Original feature-count experiment: dataset overview</h2>
             </div>
             @if ($datasetLoaded)
                 <span class="cdc-status cdc-status-loaded">Dataset loaded</span>
@@ -62,12 +62,12 @@
                     <strong>{{ $audit['feature_count'] }}</strong>
                 </article>
                 <article class="cdc-stat-card">
-                    <span>Class 0 · no diabetes</span>
+                    <span>Class 0 · other included statuses</span>
                     <strong>{{ number_format($audit['target']['distribution']['0']['count']) }}</strong>
                     <small>{{ number_format($audit['target']['distribution']['0']['proportion'] * 100, 2) }}%</small>
                 </article>
                 <article class="cdc-stat-card">
-                    <span>Class 1 · prediabetes or diabetes</span>
+                    <span>Class 1 · reported diabetes</span>
                     <strong>{{ number_format($audit['target']['distribution']['1']['count']) }}</strong>
                     <small>{{ number_format($audit['target']['distribution']['1']['proportion'] * 100, 2) }}%</small>
                 </article>
@@ -77,7 +77,7 @@
                 <div><dt>Dataset fingerprint</dt><dd><code>{{ $audit['sha256'] }}</code></dd></div>
                 <div><dt>Source</dt><dd><a href="{{ $audit['source'] }}" rel="noreferrer">{{ $audit['source'] }}</a></dd></div>
                 <div><dt>Underlying source</dt><dd>{{ $audit['underlying_source'] }}</dd></div>
-                <div><dt>Target</dt><dd><code>Diabetes_binary</code>: 0 = no diabetes; 1 = prediabetes or diabetes</dd></div>
+                <div><dt>Target</dt><dd><code>Diabetes_binary</code>: 1 = reported diabetes; 0 = other included statuses (no diabetes, prediabetes/borderline and pregnancy-only diabetes). Unknown/refused/missing status was excluded.</dd></div>
             </dl>
             <h3>Input features ({{ $audit['feature_count'] }})</h3>
             <ul class="cdc-feature-list">
@@ -106,6 +106,9 @@
     <section class="cdc-panel" aria-labelledby="cdc-comparison-heading">
         <p class="eyebrow">Section B</p>
         <h2 id="cdc-comparison-heading">Model comparison</h2>
+        @if ($results)
+            <p class="muted">Saved experiment version: <code>{{ $results['experiment']['model_version'] }}</code>. The four entries below are research fits; they are separate from the deployed CDC model version.</p>
+        @endif
         <p class="panel-intro">The table compares actual held-out test results for each independently trained feature configuration. Select a model name to inspect its plots and confusion matrix.</p>
         @if ($results)
             <div class="cdc-table-wrap" role="region" tabindex="0" aria-label="Scrollable CDC test model comparison table">
@@ -223,10 +226,10 @@
                 </div>
                 <div class="cdc-table-wrap">
                     <table class="cdc-matrix-table" aria-label="Selected model test confusion matrix">
-                        <thead><tr><th scope="col">Actual / predicted</th><th scope="col">No diabetes (0)</th><th scope="col">Prediabetes or diabetes (1)</th></tr></thead>
+                        <thead><tr><th scope="col">Actual / predicted</th><th scope="col">Other included statuses (0)</th><th scope="col">Reported diabetes (1)</th></tr></thead>
                         <tbody>
-                            <tr><th scope="row">No diabetes (0)</th><td data-cdc-matrix="0-0">{{ $firstModel['test_metrics']['confusion_matrix'][0][0] }}</td><td data-cdc-matrix="0-1">{{ $firstModel['test_metrics']['confusion_matrix'][0][1] }}</td></tr>
-                            <tr><th scope="row">Prediabetes or diabetes (1)</th><td data-cdc-matrix="1-0">{{ $firstModel['test_metrics']['confusion_matrix'][1][0] }}</td><td data-cdc-matrix="1-1">{{ $firstModel['test_metrics']['confusion_matrix'][1][1] }}</td></tr>
+                            <tr><th scope="row">Other included statuses (0)</th><td data-cdc-matrix="0-0">{{ $firstModel['test_metrics']['confusion_matrix'][0][0] }}</td><td data-cdc-matrix="0-1">{{ $firstModel['test_metrics']['confusion_matrix'][0][1] }}</td></tr>
+                            <tr><th scope="row">Reported diabetes (1)</th><td data-cdc-matrix="1-0">{{ $firstModel['test_metrics']['confusion_matrix'][1][0] }}</td><td data-cdc-matrix="1-1">{{ $firstModel['test_metrics']['confusion_matrix'][1][1] }}</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -311,7 +314,7 @@
         <h2 id="cdc-limitations-heading">Model limitations and conclusion</h2>
         <ul class="cdc-limitations">
             <li><strong>Source population:</strong> prepared survey respondents in the United States; performance is not validated for Malaysian users.</li>
-            <li><strong>Survey outcome:</strong> cross-sectional self-reported status (prediabetes or diabetes), not onset within a defined future time window.</li>
+            <li><strong>Survey outcome:</strong> cross-sectional reported diabetes in class 1; other included statuses, including prediabetes and pregnancy-only diabetes, in class 0. This is not onset within a defined future time window.</li>
             <li><strong>Self-reporting:</strong> recall, reporting, survey sampling, and dataset-preparation choices may affect labels and predictors.</li>
             <li><strong>Class imbalance:</strong> class 1 is the minority. Class weighting and validation threshold selection do not remove bias or guarantee useful operating characteristics.</li>
             <li><strong>Risk-score interpretation:</strong> scores are experimental classifier outputs, not diagnoses or clinically validated individual probabilities.</li>
@@ -557,4 +560,6 @@
             })();
         </script>
     @endif
+    @include('admin.partials.lifestyle-evaluation', ['lifestyle' => $lifestyleResults])
+    @include('admin.partials.cdc-bounded-validation', ['bounded' => $boundedResults])
 @endsection

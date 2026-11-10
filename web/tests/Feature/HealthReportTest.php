@@ -15,15 +15,19 @@ class HealthReportTest extends TestCase
     public function test_user_can_view_and_print_their_own_report_for_an_inclusive_assessment_date_range(): void
     {
         $user = User::factory()->create();
-        $this->createAssessment($user, '2026-06-01 00:00:00', 110, [
+        // Malaysia date boundaries are stored in UTC.
+        $this->createAssessment($user, '2026-05-31 15:59:59', 109, [
+            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.92],
+        ]);
+        $this->createAssessment($user, '2026-05-31 16:00:00', 110, [
             ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.72],
             ['model' => 'random_forest', 'outcome' => 0, 'probability' => 0.31],
         ]);
-        $this->createAssessment($user, '2026-06-30 23:59:59', 145, [
+        $this->createAssessment($user, '2026-06-30 15:59:59', 145, [
             ['model' => 'logistic_regression', 'outcome' => 0, 'probability' => 0.28],
             ['model' => 'random_forest', 'outcome' => 1, 'probability' => 0.69],
         ]);
-        $this->createAssessment($user, '2026-07-01 00:00:00', 180, [
+        $this->createAssessment($user, '2026-06-30 16:00:00', 180, [
             ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.91],
         ]);
 
@@ -35,8 +39,8 @@ class HealthReportTest extends TestCase
             ->assertOk()
             ->assertSee('2026-06-01 to 2026-06-30')
             ->assertSee('2 health record(s)')
-            ->assertSee('Assessment Jun 1, 2026')
-            ->assertSee('Assessment Jun 30, 2026')
+            ->assertSee('Assessment 1 Jun 2026, 12:00 AM MYT')
+            ->assertSee('Assessment 30 Jun 2026, 11:59 PM MYT')
             ->assertSee('72.0%')
             ->assertSee('31.0%')
             ->assertSee('Legacy Pima Random Forest')
@@ -53,7 +57,9 @@ class HealthReportTest extends TestCase
                 'start_date' => '2026-06-01',
                 'end_date' => '2026-06-30',
             ]))
-            ->assertDontSee('Assessment Jul 1, 2026')
+            ->assertDontSee('Assessment 31 May 2026')
+            ->assertDontSee('92.0%')
+            ->assertDontSee('Assessment 1 Jul 2026')
             ->assertDontSee('91.0%');
     }
 
@@ -175,7 +181,7 @@ class HealthReportTest extends TestCase
                     'end_date' => '2026-06-30',
                 ]))
                 ->assertOk()
-                ->assertSee('Report generated: 12 Jun 2026, 4:00 PM MYT');
+                ->assertSee('Report generated: 12 Jun 2026, 4:00 PM Malaysia time (UTC+08:00)');
         } finally {
             Carbon::setTestNow();
         }

@@ -1,0 +1,84 @@
+{
+  "version": "brfss2015-rf-bounded-v1.0.0",
+  "parent_version": "brfss2015-lifestyle-v1.0.0",
+  "locked_at_utc": "2026-11-10T06:15:07.987640+00:00",
+  "policy": {
+    "reference": "Actual frozen deployed LR, threshold 0.5435921636671758, on identical clean validation respondents.",
+    "constraints": [
+      "Detailed RF recall >= deployed LR recall",
+      "Detailed RF precision >= deployed LR precision"
+    ],
+    "objective": "Highest eligible positive-class F1",
+    "ties": [
+      "Higher recall",
+      "Higher threshold"
+    ],
+    "arithmetic": "Exact integer-count cross-products and rational F1 ranking; prediction is score >= threshold.",
+    "candidate_thresholds": "Distinct detailed RF validation scores only; no test thresholds or relaxed constraints.",
+    "binary_rf": "Reference only; original research threshold is unchanged.",
+    "recommendation_safety_check": "After freezing, require no reversal of the LR precision/recall advantage on the historical held-out subset for A; otherwise B with no retuning. This is not part of threshold optimization.",
+    "test_role": "Previously inspected historical held-out subset; post-hoc operating-point assessment, not untouched independent confirmation.",
+    "no_further_cycle": true
+  },
+  "target_definition": "1 = self-reported diabetes (DIABETE3=1); 0 = no diabetes, prediabetes/borderline, or pregnancy-only diabetes (DIABETE3=2,3,4). Unknown/refused/missing excluded.",
+  "cohort_audit": {
+    "rows": 295016,
+    "cohort_sha256": "0317a9aa6208edccb0cb958b12955310ba5afc366188ff7c8baa039f3d143170",
+    "split_manifest_sha256": "a7a7d6770039ea93c75edc7a552ea2b59642adc965737257951f9745efffd06e",
+    "lr_original_partition_hashes_verified": true,
+    "rf_partitions": {
+      "train": {
+        "rows": 204375,
+        "respondent_ids_sha256": "c04c186ff6264dccb8cfb776802af3e0427721ff0b564b58035631b48dfcc485"
+      },
+      "validation": {
+        "rows": 45336,
+        "respondent_ids_sha256": "27a2bc993ad9a79b9e98734027e3f09eedaad0e93ef201476653778ed6cd0f78"
+      },
+      "test": {
+        "rows": 45305,
+        "respondent_ids_sha256": "3436278b84a11a8c9a19f2ac52f384850bec83533ba8dd6aff1072dc0bf67766"
+      }
+    },
+    "common": {
+      "validation": {
+        "rows": 19996,
+        "respondent_ids_sha256": "c43b8a1366c4bc002ce6c645902f109f68ec7e8cc9a85a48930533d16c2a90c3",
+        "groups": 910
+      },
+      "test": {
+        "rows": 21655,
+        "respondent_ids_sha256": "e904ed30aa1d9c2143bf890f4abd02045f65e208ab3222a465b8128d02a1932a",
+        "groups": 923
+      }
+    },
+    "selection_excludes": "Any binary input vector in original deployed LR training OR threshold-selection validation, and inputs outside deployed BMI domain.",
+    "rf_train_common_validation_group_overlap": 0,
+    "rf_train_common_test_group_overlap": 0,
+    "common_validation_test_group_overlap": 0,
+    "deployed_lr_seen_group_overlap": 0
+  },
+  "software": {
+    "python": "3.14.5",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "scikit_learn": "1.9.1"
+  },
+  "recovery": {
+    "scope": "Project model directories and all lifestyle-study subdirectories",
+    "existing_other_bundles": [
+      "ML\\models\\cdc-10\\pipeline.joblib",
+      "ML\\models\\cdc\\pipeline.joblib",
+      "ML\\models\\logistic_regression.joblib",
+      "ML\\models\\random_forest.joblib"
+    ],
+    "lifestyle_rf_recovered": false,
+    "action": "Reproduce only binary/detailed RF once on original training respondents."
+  },
+  "fit_code_sha256": "3b04ac187b5d6d3fc6001c1d938a9fa12b221da58979c430d217048482cbeeec",
+  "artifact_code_sha256": "449d2cbaa1c597cd954dd6d18918a250b3918e138a1e97706dcc662fc6166500",
+  "parent_results_sha256": "43032b0c58f687804d702c024ed2795182fab6906453545d4b3b82b91f9636c2",
+  "original_research_source_sha256": "12a493340939cc79aba0579351f779ff626fe5fe9a7b6ec57669ca6bf18203a1",
+  "deployed_metadata_sha256": "c3d9d61bbf49d7f2b903f7e233e5b399d05ff7a3b6fcd7ad4aeec2d4c4e946e3",
+  "deployed_bundle_sha256": "35721c1d3bf62b65eb4939953dae45a19cc9e720064ac67e4f152c9256b16bba"
+}

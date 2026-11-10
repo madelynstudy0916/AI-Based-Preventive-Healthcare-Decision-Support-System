@@ -62,6 +62,10 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 cdc_model = CdcModel()
 
+from cdc_lifestyle import create_blueprint
+
+app.register_blueprint(create_blueprint())
+
 
 @app.post("/predict/cdc")
 def predict_cdc():

@@ -267,8 +267,8 @@ class HealthUpdateReminderTest extends TestCase
         $this->actingAs($user)
             ->get(route('health-records.create'))
             ->assertOk()
-            ->assertSee('leave any field blank')
-            ->assertSee('no new laboratory tests or prediction assessment are required');
+            ->assertSee('does not automatically run a prediction')
+            ->assertSee('Record only measurements you already have; you do not need to perform new tests for CarePulse.');
 
         $this->post(route('health-records.store'), [
             'glucose' => '101',

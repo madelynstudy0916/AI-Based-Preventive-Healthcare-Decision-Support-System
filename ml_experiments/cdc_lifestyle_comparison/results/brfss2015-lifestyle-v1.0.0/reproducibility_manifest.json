@@ -1,0 +1,73 @@
+{
+  "verified_at_utc": "2026-11-09T14:36:56.705807+00:00",
+  "protected_files_checked": 321,
+  "modified_existing_files": [
+    "web/app/Http/Controllers/CdcModelEvaluationController.php",
+    "web/config/cdc_evaluation.php",
+    "web/resources/views/admin/cdc-model-evaluation.blade.php"
+  ],
+  "unexpected_changes": [],
+  "study_code_sha256": {
+    "ml_experiments/cdc_lifestyle_comparison/sources.py": "fd660fb2268f6d04a7c352682990c5d9f656474010037f46cee28f92d00ee962",
+    "ml_experiments/cdc_lifestyle_comparison/reconstruction.py": "f435de6247058e1ce7e5fb6711df9e855d9c9e3d17d0501825b7555510cf0a87",
+    "ml_experiments/cdc_lifestyle_comparison/evaluation.py": "12a493340939cc79aba0579351f779ff626fe5fe9a7b6ec57669ca6bf18203a1",
+    "ml_experiments/cdc/experiment.py": "d3a3bebaf2c68d1a980f0214d2fe422defcc5237a901ed4428cea70836d3ed1d"
+  },
+  "saved_result_sha256": {
+    "reconstruction_audit.json": "b34efc7f3e5e93a3e45db9ff12dab41be4c857c58f022a48358de367310559f5",
+    "lifestyle_evaluation.json": "43032b0c58f687804d702c024ed2795182fab6906453545d4b3b82b91f9636c2"
+  },
+  "tests": {
+    "study_python": {
+      "passed": 17,
+      "retraining": false
+    },
+    "existing_python": {
+      "passed": 21
+    },
+    "focused_laravel": {
+      "passed": 16,
+      "assertions": 108
+    },
+    "javascript": {
+      "passed": 6
+    },
+    "vite_build": "passed",
+    "pint": "passed"
+  },
+  "laravel_baseline": {
+    "tests": 248,
+    "passed": 243,
+    "failed": 4,
+    "skipped": 1
+  },
+  "laravel_full": {
+    "tests": 252,
+    "passed": 247,
+    "failed": 4,
+    "skipped": 1
+  },
+  "unchanged_baseline_failures": [
+    "Tests\\Feature\\HealthReportTest::test_user_can_view_and_print_their_own_report_for_an_inclusive_assessment_date_range",
+    "Tests\\Feature\\HealthReportTest::test_report_generated_timestamp_uses_malaysia_time",
+    "Tests\\Feature\\HealthUpdateReminderTest::test_record_only_entry_is_authenticated_and_does_not_run_a_prediction",
+    "Tests\\Feature\\PredictionTest::test_homepage_is_preserved_and_prediction_page_requires_authentication"
+  ],
+  "new_failing_tests": [],
+  "notes": [
+    "Full Laravel run preceded the last calibration-display refinement; final focused tests passed after that refinement.",
+    "Existing four Laravel failures and one optional integration skip were preserved.",
+    "No existing research or deployed model was retrained after completion.",
+    "Live browser visual QA was not performed."
+  ],
+  "legacy_bundle_class_labels": {
+    "cdc": {
+      "0": "No diabetes reported",
+      "1": "Prediabetes or diabetes reported"
+    },
+    "cdc-10": {
+      "0": "No diabetes reported",
+      "1": "Prediabetes or diabetes reported"
+    }
+  }
+}
