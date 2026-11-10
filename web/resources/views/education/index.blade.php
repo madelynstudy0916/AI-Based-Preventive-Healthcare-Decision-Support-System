@@ -115,5 +115,6 @@
 
     {{ $articles->links() }}
 </main>
+<x-footer />
 </body>
 </html>

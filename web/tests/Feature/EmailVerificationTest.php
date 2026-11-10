@@ -141,7 +141,6 @@ class EmailVerificationTest extends TestCase
             'health-records.index',
             'prediction.create',
             'health-reports.index',
-            'health-reports.pdf',
             'profile.preferences.edit',
             'profile.settings.edit',
             'notifications.index',
@@ -150,6 +149,9 @@ class EmailVerificationTest extends TestCase
             $this->get(route($name))
                 ->assertRedirect(route('verification.notice'));
         }
+
+        $this->get(route('health-reports.pdf', 999999))
+            ->assertRedirect(route('verification.notice'));
 
         $this->post(route('prediction.store'), [])
             ->assertRedirect(route('verification.notice'));

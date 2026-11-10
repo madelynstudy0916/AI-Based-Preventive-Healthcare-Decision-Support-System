@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\AssessmentReadyMail;
+use App\Models\HealthReport;
 use App\Models\PredictionResult;
 use App\Models\User;
 use App\Services\CdcAssessment;
@@ -216,7 +217,8 @@ class CdcPredictionTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSee('Latest CDC assessment')->assertSee('CDC Logistic Regression');
         $range = ['start_date' => now()->subDay()->toDateString(), 'end_date' => now()->addDay()->toDateString()];
         $this->get(route('health-reports.index', $range))->assertOk()->assertSee('Latest Assessment Snapshot')->assertSee('View Assessment Details')->assertDontSee('CDC Logistic Regression')->assertDontSee('Legacy Pima');
-        $this->get(route('health-reports.pdf', $range))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $report = HealthReport::query()->where('user_id', $owner->id)->where('start_date', $range['start_date'])->firstOrFail();
+        $this->get(route('health-reports.pdf', $report->id))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $first->update(['artifact_id' => str_repeat('c', 64)]);
         $this->get(route('prediction.show', $second->id))->assertOk()->assertSee('No previous CDC assessment with the same fitted model identity');
         $this->actingAs($other)->get(route('prediction.show', $second->id))->assertNotFound();

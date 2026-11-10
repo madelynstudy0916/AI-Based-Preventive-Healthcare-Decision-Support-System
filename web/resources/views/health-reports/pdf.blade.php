@@ -30,11 +30,11 @@
         <p class="muted">Latest recorded measurements in this period.</p>
         <table><thead><tr><th>Measurement</th><th>Latest reading</th><th>Recorded</th></tr></thead><tbody>
             @foreach (\App\Models\HealthMeasurement::TYPES as $type)
-                @php($measurement = $latestMeasurements[$type])
+                @php($measurement = $latestMeasurements[$type] ?? null)
                 <tr><td>{{ \App\Models\HealthMeasurement::LABELS[$type] }}</td>
                     @if ($measurement)
-                        <td>{{ $latestValues[$type] }} {{ $measurement->unit }}</td>
-                        <td>{{ \App\Support\DisplayTime::format($measurement->measured_at, 'j M Y, g:i A') }} MYT</td>
+                        <td>{{ $measurement['value'] }} {{ $measurement['unit'] }}</td>
+                        <td>{{ \App\Support\DisplayTime::format(\Illuminate\Support\Carbon::parse($measurement['measured_at']), 'j M Y, g:i A') }} MYT</td>
                     @else
                         <td colspan="2">No reading recorded in this period</td>
                     @endif
@@ -52,10 +52,9 @@
 
     <section class="section">
         <h2>Latest Assessment Snapshot</h2>
-        @if ($latestAssessment)
-            @if ($latestAssessment->isCdc())<p>Estimated risk level: <strong>{{ $latestAssessment->predicted_outcome === 1 ? 'Higher' : 'Lower' }}</strong></p>
-            @else<p>Recorded assessment result: <strong>{{ $latestAssessment->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</strong></p>@endif
-            <p>Assessment date: {{ \App\Support\DisplayTime::format($latestAssessment->assessment_date, 'j M Y') }}</p>
+            @if ($latestAssessment)
+            <p>Estimated risk level: <strong>{{ $latestAssessment['risk_label'] }}</strong></p>
+            <p>Assessment date: {{ \App\Support\DisplayTime::format(\Illuminate\Support\Carbon::parse($latestAssessment['assessment_date']), 'j M Y') }}</p>
         @else
             <p>No assessment result was recorded during this period.</p>
         @endif
@@ -66,7 +65,7 @@
         <ul>
             <li><a href="{{ route('health-records.create') }}">Add Health Update</a></li>
             <li><a href="{{ route('health-trends') }}">View Health Indicator Trends</a></li>
-            <li><a href="{{ $latestAssessment ? route('prediction.show', $latestAssessment->id) : route('dashboard').'#latest-assessment-result' }}">View Assessment Details</a></li>
+            <li><a href="{{ $latestAssessment ? route('prediction.show', $latestAssessment['id']) : route('dashboard').'#latest-assessment-result' }}">View Assessment Details</a></li>
             <li><a href="{{ route('recommendations.index') }}">View Personalised Guidance</a></li>
         </ul>
     </section>

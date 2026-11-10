@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\HealthMeasurement;
+use App\Models\HealthReport;
 use App\Models\PredictionResult;
 use App\Support\DisplayTime;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -19,39 +20,137 @@ class HealthReportController extends Controller
         $data = $this->reportData($request, false);
 
         if ($data['hasDateRange']) {
-            $key = $this->historyKey($data['startDate'], $data['endDate']);
-            $history = $request->session()->get('health_report_history', []);
-            $history[$key] ??= [
-                'start_date' => $data['startDate'],
-                'end_date' => $data['endDate'],
-                'generated_at' => $data['generatedAt']->toIso8601String(),
-            ];
-            $request->session()->put('health_report_history', $history);
-            $data['generatedAt'] = Carbon::parse($history[$key]['generated_at']);
+            $report = $request->user()->healthReports()->firstOrCreate(
+                [
+                    'start_date' => $data['startDate'],
+                    'end_date' => $data['endDate'],
+                ],
+                [
+                    'generated_at' => $data['generatedAt'],
+                    'report_snapshot' => $this->snapshotFromData($data),
+                ],
+            );
+
+            $data = $this->dataFromReport($report);
+            $data['healthReport'] = $report;
         }
 
         return view('health-reports.index', $data);
     }
 
-    public function history(Request $request): View
+    public function show(Request $request, int $healthReport): View
     {
-        $history = collect($request->session()->get('health_report_history', []))
-            ->sortByDesc('generated_at')
-            ->values();
+        $report = $this->ownedReport($request, $healthReport);
 
-        return view('health-reports.history', ['reports' => $history]);
+        return view('health-reports.index', [
+            ...$this->dataFromReport($report),
+            'healthReport' => $report,
+        ]);
     }
 
-    public function download(Request $request): Response
+    public function history(Request $request): View
     {
-        $data = $this->reportData($request, true);
-        $key = $this->historyKey($data['startDate'], $data['endDate']);
-        $report = $request->session()->get('health_report_history', [])[$key] ?? null;
-        abort_unless(is_array($report), 404);
-        $data['generatedAt'] = Carbon::parse($report['generated_at']);
+        $reports = $request->user()->healthReports()
+            ->latest('generated_at')
+            ->latest('id')
+            ->get();
+
+        return view('health-reports.history', ['reports' => $reports]);
+    }
+
+    public function download(Request $request, int $healthReport): Response
+    {
+        $report = $this->ownedReport($request, $healthReport);
+
+        return $this->downloadReport($report);
+    }
+
+    public function downloadForPeriod(Request $request): Response
+    {
+        $validated = $request->validate([
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d'],
+        ]);
+        abort_if($validated['start_date'] > $validated['end_date'], 404);
+
+        $report = $request->user()->healthReports()
+            ->where('start_date', $validated['start_date'])
+            ->where('end_date', $validated['end_date'])
+            ->firstOrFail();
+
+        return $this->downloadReport($report);
+    }
+
+    private function downloadReport(HealthReport $report): Response
+    {
+        $data = $this->dataFromReport($report);
 
         return Pdf::loadView('health-reports.pdf', $data)
-            ->download("health-report-{$data['startDate']}-to-{$data['endDate']}.pdf");
+            ->download("health-report-{$report->start_date}-to-{$report->end_date}.pdf");
+    }
+
+    /**
+     * @return array{
+     *     latestMeasurements: array<string, array<string, string>|null>,
+     *     latestValues: array<string, string|null>,
+     *     changes: array<int, string>,
+     *     latestAssessment: array<string, mixed>|null,
+     *     startDate: ?string,
+     *     endDate: ?string,
+     *     hasDateRange: bool,
+     *     generatedAt: Carbon
+     * }
+     */
+    private function dataFromReport(HealthReport $report): array
+    {
+        $snapshot = $report->report_snapshot;
+
+        return [
+            'latestMeasurements' => $snapshot['latest_measurements'] ?? [],
+            'latestValues' => [],
+            'changes' => $snapshot['changes'] ?? [],
+            'latestAssessment' => $snapshot['latest_assessment'] ?? null,
+            'startDate' => $report->start_date,
+            'endDate' => $report->end_date,
+            'hasDateRange' => true,
+            'generatedAt' => $report->generated_at,
+        ];
+    }
+
+    private function ownedReport(Request $request, int $reportId): HealthReport
+    {
+        return $request->user()->healthReports()->findOrFail($reportId);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    private function snapshotFromData(array $data): array
+    {
+        $latestMeasurements = [];
+        foreach (HealthMeasurement::TYPES as $type) {
+            $measurement = $data['latestMeasurements'][$type] ?? null;
+            $latestMeasurements[$type] = $measurement === null ? null : [
+                'value' => $data['latestValues'][$type],
+                'unit' => $measurement->unit,
+                'measured_at' => $measurement->measured_at->toIso8601String(),
+            ];
+        }
+
+        $assessment = $data['latestAssessment'];
+        $latestAssessment = $assessment === null ? null : [
+            'id' => $assessment->id,
+            'risk_label' => $assessment->estimatedRiskLabel(),
+            'assessment_date' => $assessment->assessment_date->toIso8601String(),
+        ];
+
+        return [
+            'latest_measurements' => $latestMeasurements,
+            'changes' => $data['changes'],
+            'latest_assessment' => $latestAssessment,
+            'generated_at' => $data['generatedAt']->toIso8601String(),
+        ];
     }
 
     /**
@@ -148,11 +247,6 @@ class HealthReportController extends Controller
             'hasDateRange' => $hasDateRange,
             'generatedAt' => now(),
         ];
-    }
-
-    private function historyKey(string $startDate, string $endDate): string
-    {
-        return sha1($startDate.'|'.$endDate);
     }
 
     private function formatValue(mixed $value): string

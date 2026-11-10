@@ -118,7 +118,8 @@ class PredictionTest extends TestCase
         ]))
             ->assertOk()
             ->assertSee('Latest Assessment Snapshot')
-            ->assertSee('Positive (1)')
+            ->assertSee('Higher estimated likelihood')
+            ->assertDontSee('Positive (1)')
             ->assertDontSee('199')
             ->assertDontSee('secret-version');
     }

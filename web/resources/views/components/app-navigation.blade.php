@@ -54,7 +54,7 @@
             'active' => request()->routeIs('health-reports.*'),
             'items' => [
                 ['Generate Report', 'Choose a date range to create a concise summary', 'plus', route('health-reports.index').'#date-range-heading'],
-                ['Report History', 'View reports generated in this session', 'clock', route('health-reports.history')],
+                ['Report History', 'Review reports saved to your account', 'clock', route('health-reports.history')],
             ],
         ],
     ];

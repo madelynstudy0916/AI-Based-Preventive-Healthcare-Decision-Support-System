@@ -16,5 +16,6 @@
         </dl>
         @include('admin.admins.form', ['action' => route('admin.admins.update', $admin), 'method' => 'PATCH', 'admin' => $admin])
     </main>
+    <x-footer />
 </body>
 </html>

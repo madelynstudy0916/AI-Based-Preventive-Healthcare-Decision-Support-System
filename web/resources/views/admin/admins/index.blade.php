@@ -56,6 +56,7 @@
             </div>
         </x-card>
     </main>
+    <x-footer />
     <x-confirmation-dialog />
 </body>
 </html>
