@@ -5,11 +5,6 @@
     $recentNotifications ??= $member->inAppNotifications()->latest()->latest('id')->limit(4)->get();
     $initials = \Illuminate\Support\Str::of($member->name)->squish()->explode(' ')
         ->take(2)->map(fn ($part) => \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($part, 0, 1)))->implode('');
-    $canDownloadReport = request()->routeIs('health-reports.index')
-        && request()->filled('start_date') && request()->filled('end_date');
-    $reportDownloadUrl = $canDownloadReport
-        ? route('health-reports.pdf', request()->only(['start_date', 'end_date']))
-        : route('health-reports.index').'#date-range-heading';
     $groups = [
         'health' => [
             'title' => 'My Health',
@@ -58,9 +53,8 @@
             'small' => 'Review your records and estimated risk results.',
             'active' => request()->routeIs('health-reports.*'),
             'items' => [
-                ['Health reports', 'View summaries of your saved records', 'records', route('health-reports.index')],
-                ['Generate report', 'Choose a date range to create a summary', 'plus', route('health-reports.index').'#date-range-heading'],
-                ['Download report', $canDownloadReport ? 'Download the selected date range as a PDF' : 'Choose a date range, then download the PDF', 'records', $reportDownloadUrl],
+                ['Generate Report', 'Choose a date range to create a concise summary', 'plus', route('health-reports.index').'#date-range-heading'],
+                ['Report History', 'View reports generated in this session', 'clock', route('health-reports.history')],
             ],
         ],
     ];

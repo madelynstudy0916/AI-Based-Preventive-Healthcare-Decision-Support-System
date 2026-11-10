@@ -2,92 +2,75 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <x-page-title title="Health Reports" />
+    <x-page-title title="CarePulse Report" />
     @include('layouts.partials.favicon')
     <style>
-        body { color: #18332d; font-family: DejaVu Sans, sans-serif; font-size: 10px; }
+        body { color: #20302E; font-family: DejaVu Sans, sans-serif; font-size: 11px; }
         h1 { margin-bottom: 4px; font-size: 22px; }
-        h2 { margin: 0 0 5px; font-size: 14px; }
-        h3 { margin: 0 0 6px; font-size: 11px; }
-        p { line-height: 1.45; }
-        .muted { color: #52685f; }
-        .summary { margin: 16px 0; padding: 10px; border: 1px solid #aabbb2; }
-        .record { margin: 14px 0; padding: 12px; border: 1px solid #aabbb2; page-break-inside: avoid; }
-        .measurements { width: 100%; margin: 10px 0; border-collapse: collapse; }
-        .measurements td { width: 25%; padding: 4px; border: 1px solid #dce9e2; }
-        .results { width: 100%; border-collapse: collapse; }
-        .results td { width: 50%; padding: 8px; border: 1px solid #dce9e2; vertical-align: top; }
-        .marker { margin: 6px 0; padding: 5px; border: 1px solid #9a7652; color: #62451f; }
+        h2 { margin: 0 0 8px; font-size: 15px; }
+        h3 { margin: 0 0 5px; font-size: 12px; }
+        p, li { line-height: 1.5; }
+        .muted { color: #596763; }
+        .section { margin: 14px 0; padding: 12px; border: 1px solid #DCE5E1; page-break-inside: avoid; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 7px; border: 1px solid #DCE5E1; text-align: left; }
         .disclaimer { margin-top: 18px; padding: 10px; border: 1px solid #819b8c; }
     </style>
 </head>
 <body>
-    <h1>My health report</h1>
-    <p class="muted">Assessment date range: {{ $startDate }} to {{ $endDate }}</p>
-    <p class="muted">Report generated: {{ \App\Support\DisplayTime::format($generatedAt) }} Malaysia time (UTC+08:00)</p>
-    <p class="muted">Saved CDC and legacy Pima results retain their model identities. Their experimental scores are not comparable or clinically validated disease probabilities.</p>
+    <h1>CarePulse Report</h1>
+    <section class="section">
+        <h2>Report Overview</h2>
+        <p><strong>Generated date:</strong> {{ \App\Support\DisplayTime::format($generatedAt, 'j M Y') }} MYT</p>
+        <p><strong>Reporting period:</strong> {{ $startDate }} to {{ $endDate }}</p>
+    </section>
 
-    <div class="summary">
-        <strong>{{ $records->count() }} assessment(s)</strong> in the selected date range.
-        Measurements and results shown here are from the signed-in user's account.
-    </div>
+    <section class="section">
+        <h2>Health Summary</h2>
+        <p class="muted">Latest recorded measurements in this period.</p>
+        <table><thead><tr><th>Measurement</th><th>Latest reading</th><th>Recorded</th></tr></thead><tbody>
+            @foreach (\App\Models\HealthMeasurement::TYPES as $type)
+                @php($measurement = $latestMeasurements[$type])
+                <tr><td>{{ \App\Models\HealthMeasurement::LABELS[$type] }}</td>
+                    @if ($measurement)
+                        <td>{{ $latestValues[$type] }} {{ $measurement->unit }}</td>
+                        <td>{{ \App\Support\DisplayTime::format($measurement->measured_at, 'j M Y, g:i A') }} MYT</td>
+                    @else
+                        <td colspan="2">No reading recorded in this period</td>
+                    @endif
+                </tr>
+            @endforeach
+        </tbody></table>
+    </section>
 
-    @forelse ($records as $record)
-        <article class="record">
-            <h2>{{ $record->predictionResults->isEmpty() ? 'Health information update' : 'Assessment' }} {{ \App\Support\DisplayTime::format($record->assessment_date) }} MYT</h2>
-            <p class="muted">Measured {{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date) }} MYT</p>
-            @if ($isDemoAccount)
-                <p class="marker"><strong>Test/demo record:</strong> This assessment belongs to the seeded demo account.</p>
-            @endif
+    <section class="section">
+        <h2>Changes During This Period</h2>
+        @if ($changes)<ul>@foreach ($changes as $change)<li>{{ $change }}</li>@endforeach</ul>
+        @else<p>No comparison is available because fewer than two measurements were recorded for each indicator.</p>@endif
+        <p class="muted">Changes compare the earliest and latest recorded measurement of each type in this period.</p>
+    </section>
 
-            <table class="measurements">
-                <tbody>
-                @foreach ($record->isCdc() ? ['BMI (kg/m²)' => 'bmi', 'Age (years)' => 'age'] : [
-                    'Pregnancies (count)' => 'pregnancies',
-                    'Glucose (mg/dL)' => 'glucose',
-                    'Blood pressure (mm Hg; type not specified)' => 'blood_pressure',
-                    'Skin thickness (mm; site not specified)' => 'skin_thickness',
-                    'Insulin (mu U/mL)' => 'insulin',
-                    'BMI (unit not specified by input form)' => 'bmi',
-                    'Diabetes pedigree function (unit not specified)' => 'diabetes_pedigree_function',
-                    'Age (years)' => 'age',
-                ] as $label => $field)
-                    @if ($loop->iteration % 4 === 1)<tr>@endif
-                    <td><strong>{{ $label }}:</strong> {{ $record->{$field} ?? 'Not provided' }}</td>
-                    @if ($loop->iteration % 4 === 0 || $loop->last)</tr>@endif
-                @endforeach
-                </tbody>
-            </table>
+    <section class="section">
+        <h2>Latest Assessment Snapshot</h2>
+        @if ($latestAssessment)
+            @if ($latestAssessment->isCdc())<p>Estimated risk level: <strong>{{ $latestAssessment->predicted_outcome === 1 ? 'Higher' : 'Lower' }}</strong></p>
+            @else<p>Recorded assessment result: <strong>{{ $latestAssessment->predicted_outcome === 1 ? 'Positive (1)' : 'Negative (0)' }}</strong></p>@endif
+            <p>Assessment date: {{ \App\Support\DisplayTime::format($latestAssessment->assessment_date, 'j M Y') }}</p>
+        @else
+            <p>No assessment result was recorded during this period.</p>
+        @endif
+    </section>
 
-            @if ($record->predictionResults->isEmpty())
-                <p class="muted">No selected-model result is available for this historical assessment.</p>
-            @else
-                @foreach ($record->predictionResults as $result)
-                    <table class="results">
-                        <tbody><tr><td>
-                            <h3>{{ $result->modelLabel() }} · {{ $result->model_version }}</h3>
-                            <p><strong>Prediction assessment date:</strong> {{ \App\Support\DisplayTime::format($result->assessment_date) }} MYT</p>
-                            <p>{{ $result->classificationLabel() }}</p>
-                            @if ($result->isCdc())
-                                <p>CDC ({{ $result->configurationLabel() }}) experimental classification score: {{ $result->model_score === null ? 'Not recorded' : number_format($result->model_score, 4) }}; validation threshold: {{ $result->classification_threshold === null ? 'Not recorded' : number_format($result->classification_threshold, 6) }}.</p>
-                                <p>US survey-reported status; not a clinical probability. Inputs and explanation can be reviewed in the signed-in assessment result.</p>
-                            @else
-                                <p>Legacy Pima score: {{ number_format($result->probability_of_outcome_1 * 100, 1) }}%.</p>
-                            @endif
-                            @if ($result->hasTestOrDemoVersion())
-                                <p class="marker"><strong>Test/demo result:</strong> this result is marked {{ $result->model_version }}.</p>
-                            @endif
-                        </td></tr></tbody>
-                    </table>
-                @endforeach
-            @endif
-        </article>
-    @empty
-        <p>No assessments were found in this date range.</p>
-    @endforelse
+    <section class="section">
+        <h2>Follow-Up Links</h2>
+        <ul>
+            <li><a href="{{ route('health-records.create') }}">Add Health Update</a></li>
+            <li><a href="{{ route('health-trends') }}">View Health Indicator Trends</a></li>
+            <li><a href="{{ $latestAssessment ? route('prediction.show', $latestAssessment->id) : route('dashboard').'#latest-assessment-result' }}">View Assessment Details</a></li>
+            <li><a href="{{ route('recommendations.index') }}">View Personalised Guidance</a></li>
+        </ul>
+    </section>
 
-    <aside class="disclaimer">
-        <strong>Prototype disclaimer:</strong> CDC results classify reported status in a US survey and are not validated for Malaysia. Legacy Pima results concern Pima Indian women aged 21 and older. The scores are not comparable, not diagnoses and not future-onset predictions. Results are not personal medical advice.
-    </aside>
+    <aside class="disclaimer"><strong>Disclaimer:</strong> CarePulse is a preventive healthcare decision-support prototype. This report is not a diagnosis or medical advice and does not replace a healthcare professional.</aside>
 </body>
 </html>

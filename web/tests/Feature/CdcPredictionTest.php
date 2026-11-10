@@ -215,7 +215,7 @@ class CdcPredictionTest extends TestCase
         $this->get(route('health-records.index'))->assertOk()->assertSee('CDC Logistic Regression')->assertSee('Legacy Pima')->assertSee('legacy-pima-1');
         $this->get(route('dashboard'))->assertOk()->assertSee('Latest CDC assessment')->assertSee('CDC Logistic Regression');
         $range = ['start_date' => now()->subDay()->toDateString(), 'end_date' => now()->addDay()->toDateString()];
-        $this->get(route('health-reports.index', $range))->assertOk()->assertSee('CDC Logistic Regression')->assertSee('Legacy Pima');
+        $this->get(route('health-reports.index', $range))->assertOk()->assertSee('Latest Assessment Snapshot')->assertSee('View Assessment Details')->assertDontSee('CDC Logistic Regression')->assertDontSee('Legacy Pima');
         $this->get(route('health-reports.pdf', $range))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $first->update(['artifact_id' => str_repeat('c', 64)]);
         $this->get(route('prediction.show', $second->id))->assertOk()->assertSee('No previous CDC assessment with the same fitted model identity');
