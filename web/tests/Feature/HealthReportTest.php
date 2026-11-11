@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\HealthReport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -12,114 +13,182 @@ class HealthReportTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_user_can_view_and_print_their_own_report_for_an_inclusive_assessment_date_range(): void
+    public function test_report_summarizes_latest_measurements_and_simple_changes_in_the_selected_period(): void
     {
         $user = User::factory()->create();
-        // Malaysia date boundaries are stored in UTC.
-        $this->createAssessment($user, '2026-05-31 15:59:59', 109, [
-            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.92],
-        ]);
-        $this->createAssessment($user, '2026-05-31 16:00:00', 110, [
-            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.72],
-            ['model' => 'random_forest', 'outcome' => 0, 'probability' => 0.31],
-        ]);
-        $this->createAssessment($user, '2026-06-30 15:59:59', 145, [
-            ['model' => 'logistic_regression', 'outcome' => 0, 'probability' => 0.28],
-            ['model' => 'random_forest', 'outcome' => 1, 'probability' => 0.69],
-        ]);
-        $this->createAssessment($user, '2026-06-30 16:00:00', 180, [
-            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.91],
-        ]);
+        $this->measurement($user, 'weight', 68.5, '2026-06-01 01:00:00');
+        $this->measurement($user, 'weight', 68.7, '2026-06-30 01:00:00');
+        $this->measurement($user, 'blood_glucose', 5.6, '2026-06-01 01:00:00');
+        $this->measurement($user, 'blood_glucose', 6.1, '2026-06-30 01:00:00');
+        $this->measurement($user, 'heart_rate', 72, '2026-07-01 01:00:00');
 
         $this->actingAs($user)
-            ->get(route('health-reports.index', [
-                'start_date' => '2026-06-01',
-                'end_date' => '2026-06-30',
-            ]))
+            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk()
-            ->assertSee('2026-06-01 to 2026-06-30')
-            ->assertSee('2 health record(s)')
-            ->assertSee('Assessment 1 Jun 2026, 12:00 AM MYT')
-            ->assertSee('Assessment 30 Jun 2026, 11:59 PM MYT')
-            ->assertSee('72.0%')
-            ->assertSee('31.0%')
-            ->assertSee('Legacy Pima Random Forest')
-            ->assertSee('Legacy Pima Logistic Regression')
-            ->assertSee('Legacy Pima score')
-            ->assertSee('clinically validated disease probabilities')
-            ->assertSee('Blood pressure (mm Hg; type not specified)')
-            ->assertSee('Skin thickness (mm; site not specified)')
-            ->assertSee('BMI (unit not specified by input form)')
-            ->assertSee('Diabetes pedigree function (unit not specified)')
-            ->assertSee('Prototype disclaimer')
-            ->assertSee('window.print()', false)
-            ->assertSee(route('health-reports.pdf', [
-                'start_date' => '2026-06-01',
-                'end_date' => '2026-06-30',
-            ]))
-            ->assertDontSee('Assessment 31 May 2026')
-            ->assertDontSee('92.0%')
-            ->assertDontSee('Assessment 1 Jul 2026')
-            ->assertDontSee('91.0%');
+            ->assertSee('Generate Report')
+            ->assertSee('Report History')
+            ->assertDontSee('Download report')
+            ->assertSee('Report Overview')
+            ->assertSee('Health Summary')
+            ->assertSee('Changes During This Period')
+            ->assertSee('Weight increased from 68.5 kg to 68.7 kg.')
+            ->assertSee('Blood glucose increased from 5.6 mmol/L to 6.1 mmol/L.')
+            ->assertSee('No blood pressure readings were recorded during this period.')
+            ->assertSee('No heart rate readings were recorded during this period.')
+            ->assertSee('6.1')
+            ->assertDontSee('72 bpm')
+            ->assertSee('View Health Indicator Trends')
+            ->assertSee('View Personalised Guidance')
+            ->assertSee('not a diagnosis or medical advice')
+            ->assertDontSee('Feature inputs')
+            ->assertDontSee('model explanation')
+            ->assertDontSee('risk probability');
     }
 
-    public function test_report_only_includes_the_signed_in_users_records_and_prediction_results(): void
+    public function test_latest_assessment_is_a_short_reference_with_a_link_to_details(): void
     {
         $user = User::factory()->create();
-        $otherUser = User::factory()->create();
-        $ownerRecord = $this->createAssessment($user, '2026-06-12 14:30:00', 120, [
-            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.73],
-        ]);
-        $this->createAssessment($otherUser, '2026-06-13 14:30:00', 199, [
-            ['model' => 'random_forest', 'outcome' => 0, 'probability' => 0.12],
-        ]);
-        $otherUser->predictionResults()->create([
-            'health_record_id' => $ownerRecord->id,
+        $record = $user->healthRecords()->create([
             'assessment_date' => '2026-06-12 14:30:00',
-            'model_name' => 'random_forest',
-            'model_version' => 'mislinked-version',
-            'predicted_outcome' => 1,
-            'probability_of_outcome_1' => 0.99,
+            'measured_at' => '2026-06-12 14:30:00',
+            'pregnancies' => 0,
+            'glucose' => 142,
+            'blood_pressure' => 72,
+            'skin_thickness' => 20,
+            'insulin' => 80,
+            'bmi' => 27.5,
+            'diabetes_pedigree_function' => 0.4,
+            'age' => 35,
+        ]);
+        $result = $user->predictionResults()->create([
+            'health_record_id' => $record->id,
+            'assessment_date' => '2026-06-12 14:30:00',
+            'model_name' => 'logistic_regression',
+            'model_version' => 'test-model-1',
+            'predicted_outcome' => 0,
+            'probability_of_outcome_1' => 0.31,
         ]);
 
         $this->actingAs($user)
-            ->get(route('health-reports.index', [
-                'start_date' => '2026-06-01',
-                'end_date' => '2026-06-30',
-            ]))
+            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk()
-            ->assertSee('120')
-            ->assertSee('test-model-1')
-            ->assertSee('Legacy Pima Logistic Regression')
-            ->assertDontSee('199')
-            ->assertDontSee('mislinked-version')
-            ->assertDontSee('99.0%')
-            ->assertDontSee('secret-model-version');
+            ->assertSee('Latest Assessment Snapshot')
+            ->assertSee('Estimated risk level:')
+            ->assertSee('Lower estimated likelihood')
+            ->assertDontSee('Negative (0)')
+            ->assertDontSee('Positive (1)')
+            ->assertSee('View Assessment Details')
+            ->assertSee(route('prediction.show', $result->id))
+            ->assertDontSee('31.0%')
+            ->assertDontSee('test-model-1');
     }
 
-    public function test_report_labels_both_preserved_legacy_models_and_versions(): void
+    public function test_report_history_lists_generated_period_with_view_and_pdf_actions(): void
     {
         $user = User::factory()->create();
-        $this->createAssessment($user, '2026-06-12 14:30:00', 142, [
-            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.73],
-            ['model' => 'random_forest', 'outcome' => 0, 'probability' => 0.24],
+        $this->actingAs($user)
+            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->assertOk();
+        $report = HealthReport::query()->where('user_id', $user->id)->firstOrFail();
+
+        $this->get(route('health-reports.history'))
+            ->assertOk()
+            ->assertSee('Generated Date')
+            ->assertSee('Reporting Period')
+            ->assertSee('Actions')
+            ->assertSee('2026-06-01 to 2026-06-30')
+            ->assertSee(route('health-reports.pdf', $report->id))
+            ->assertSee(route('health-reports.show', $report->id))
+            ->assertSee('Review reports you previously generated in CarePulse.')
+            ->assertSee('Your generated reports are saved to your CarePulse account.');
+    }
+
+    public function test_report_is_persisted_once_and_is_available_after_a_new_session(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->assertOk();
+        $this->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->assertOk();
+
+        $this->assertDatabaseCount('health_reports', 1);
+        $this->assertDatabaseHas('health_reports', [
+            'user_id' => $user->id,
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-30',
+        ]);
+
+        Auth::logout();
+        $this->actingAs($user)
+            ->get(route('health-reports.history'))
+            ->assertOk()
+            ->assertSee('2026-06-01 to 2026-06-30');
+    }
+
+    public function test_reports_are_owned_by_the_authenticated_user(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+
+        $this->actingAs($owner)
+            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->assertOk();
+        $report = HealthReport::query()->where('user_id', $owner->id)->firstOrFail();
+
+        $this->actingAs($other)
+            ->get(route('health-reports.show', $report->id))
+            ->assertNotFound();
+        $this->get(route('health-reports.pdf', $report->id))
+            ->assertNotFound();
+        $this->get(route('health-reports.history'))
+            ->assertOk()
+            ->assertDontSee('2026-06-01 to 2026-06-30');
+    }
+
+    public function test_historical_report_uses_its_saved_snapshot(): void
+    {
+        $user = User::factory()->create();
+        $this->measurement($user, 'weight', 68.5, '2026-06-12 14:30:00');
+
+        $this->actingAs($user)
+            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->assertOk()
+            ->assertSee('68.5');
+        $report = HealthReport::query()->where('user_id', $user->id)->firstOrFail();
+
+        $user->healthMeasurements()->firstOrFail()->update(['value_primary' => 72.4]);
+
+        $this->get(route('health-reports.show', $report->id))
+            ->assertOk()
+            ->assertSee('68.5')
+            ->assertDontSee('72.4');
+    }
+
+    public function test_higher_assessment_uses_user_facing_risk_wording(): void
+    {
+        $user = User::factory()->create();
+        $record = $user->healthRecords()->create([
+            'assessment_date' => '2026-06-12 14:30:00', 'measured_at' => '2026-06-12 14:30:00',
+            'pregnancies' => 0, 'glucose' => 142, 'blood_pressure' => 72, 'skin_thickness' => 20,
+            'insulin' => 80, 'bmi' => 27.5, 'diabetes_pedigree_function' => 0.4, 'age' => 35,
+        ]);
+        $user->predictionResults()->create([
+            'health_record_id' => $record->id, 'assessment_date' => '2026-06-12 14:30:00',
+            'model_name' => 'logistic_regression', 'model_version' => 'test-model-1',
+            'predicted_outcome' => 1, 'probability_of_outcome_1' => 0.81,
         ]);
 
         $this->actingAs($user)
-            ->get(route('health-reports.index', [
-                'start_date' => '2026-06-12',
-                'end_date' => '2026-06-12',
-            ]))
+            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk()
-            ->assertSee('aria-label="Selected prototype result"', false)
-            ->assertSee('Positive (1)')
-            ->assertSee('73.0%')
-            ->assertSee('24.0%')
-            ->assertSee('Legacy Pima Logistic Regression')
-            ->assertSee('Legacy Pima Random Forest');
+            ->assertSee('Higher estimated likelihood')
+            ->assertDontSee('Positive (1)')
+            ->assertDontSee('Negative (0)');
     }
 
-    public function test_report_requires_a_valid_ordered_date_range_and_requires_authentication(): void
+    public function test_date_range_must_be_valid_and_report_routes_require_authentication(): void
     {
         $user = User::factory()->create();
 
@@ -129,44 +198,36 @@ class HealthReportTest extends TestCase
             ->assertSessionHasErrors(['start_date', 'end_date']);
 
         Auth::logout();
-
-        $this->get(route('health-reports.index'))
+        $this->get(route('health-reports.index'))->assertRedirect(route('login'));
+        $this->get(route('health-reports.history'))->assertRedirect(route('login'));
+        $this->get(route('health-reports.pdf', 999999))
             ->assertRedirect(route('login'));
-
-        $this->get(route('health-reports.pdf', [
-            'start_date' => '2026-06-01',
-            'end_date' => '2026-06-30',
-        ]))->assertRedirect(route('login'));
     }
 
-    public function test_user_can_download_a_pdf_for_their_selected_range(): void
+    public function test_user_can_download_a_concise_pdf_for_the_selected_period(): void
     {
         $user = User::factory()->create();
-        $this->createAssessment($user, '2026-06-12 14:30:00', 142, [
-            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.73],
-            ['model' => 'random_forest', 'outcome' => 0, 'probability' => 0.24],
-        ]);
+        $this->measurement($user, 'weight', 68.7, '2026-06-12 14:30:00');
 
-        $response = $this->actingAs($user)
-            ->get(route('health-reports.pdf', [
-                'start_date' => '2026-06-01',
-                'end_date' => '2026-06-30',
-            ]))
+        $this->actingAs($user)
+            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->assertOk();
+        $report = HealthReport::query()->where('user_id', $user->id)->firstOrFail();
+
+        $response = $this
+            ->get(route('health-reports.pdf', $report->id))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf')
-            ->assertHeader(
-                'content-disposition',
-                'attachment; filename=health-report-2026-06-01-to-2026-06-30.pdf',
-            );
+            ->assertHeader('content-disposition', 'attachment; filename=health-report-2026-06-01-to-2026-06-30.pdf');
 
         $this->assertStringStartsWith('%PDF-', $response->getContent());
     }
 
-    public function test_pdf_download_requires_both_valid_dates(): void
+    public function test_pdf_cannot_be_downloaded_before_a_report_is_generated(): void
     {
         $this->actingAs(User::factory()->create())
-            ->get('/health-reports/pdf?start_date=2026-06-01')
-            ->assertSessionHasErrors('end_date');
+            ->get(route('health-reports.pdf', 999999))
+            ->assertNotFound();
     }
 
     public function test_report_generated_timestamp_uses_malaysia_time(): void
@@ -176,73 +237,27 @@ class HealthReportTest extends TestCase
 
         try {
             $this->actingAs($user)
-                ->get(route('health-reports.index', [
-                    'start_date' => '2026-06-01',
-                    'end_date' => '2026-06-30',
-                ]))
+                ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
                 ->assertOk()
-                ->assertSee('Report generated: 12 Jun 2026, 4:00 PM Malaysia time (UTC+08:00)');
+                ->assertSee('12 Jun 2026 MYT');
         } finally {
             Carbon::setTestNow();
         }
     }
 
-    public function test_seeded_demo_account_and_test_model_results_are_marked(): void
+    private function measurement(User $user, string $type, float $value, string $measuredAt): void
     {
-        $user = User::factory()->create([
-            'email' => User::DEMO_ACCOUNT_EMAIL,
+        $user->healthMeasurements()->create([
+            'measurement_type' => $type,
+            'value_primary' => $value,
+            'value_secondary' => $type === 'blood_pressure' ? 80 : null,
+            'unit' => match ($type) {
+                'blood_glucose' => 'mmol/L',
+                'blood_pressure' => 'mmHg',
+                'weight' => 'kg',
+                'heart_rate' => 'bpm',
+            },
+            'measured_at' => $measuredAt,
         ]);
-        $this->createAssessment($user, '2026-06-12 14:30:00', 142, [
-            ['model' => 'logistic_regression', 'outcome' => 1, 'probability' => 0.73],
-            ['model' => 'random_forest', 'outcome' => 0, 'probability' => 0.24],
-        ]);
-
-        $this->actingAs($user)
-            ->get(route('health-reports.index', [
-                'start_date' => '2026-06-01',
-                'end_date' => '2026-06-30',
-            ]))
-            ->assertOk()
-            ->assertSee('Test/demo record')
-            ->assertSee('seeded demo account')
-            ->assertSee('Test/demo result')
-            ->assertSee('test-model-1');
-    }
-
-    /**
-     * @param  list<array{model: string, outcome: int, probability: float}>  $results
-     */
-    private function createAssessment(
-        User $user,
-        string $assessmentDate,
-        float $glucose,
-        array $results,
-        string $modelVersion = 'test-model-1',
-    ): object {
-        $record = $user->healthRecords()->create([
-            'assessment_date' => $assessmentDate,
-            'measured_at' => $assessmentDate,
-            'pregnancies' => 0,
-            'glucose' => $glucose,
-            'blood_pressure' => 72,
-            'skin_thickness' => 20,
-            'insulin' => 80,
-            'bmi' => 27.5,
-            'diabetes_pedigree_function' => 0.4,
-            'age' => 35,
-        ]);
-
-        foreach ($results as $result) {
-            $user->predictionResults()->create([
-                'health_record_id' => $record->id,
-                'assessment_date' => $assessmentDate,
-                'model_name' => $result['model'],
-                'model_version' => $modelVersion,
-                'predicted_outcome' => $result['outcome'],
-                'probability_of_outcome_1' => $result['probability'],
-            ]);
-        }
-
-        return $record;
     }
 }

@@ -130,11 +130,22 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
     Route::get('/health-records', [HealthRecordController::class, 'index'])
         ->name('health-records.index');
 
-    Route::get('/health-reports/pdf', [HealthReportController::class, 'download'])
-        ->name('health-reports.pdf');
+    Route::get('/health-reports/history', [HealthReportController::class, 'history'])
+        ->name('health-reports.history');
 
     Route::get('/health-reports', [HealthReportController::class, 'index'])
         ->name('health-reports.index');
+
+    Route::get('/health-reports/pdf', [HealthReportController::class, 'downloadForPeriod'])
+        ->name('health-reports.pdf.period');
+
+    Route::get('/health-reports/{healthReport}/pdf', [HealthReportController::class, 'download'])
+        ->whereNumber('healthReport')
+        ->name('health-reports.pdf');
+
+    Route::get('/health-reports/{healthReport}', [HealthReportController::class, 'show'])
+        ->whereNumber('healthReport')
+        ->name('health-reports.show');
 
     Route::get('/profile/preferences', [ProfilePreferenceController::class, 'edit'])
         ->name('profile.preferences.edit');

@@ -12,5 +12,6 @@
         <x-page-header eyebrow="Admin Management" title="Create Admin" description="Create a normal Admin account. New accounts receive the existing password requirements." />
         @include('admin.admins.form', ['action' => route('admin.admins.store'), 'method' => 'POST', 'admin' => null])
     </main>
+    <x-footer />
 </body>
 </html>

@@ -12,5 +12,6 @@
     <x-page-header title="Create education article" description="Write for general education only. Do not include diagnoses or personal medical treatment instructions. Article content is displayed as plain text." />
     @include('admin.articles.form', ['article' => null, 'action' => route('admin.articles.store'), 'method' => 'POST'])
 </main>
+<x-footer />
 </body>
 </html>

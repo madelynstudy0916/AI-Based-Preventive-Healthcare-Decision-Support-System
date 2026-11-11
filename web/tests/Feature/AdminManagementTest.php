@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\EducationalArticle;
 use App\Models\User;
 use Database\Seeders\PromoteExistingAdminToSuperAdmin;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -82,6 +84,8 @@ class AdminManagementTest extends TestCase
 
     public function test_super_admin_can_create_normal_admin_with_hashed_password(): void
     {
+        Notification::fake();
+
         $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
             ->post(route('admin.admins.store'), [
                 'name' => 'New Admin', 'email' => ' NEW.ADMIN@example.test ',
@@ -91,7 +95,37 @@ class AdminManagementTest extends TestCase
         $admin = User::query()->where('email', 'new.admin@example.test')->firstOrFail();
         $this->assertSame(User::ROLE_ADMIN, $admin->role);
         $this->assertTrue($admin->is_active);
+        $this->assertFalse($admin->hasVerifiedEmail());
         $this->assertTrue(Hash::check('SecurePass1!', $admin->getRawOriginal('password')));
+        Notification::assertSentTo($admin, VerifyEmail::class, function (VerifyEmail $notification) use ($admin): bool {
+            $mail = $notification->toMail($admin);
+
+            return $mail->subject === 'Verify your CarePulse Admin account'
+                && $mail->greeting === 'Verify your Admin email'
+                && $mail->actionText === 'Verify Admin Email';
+        });
+    }
+
+    public function test_admin_creation_does_not_report_success_when_verification_delivery_fails(): void
+    {
+        Notification::shouldReceive('send')
+            ->once()
+            ->andThrow(new RuntimeException('Simulated SMTP failure'));
+
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->post(route('admin.admins.store'), [
+                'name' => 'Delivery Failure Admin',
+                'email' => 'delivery-failure@example.test',
+                'password' => 'SecurePass1!',
+                'password_confirmation' => 'SecurePass1!',
+            ])
+            ->assertRedirect(route('admin.admins.index'))
+            ->assertSessionHas('error', "We couldn't send the verification email right now. Please try again.")
+            ->assertSessionMissing('status');
+
+        $admin = User::query()->where('email', 'delivery-failure@example.test')->firstOrFail();
+        $this->assertSame(User::ROLE_ADMIN, $admin->role);
+        $this->assertFalse($admin->hasVerifiedEmail());
     }
 
     public function test_creation_rejects_escalation_duplicate_email_and_weak_password(): void

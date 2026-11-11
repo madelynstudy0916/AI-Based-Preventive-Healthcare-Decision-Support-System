@@ -3,16 +3,19 @@
 @section('title', 'Verify Your Email')
 
 @section('content')
-    <h1>Verify your email</h1>
+    @php($isAdmin = auth()->user()->isAdmin())
+
+    <h1>{{ $isAdmin ? 'Verify your Admin email' : 'Verify your email' }}</h1>
 
     <p>
-        Before using CarePulse, please verify your email address:
+        Before using CarePulse, please verify this email address:
         <strong>{{ auth()->user()->email }}</strong>
     </p>
 
     <p>
-        Open the verification email and click “Verify Email Address”.
-        Please check your inbox and Spam folder.
+        Open the CarePulse verification email and select
+        <strong>{{ $isAdmin ? 'Verify Admin Email' : 'Verify Email Address' }}</strong>.
+        Check your inbox and spam or junk folder.
     </p>
 
     @if (session('status'))
@@ -39,7 +42,7 @@
 
     <form method="POST" action="{{ route('logout') }}" data-confirm-logout>
         @csrf
-        <button type="submit">Log out</button>
+        <button type="submit">Sign out</button>
     </form>
     <x-logout-confirmation />
 @endsection
