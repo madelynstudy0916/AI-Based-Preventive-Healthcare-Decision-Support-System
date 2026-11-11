@@ -8,3 +8,4 @@ ML/models/cdc-10/pipeline.joblib
 /final-phpunit.*
 /cdc-test-results.txt
 /cdc-debug.txt
+ML/debug/

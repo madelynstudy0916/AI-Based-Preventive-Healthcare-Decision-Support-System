@@ -2,3 +2,6 @@ pandas==3.0.6
 scikit-learn==1.9.1
 joblib==1.6.0
 Flask
+easyocr==1.7.2
+opencv-python-headless>=4.8,<5
+Pillow>=10,<13

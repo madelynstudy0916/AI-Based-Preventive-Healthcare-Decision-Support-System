@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\HealthMeasurement;
+use App\Services\BloodPressureOcrService;
 use App\Support\DisplayTime;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -12,6 +14,16 @@ use Illuminate\View\View;
 
 class HealthMeasurementController extends Controller
 {
+    public function scanBloodPressure(Request $request, BloodPressureOcrService $ocr): JsonResponse
+    {
+        $validated = $request->validate([
+            'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+        $result = $ocr->scan($validated['image']);
+
+        return response()->json($result['payload'], $result['status']);
+    }
+
     public function edit(Request $request, HealthMeasurement $healthMeasurement): View
     {
         $measurement = $request->user()->healthMeasurements()->findOrFail($healthMeasurement->id);
@@ -35,10 +47,22 @@ class HealthMeasurementController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $measurement = $this->save($request);
+        $localDate = DisplayTime::format($measurement->measured_at, 'Y-m-d');
+        $isFirstRecordForDay = $request->user()->healthMeasurements()
+            ->where('measured_at', '>=', DisplayTime::localDayStartUtc($localDate))
+            ->where('measured_at', '<', DisplayTime::localDayEndExclusiveUtc($localDate))
+            ->count() === 1;
+        $treeGrewToday = $isFirstRecordForDay
+            && $localDate === now()->setTimezone(config('app.display_timezone'))->format('Y-m-d');
+        $returnToMyHealth = $request->input('return_to') === 'my-health';
+        $destination = $returnToMyHealth
+            ? route('my-health', ['month' => substr($localDate, 0, 7), 'date' => $localDate])
+            : route('health-records.index');
 
         return redirect()
-            ->route('health-records.index')
-            ->with('status', "{$measurement->label()} measurement saved.");
+            ->to($destination)
+            ->with('status', "{$measurement->label()} measurement saved.")
+            ->with('treeGrowth', $treeGrewToday);
     }
 
     public function destroy(Request $request, HealthMeasurement $healthMeasurement): RedirectResponse
@@ -54,12 +78,31 @@ class HealthMeasurementController extends Controller
 
     private function save(Request $request, ?HealthMeasurement $measurement = null): HealthMeasurement
     {
+        if ($request->exists('measured_date') || $request->exists('measured_time')) {
+            $dateAndTime = Validator::make($request->all(), [
+                'measured_date' => ['required', 'date_format:Y-m-d'],
+                'measured_time' => ['required', 'date_format:H:i'],
+            ])->validate();
+            $request->merge(['measured_at' => $dateAndTime['measured_date'].'T'.$dateAndTime['measured_time']]);
+        }
+
         $validator = Validator::make($request->all(), $this->rules($request, $measurement));
-        $validator->after(function ($validator) use ($request): void {
+        $validator->after(function ($validator) use ($request, $measurement): void {
             $measuredAt = $request->input('measured_at');
             if (! $validator->errors()->has('measured_at') && is_string($measuredAt)) {
-                if (DisplayTime::localToUtc($measuredAt) > now()) {
+                $measuredUtc = DisplayTime::localToUtc($measuredAt);
+                if ($measuredUtc > now()) {
                     $validator->errors()->add('measured_at', 'The measurement date and time may not be in the future.');
+                }
+
+                $earliestAllowedDate = now()
+                    ->setTimezone(config('app.display_timezone'))
+                    ->subDays(3)
+                    ->format('Y-m-d');
+                $isUnchangedExistingTime = $measurement !== null
+                    && DisplayTime::localInput($measurement->measured_at) === $measuredAt;
+                if (substr($measuredAt, 0, 10) < $earliestAllowedDate && ! $isUnchangedExistingTime) {
+                    $validator->errors()->add('measured_at', 'Measurements can only be entered for today or the previous 3 days.');
                 }
             }
 
