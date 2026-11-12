@@ -38,9 +38,10 @@ class HealthMeasurementController extends Controller
     {
         $measurement = $request->user()->healthMeasurements()->findOrFail($healthMeasurement->id);
         $this->save($request, $measurement);
+        $localDate = DisplayTime::format($measurement->measured_at, 'Y-m-d');
 
         return redirect()
-            ->route('health-records.index')
+            ->route('my-health', ['month' => substr($localDate, 0, 7), 'date' => $localDate])
             ->with('status', "{$measurement->label()} measurement updated.");
     }
 
@@ -54,8 +55,7 @@ class HealthMeasurementController extends Controller
             ->count() === 1;
         $treeGrewToday = $isFirstRecordForDay
             && $localDate === now()->setTimezone(config('app.display_timezone'))->format('Y-m-d');
-        $returnToMyHealth = $request->input('return_to') === 'my-health';
-        $destination = $returnToMyHealth
+        $destination = $request->input('return_to') === 'my-health'
             ? route('my-health', ['month' => substr($localDate, 0, 7), 'date' => $localDate])
             : route('health-records.index');
 
@@ -69,10 +69,11 @@ class HealthMeasurementController extends Controller
     {
         $measurement = $request->user()->healthMeasurements()->findOrFail($healthMeasurement->id);
         $label = $measurement->label();
+        $localDate = DisplayTime::format($measurement->measured_at, 'Y-m-d');
         $measurement->delete();
 
         return redirect()
-            ->route('health-records.index')
+            ->route('my-health', ['month' => substr($localDate, 0, 7), 'date' => $localDate])
             ->with('status', "{$label} measurement deleted.");
     }
 

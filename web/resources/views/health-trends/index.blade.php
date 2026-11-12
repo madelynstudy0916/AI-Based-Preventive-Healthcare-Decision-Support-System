@@ -10,7 +10,7 @@
     <section class="health-latest" aria-labelledby="latest-measurements-heading">
         <div class="health-trends-section-heading">
             <h2 id="latest-measurements-heading">Latest Measurements</h2>
-            <a href="{{ route('health-records.create') }}">Add health update</a>
+            <a href="{{ route('my-health', ['add' => 1]) }}#add-update">Add health update</a>
         </div>
         <div class="health-latest-grid">
             @foreach (\App\Models\HealthMeasurement::TYPES as $type)
@@ -64,7 +64,7 @@
             <div class="health-trends-empty" role="status">
                 <h3>No health measurements recorded yet.</h3>
                 <p>Record measurements you already have from My Health to begin viewing trends.</p>
-                <a class="button" href="{{ route('health-records.create') }}">Add health update</a>
+                <a class="button" href="{{ route('my-health', ['add' => 1]) }}#add-update">Add health update</a>
             </div>
         @elseif (! $hasMeasurementsInRange)
             <p class="health-trends-empty" role="status">No measurements were recorded in the selected date range or context.</p>

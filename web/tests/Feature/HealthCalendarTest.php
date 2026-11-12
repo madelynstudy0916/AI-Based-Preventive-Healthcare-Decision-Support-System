@@ -53,7 +53,8 @@ class HealthCalendarTest extends TestCase
             ->assertSee('6.80 mmol/L')
             ->assertSee('11:30 PM MYT')
             ->assertSee('11:50 PM MYT')
-            ->assertSee('View in Health Records');
+            ->assertSee('Edit')
+            ->assertSee('Delete');
     }
 
     public function test_empty_dates_have_neutral_copy_and_can_be_selected(): void
@@ -143,7 +144,7 @@ class HealthCalendarTest extends TestCase
             'measurement_type' => 'weight',
             'value_primary' => '68.7',
             'measured_at' => '2026-11-11T08:00',
-        ])->assertRedirect(route('health-records.index'));
+        ])->assertRedirect(route('my-health', ['month' => '2026-11', 'date' => '2026-11-11']));
 
         $this->assertDatabaseCount('health_measurements', 1);
         $this->get(route('my-health', ['month' => '2026-11', 'date' => '2026-11-10']))
@@ -162,12 +163,12 @@ class HealthCalendarTest extends TestCase
         $this->measurement($user, 'blood_glucose', '2026-11-11T08:00');
 
         $this->actingAs($user)->delete(route('health-measurements.destroy', $first))
-            ->assertRedirect(route('health-records.index'));
+            ->assertRedirect(route('my-health', ['month' => '2026-11', 'date' => '2026-11-10']));
         $this->get(route('my-health', ['month' => '2026-11']))
             ->assertSee('2 check-in days this month');
 
         $this->delete(route('health-measurements.destroy', $second))
-            ->assertRedirect(route('health-records.index'));
+            ->assertRedirect(route('my-health', ['month' => '2026-11', 'date' => '2026-11-10']));
         $this->get(route('my-health', ['month' => '2026-11']))
             ->assertSee('1 check-in day this month');
         $this->get(route('my-health', ['month' => '2026-11', 'date' => '2026-11-10']))
@@ -228,7 +229,7 @@ class HealthCalendarTest extends TestCase
             ->get(route('my-health', ['month' => '2026-11']))
             ->assertOk()
             ->assertSee('<h1>My Health</h1>', false)
-            ->assertSee('Latest Health Update')
+            ->assertSee('Latest Health Summary')
             ->assertSee('6.80 mmol/L')
             ->assertSee('121.00 / 78.00 mmHg')
             ->assertSee('68.70 kg')

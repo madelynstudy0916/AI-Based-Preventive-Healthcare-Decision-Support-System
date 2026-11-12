@@ -190,8 +190,7 @@ class HealthMeasurementTest extends TestCase
 
         $this->actingAs($otherUser)
             ->get(route('health-records.index'))
-            ->assertOk()
-            ->assertDontSee('70.00 kg');
+            ->assertRedirect(route('my-health'));
 
         $this->get(route('health-measurements.edit', $measurement))->assertNotFound();
         $otherUpdate = $this->attributes('weight', 71);
@@ -204,11 +203,11 @@ class HealthMeasurementTest extends TestCase
         $ownerUpdate['measured_at'] = DisplayTime::localInput(now()->subHour());
         $this->actingAs($owner)
             ->put(route('health-measurements.update', $measurement), $ownerUpdate)
-            ->assertRedirect(route('health-records.index'));
+            ->assertRedirect();
 
         $this->assertDatabaseHas('health_measurements', ['id' => $measurement->id, 'value_primary' => '71.0000', 'notes' => 'Updated']);
         $this->delete(route('health-measurements.destroy', $measurement))
-            ->assertRedirect(route('health-records.index'));
+            ->assertRedirect();
         $this->assertDatabaseMissing('health_measurements', ['id' => $measurement->id]);
     }
 

@@ -24,7 +24,7 @@ class AuthenticatedNavigationTest extends TestCase
 
         foreach ([
             route('home'), route('dashboard'), route('prediction.create'),
-            route('health-records.create'), route('health-records.index'),
+            route('health-records.create'), route('my-health'),
             route('health-trends'),
             route('health-reports.index'), route('education.index'),
             route('education.show', $article), route('profile.preferences.edit'),
