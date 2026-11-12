@@ -189,6 +189,42 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->assertDatabaseCount('prediction_results', 0);
     }
 
+    public function test_equivalent_numeric_feature_types_are_accepted_but_changed_values_are_rejected(): void
+    {
+        Mail::fake();
+        $this->actingAs(User::factory()->create());
+
+        $encoded = $this->fixture()['encoded'];
+        $prediction = $this->fixture()['prediction'];
+
+        // Controlled synthetic values isolate the integer-versus-float contract.
+        $encoded['features']['FruitFrequency'] = 2;
+        $prediction['feature_values']['FruitFrequency'] = 2.0;
+
+        $this->fakeService(encoded: $encoded, prediction: $prediction);
+        $token = $this->review();
+
+        $this->post(route('prediction.store'), [
+            'assessment_token' => $token,
+            'confirmed' => 1,
+        ])->assertRedirect();
+
+        $this->assertDatabaseCount('prediction_results', 1);
+
+        // A genuinely different numerical value must still be rejected.
+        $prediction['feature_values']['FruitFrequency'] = 3.0;
+
+        $this->fakeService(encoded: $encoded, prediction: $prediction);
+        $token = $this->review();
+
+        $this->post(route('prediction.store'), [
+            'assessment_token' => $token,
+            'confirmed' => 1,
+        ])->assertStatus(503)->assertSee('No assessment was saved');
+
+        $this->assertDatabaseCount('prediction_results', 1);
+    }
+
     public function test_invalid_model_contracts_fail_closed_without_saving_or_lr_fallback(): void
     {
         Mail::fake();

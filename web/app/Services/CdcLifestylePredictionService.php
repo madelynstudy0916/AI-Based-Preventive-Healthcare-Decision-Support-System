@@ -37,6 +37,34 @@ class CdcLifestylePredictionService
         return [...$encoded, 'answers' => $normalized, 'features' => $features];
     }
 
+    private function sameNumericFeatures(array $returned, array $reviewed): bool
+    {
+        if (array_keys($returned) !== array_keys($reviewed)) {
+            return false;
+        }
+
+        foreach ($returned as $name => $value) {
+            $expected = $reviewed[$name];
+
+            if (! is_numeric($value) || ! is_numeric($expected)) {
+                return false;
+            }
+
+            $actualNumber = (float) $value;
+            $expectedNumber = (float) $expected;
+
+            if (! is_finite($actualNumber) || ! is_finite($expectedNumber)) {
+                return false;
+            }
+
+            if ($actualNumber !== $expectedNumber) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public function predict(array $draft): array
     {
         $result = $this->request('/predict/cdc/lifestyle', ['schema_version' => CdcLifestyleAssessment::SCHEMA,
@@ -48,7 +76,7 @@ class CdcLifestylePredictionService
             || ($result['features'] ?? null) !== CdcLifestyleAssessment::FEATURES || ($result['feature_configuration'] ?? null) !== 'detailed_lifestyle_10'
             || ($result['schema_version'] ?? null) !== CdcLifestyleAssessment::SCHEMA || ($result['encoder_version'] ?? null) !== CdcLifestyleAssessment::ENCODER
             || ($result['encoder_signature'] ?? null) !== $draft['encoder_signature'] || ($result['encoding_hash'] ?? null) !== $draft['encoding_hash']
-            || $features !== $draft['features'] || ! $this->finite($result['score'] ?? null) || $result['score'] < 0 || $result['score'] > 1
+            || ! $this->sameNumericFeatures($features, $draft['features']) || ! $this->finite($result['score'] ?? null) || $result['score'] < 0 || $result['score'] > 1
             || ($result['threshold'] ?? null) !== CdcLifestyleAssessment::THRESHOLD
             || ! in_array($result['predicted_outcome'] ?? null, [0, 1], true)
             || $result['predicted_outcome'] !== (int) ($result['score'] >= CdcLifestyleAssessment::THRESHOLD)
