@@ -24,7 +24,7 @@
             <h1 id="home-heading">{{ $greeting }},<br><span class="gradient-text">{{ $user->name }}.</span></h1>
             <p>Your space to check in, find a little clarity and choose your next step. It's good to have you here.</p>
             <div class="experience-actions">
-                <a class="button" href="{{ $latestRecord ? route('health-records.create') : route('prediction.create') }}"><x-icon name="plus" size="18" /> {{ $latestRecord ? 'Add a health update' : 'Start your first assessment' }}</a>
+                <a class="button" href="{{ $latestRecord ? route('my-health', ['add' => 1]) . '#add-update' : route('prediction.create') }}"><x-icon name="plus" size="18" /> {{ $latestRecord ? 'Add a health update' : 'Start your first assessment' }}</a>
                 <a class="text-action" href="{{ route('dashboard') }}">Open detailed dashboard <x-icon size="18" /></a>
             </div>
         </div>
@@ -41,7 +41,7 @@
     </section>
 
     <section class="home-section" aria-labelledby="snapshot-heading">
-        <div class="section-intro" data-reveal><div><p class="eyebrow">A moment to check in</p><h2 id="snapshot-heading">Your latest health snapshot</h2></div><a class="text-action" href="{{ route('health-records.index') }}">View all records <x-icon size="18" /></a></div>
+        <div class="section-intro" data-reveal><div><p class="eyebrow">A moment to check in</p><h2 id="snapshot-heading">Your latest health snapshot</h2></div><a class="text-action" href="{{ route('my-health') }}">View My Health <x-icon size="18" /></a></div>
         @if ($latestRecord)
             <p class="snapshot-caption" data-reveal>From your latest record, measured {{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }} Malaysia time. Missing measurements are shown as not recorded.</p>
             <div class="health-snapshot">
@@ -85,7 +85,7 @@
             @empty
                 <p class="muted">Your saved health updates will appear here. Take your first step whenever you're ready.</p>
             @endforelse
-            <a class="text-action" href="{{ route('health-records.index') }}">Your complete record history <x-icon size="16" /></a>
+            <a class="text-action" href="{{ route('my-health') }}">Review My Health <x-icon size="16" /></a>
         </section>
         <section class="home-interests" aria-labelledby="interests-heading" data-reveal><span class="icon-tile tone-lavender"><x-icon name="leaf" /></span><p class="eyebrow">A space that feels like you</p><h2 id="interests-heading">Your interests, your direction.</h2><p>Your saved preferences help shape the education you explore.</p><dl class="preference-list"><div><dt>Food preference</dt><dd>{{ \App\Models\User::FOOD_PATTERNS[$user->food_pattern] ?? 'No preference saved' }}</dd></div><div><dt>Movement interest</dt><dd>{{ \App\Models\User::MOVEMENT_INTERESTS[$user->movement_interest] ?? 'No preference saved' }}</dd></div></dl><a class="text-action" href="{{ route('profile.preferences.edit') }}">Make it personal <x-icon name="settings" size="18" /></a></section>
     </div>

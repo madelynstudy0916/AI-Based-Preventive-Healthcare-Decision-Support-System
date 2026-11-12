@@ -253,8 +253,10 @@
             <button class="button" type="submit">{{ $measurement ? 'Save changes' : 'Save measurement' }}</button>
             @if ($embedded)
                 <a class="button secondary" href="{{ route('my-health', array_filter(['month' => request('month'), 'date' => request('date')])) }}#add-update">Cancel</a>
+            @elseif ($measurement)
+                <a class="button secondary" href="{{ route('my-health', ['month' => \App\Support\DisplayTime::format($measurement->measured_at, 'Y-m'), 'date' => \App\Support\DisplayTime::format($measurement->measured_at, 'Y-m-d')]) }}">Cancel</a>
             @else
-                <a class="button secondary" href="{{ route('health-records.index') }}">Cancel</a>
+                <a class="button secondary" href="{{ route('my-health') }}">Cancel</a>
             @endif
         </div>
     </form>

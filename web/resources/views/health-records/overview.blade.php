@@ -52,6 +52,10 @@
         .measurement-detail { border: 1px solid var(--border); border-radius: .6rem; padding: 1rem; }
         .measurement-detail h3 { margin-bottom: .3rem; }
         .measurement-detail p { margin: .25rem 0; }
+        .measurement-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .85rem; }
+        .measurement-actions form { margin: 0; }
+        .measurement-actions .button { min-height: 2.35rem; padding: .45rem .75rem; font-size: .9rem; }
+        .measurement-actions .button.danger { border-color: var(--cp-danger, #852f31); color: var(--cp-danger, #852f31); }
         .empty-message { border-left: .25rem solid var(--primary); padding: .75rem 1rem; color: var(--muted); }
         .seed-message { margin-top: 1rem; }
         .flash { color: var(--cp-success, #21613c); }
@@ -79,8 +83,8 @@
             <div>
                 <p class="muted">My Health</p>
                 <h1>My Health</h1>
-                <p class="muted">Review recent measurements, update your health history and see your check-in days over time.</p>
-                <p class="muted">My Health stores measurements you record over time. They are separate from the diabetes risk assessment and do not automatically trigger or modify a prediction.</p>
+                <p class="muted">Review your overview, calendar and health updates.</p>
+                <p class="muted">Measurements are stored for your personal history and do not diagnose conditions or change an assessment.</p>
             </div>
             <a class="button" href="{{ route('my-health', array_filter(['month' => request('month'), 'date' => request('date'), 'add' => 1])) }}#add-update">+ Add Health Update</a>
         </header>
@@ -143,8 +147,8 @@
 
         <section class="panel" aria-labelledby="latest-health-heading">
             <div class="section-header">
-                <h2 id="latest-health-heading">Latest Health Update</h2>
-                <a href="{{ route('health-records.index') }}">View Health Records</a>
+                <h2 id="latest-health-heading">Latest Health Summary</h2>
+                <a href="#health-calendar-heading">View Health Calendar</a>
             </div>
             <div class="latest-list">
                 @foreach (\App\Models\HealthMeasurement::TYPES as $type)
@@ -164,9 +168,9 @@
             </div>
         </section>
 
-        <section class="panel calendar-panel" aria-labelledby="calendar-month-heading">
+        <section class="panel calendar-panel" id="health-calendar" aria-labelledby="health-calendar-heading">
             <div class="section-header">
-                <h2 id="calendar-month-heading">Health Calendar</h2>
+                <h2 id="health-calendar-heading">Health Calendar</h2>
             </div>
             <nav class="month-nav" aria-label="Calendar month navigation">
                 <a class="button" href="{{ route('my-health', ['month' => $month->subMonth()->format('Y-m')]) }}" aria-label="Previous month">Previous</a>
@@ -240,7 +244,14 @@
                                 @if ($measurement->created_at && $measurement->created_at->setTimezone(config('app.display_timezone'))->toDateString() !== $measurement->measured_at->setTimezone(config('app.display_timezone'))->toDateString())
                                     <p class="muted"><span class="late-entry">Late entry</span> · Entered {{ \App\Support\DisplayTime::format($measurement->created_at, 'j M Y, g:i A') }} MYT</p>
                                 @endif
-                                <a href="{{ route('health-records.index', ['measurement_type' => $measurement->measurement_type]) }}">View in Health Records</a>
+                                <div class="measurement-actions">
+                                    <a class="button secondary" href="{{ route('health-measurements.edit', $measurement) }}">Edit</a>
+                                    <form method="POST" action="{{ route('health-measurements.destroy', $measurement) }}" data-confirm-action data-confirm-title="Delete this measurement?" data-confirm-message="This will permanently remove this measurement from your health history." data-confirm-label="Delete measurement" data-confirm-danger>
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="button danger" type="submit">Delete</button>
+                                    </form>
+                                </div>
                             </article>
                         @endforeach
                     </div>
@@ -254,5 +265,6 @@
             <x-health-update-form :measurement-type="$measurementType" :embedded="true" :date-prefill="$datePrefill" :pulse-prefill="$pulsePrefill" />
         </details>
     </main>
+    <x-confirmation-dialog />
 </body>
 </html>
