@@ -57,7 +57,7 @@
                     <div data-diagnosed-guidance hidden>
                         <h3>Your existing care comes first</h3>
                         <p>This classifier cannot confirm an existing diagnosis or replace professional care. Continue your agreed care and use your existing health information and education.</p>
-                        <a href="{{ route('health-records.index') }}">My health information</a> · <a href="{{ route('education.index') }}">Health education</a>
+                        <a href="{{ route('my-health') }}">My health information</a> · <a href="{{ route('education.index') }}">Health education</a>
                     </div>
                     <p class="assessment-help" data-unknown-guidance hidden>You can continue if you are unsure. This assessment cannot confirm whether you have diabetes; a healthcare professional may recommend appropriate testing.</p>
                     <a class="button secondary" href="{{ route('prediction.existing-care') }}" data-existing-care>Already diagnosed? View existing-care guidance</a>
@@ -94,7 +94,7 @@
                                     <input id="input-{{ $name }}" name="{{ $name }}" type="number" inputmode="{{ $question['step'] === 1 ? 'numeric' : 'decimal' }}" min="{{ $question['min'] }}" max="{{ $question['max'] }}" step="{{ $question['step'] }}" value="{{ old($name, $answers[$name] ?? '') }}" required aria-describedby="help-{{ $name }} error-{{ $name }}" @if ($errors->has($name)) aria-invalid="true" @endif>
                                 @endif
                                 <p class="assessment-help" id="help-{{ $name }}">{{ $question['help'] }}</p>
-                                <details class="assessment-question-help"><summary>{{ $name === 'Sex' ? 'Prefer not to share this information?' : 'Not sure what to answer?' }}</summary><p>Check the definition above or your available records. You do not have to guess: you can <a href="{{ route('health-records.index') }}">pause and view your health records</a> or <a href="{{ route('education.index') }}">explore education</a> without generating a score. Keep this page open to retain answers while you check.</p></details>
+                                <details class="assessment-question-help"><summary>{{ $name === 'Sex' ? 'Prefer not to share this information?' : 'Not sure what to answer?' }}</summary><p>Check the definition above or your available records. You do not have to guess: you can <a href="{{ route('my-health') }}">pause and view My Health</a> or <a href="{{ route('education.index') }}">explore education</a> without generating a score. Keep this page open to retain answers while you check.</p></details>
                                 <p class="assessment-field-error" id="error-{{ $name }}" data-input-error @if (! $errors->has($name)) hidden @endif>@error($name){{ $message }}@enderror</p>
                             </div>
                         @endforeach

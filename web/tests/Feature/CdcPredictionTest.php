@@ -222,7 +222,7 @@ class CdcPredictionTest extends TestCase
         $first->update(['artifact_id' => str_repeat('c', 64)]);
         $this->get(route('prediction.show', $second->id))->assertOk()->assertSee('No previous CDC assessment with the same fitted model identity');
         $this->actingAs($other)->get(route('prediction.show', $second->id))->assertNotFound();
-        $this->get('/health-records')->assertOk()->assertDontSee('legacy-pima-1');
+        $this->get('/health-records')->assertRedirect(route('my-health'));
         $this->assertDatabaseHas('prediction_results', ['id' => $legacy->id, 'model_version' => 'legacy-pima-1', 'probability_of_outcome_1' => 0.81]);
     }
 

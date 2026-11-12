@@ -62,7 +62,7 @@
                     </article>
                 @endforeach
             </div>
-            <p><a href="{{ route('health-records.index') }}">View Health Records</a></p>
+            <p><a href="{{ route('my-health') }}">View My Health</a></p>
         </section>
 
         <section class="health-trends-panel" aria-labelledby="changes-heading">

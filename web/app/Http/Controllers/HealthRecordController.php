@@ -106,9 +106,18 @@ class HealthRecordController extends Controller
             ->with('status', 'Your health information update has been saved.');
     }
 
-    public function index(Request $request, ModelSelection $modelSelection): View
+    public function index(Request $request, ModelSelection $modelSelection): View|RedirectResponse
     {
         $user = $request->user();
+
+        // Current measurements are reviewed in My Health and its calendar. Keep
+        // the legacy assessment-record index available only for accounts that
+        // still have those records, so old assessment history remains reachable
+        // without keeping a redundant My Health page in normal navigation.
+        if (! $user->healthRecords()->exists()) {
+            return redirect()->route('my-health');
+        }
+
         $measurementType = $request->validate([
             'measurement_type' => ['nullable', 'in:blood_glucose,blood_pressure,weight,heart_rate'],
         ])['measurement_type'] ?? null;
