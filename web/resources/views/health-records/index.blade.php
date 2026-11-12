@@ -54,6 +54,9 @@
         @if (session('status'))
             <p class="flash" role="status">{{ session('status') }}</p>
         @endif
+        @if (session('treeGrowth'))
+            <p class="flash" role="status">Your Health Tree grew today. This is one check-in day, even if you record more measurements today.</p>
+        @endif
 
         <section class="panel" aria-labelledby="recent-measurements-heading">
             <div class="section-heading">

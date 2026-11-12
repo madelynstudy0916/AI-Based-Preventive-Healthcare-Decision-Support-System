@@ -12,9 +12,9 @@
             'tag' => 'Health management',
             'headline' => 'A clearer picture of your health.',
             'small' => 'Keep records organised and review changes over time.',
-            'active' => request()->routeIs('health-records.*', 'health-trends'),
+            'active' => request()->routeIs('my-health', 'health-records.*', 'health-trends', 'health-calendar'),
             'items' => [
-                ['Add health update', 'Record new measurements', 'plus', route('health-records.create')],
+                ['My Health', 'Review your overview, calendar and Health Tree', 'heart', route('my-health')],
                 ['Health records', 'View your saved information', 'records', route('health-records.index')],
                 ['Health indicator trends', 'Review measurements over time', 'chart', route('health-trends')],
             ],
