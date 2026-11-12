@@ -6,6 +6,12 @@ import pandas as pd
 from flask import Flask, request
 from joblib import load
 
+from blood_pressure_ocr import (
+    MAX_IMAGE_BYTES,
+    OcrUnavailable,
+    UnreadableMonitorImage,
+    read_blood_pressure_image,
+)
 from cdc_model import CdcModel, validate_features
 
 
@@ -59,12 +65,21 @@ except Exception:
     models = {}
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
 cdc_model = CdcModel()
 
 from cdc_lifestyle import create_blueprint
 
 app.register_blueprint(create_blueprint())
+
+OCR_UNREADABLE_MESSAGE = (
+    "We couldn't clearly read the monitor display.\nTry another photo with:\n"
+    "- the full display visible\n- the camera directly in front of the screen\n"
+    "- good lighting\n- minimal glare\n- sharp focus\nYou can also enter the values manually."
+)
+OCR_UNAVAILABLE_MESSAGE = (
+    "Image scanning is temporarily unavailable. You can still enter the blood pressure values manually."
+)
 
 
 @app.post("/predict/cdc")
@@ -85,6 +100,38 @@ def predict_cdc():
 @app.get("/health")
 def health():
     return {"status": "ok", "cdc_ready": cdc_model.pipeline is not None}
+
+
+@app.post("/ocr/blood-pressure")
+def read_blood_pressure():
+    image = request.files.get("image")
+    if image is None or not image.filename:
+        return {"success": False, "message": "Choose a JPEG, PNG or WEBP monitor photo."}, 422
+
+    image_bytes = image.read(MAX_IMAGE_BYTES + 1)
+    if not image_bytes:
+        return {"success": False, "message": OCR_UNREADABLE_MESSAGE}, 422
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        return {"success": False, "message": "The image must be 2 MB or smaller."}, 413
+
+    try:
+        candidates = read_blood_pressure_image(image_bytes)
+    except UnreadableMonitorImage:
+        return {"success": False, "message": OCR_UNREADABLE_MESSAGE}, 422
+    except OcrUnavailable:
+        app.logger.exception("Blood pressure OCR is unavailable.")
+        return {"success": False, "message": OCR_UNAVAILABLE_MESSAGE}, 503
+    except Exception:
+        app.logger.exception("Blood pressure OCR request failed.")
+        return {"success": False, "message": OCR_UNAVAILABLE_MESSAGE}, 503
+
+    return {
+        "success": True,
+        "systolic": candidates["systolic"],
+        "diastolic": candidates["diastolic"],
+        "pulse": candidates["pulse"],
+        "needs_review": True,
+    }
 
 
 @app.post("/predict")

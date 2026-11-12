@@ -23,9 +23,35 @@ class HealthMeasurementTest extends TestCase
             ->assertSee('Blood pressure')
             ->assertSee('Weight')
             ->assertSee('Heart rate')
+            ->assertSee('How to measure', false)
+            ->assertSee('data-measurement-guide="blood_glucose"', false)
+            ->assertSee('data-measurement-guide="blood_pressure"', false)
+            ->assertSee('data-measurement-guide="weight"', false)
+            ->assertSee('data-measurement-guide="heart_rate"', false)
+            ->assertSee('How to measure blood pressure')
+            ->assertSee('SYS means systolic blood pressure')
+            ->assertSee('How to record blood glucose')
+            ->assertSee('Bedtime')
+            ->assertSee('How to measure weight')
+            ->assertSee('How to record heart rate')
+            ->assertSee('Close measurement guide')
             ->assertDontSee('name="pregnancies"', false)
             ->assertDontSee('name="glucose"', false)
             ->assertDontSee('name="diabetes_pedigree_function"', false);
+    }
+
+    public function test_selected_measurement_form_exposes_its_guide_without_changing_recorded_values(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('health-records.create', ['type' => 'weight']))
+            ->assertOk()
+            ->assertSee('data-measurement-guide="weight"', false)
+            ->assertSee('How to measure weight')
+            ->assertSee('name="value_primary"', false);
+
+        $this->assertDatabaseCount('health_measurements', 0);
     }
 
     public function test_authenticated_user_can_create_all_supported_measurements_without_triggering_prediction(): void

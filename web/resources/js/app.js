@@ -4,6 +4,8 @@ import './lifestyle-assessment';
 import './admin-dashboard';
 import './logout-confirmation';
 import './confirmation-dialog';
+import './measurement-guidance';
+import './blood-pressure-ocr';
 
 const supportedThemes = new Set(['light', 'dark']);
 

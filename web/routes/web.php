@@ -14,6 +14,7 @@ use App\Http\Controllers\HealthRecordController;
 use App\Http\Controllers\HealthReportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ModelEvaluationController;
+use App\Http\Controllers\MyHealthController;
 use App\Http\Controllers\NewPasswordController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetLinkController;
@@ -84,6 +85,15 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
 
     Route::get('/health-trends', HealthIndicatorTrendController::class)
         ->name('health-trends');
+
+    Route::get('/my-health', MyHealthController::class)
+        ->name('my-health');
+
+    Route::post('/my-health/blood-pressure-ocr', [HealthMeasurementController::class, 'scanBloodPressure'])
+        ->name('my-health.blood-pressure-ocr');
+
+    Route::get('/health-calendar', fn () => redirect()->route('my-health', request()->query()))
+        ->name('health-calendar');
 
     Route::get('/prediction', [AssessmentController::class, 'create'])
         ->middleware('cache.headers:private;no_store;max_age=0')
