@@ -46,9 +46,21 @@
                 <span class="tag">Prototype support · not a diagnosis</span>
             </div>
             <p>Based on your latest assessment from <strong>{{ $prediction->assessment_date->format('j F Y') }}</strong>.</p>
-            <p><strong>Saved estimated result:</strong> {{ $prediction->predicted_outcome === 1 ? 'Higher estimated likelihood (1)' : 'Lower estimated likelihood (0)' }}</p>
-            <p><strong>Estimated probability of dataset outcome class 1:</strong> {{ number_format($prediction->probability_of_outcome_1 * 100, 1) }}%</p>
-            <p class="field-help">This page reuses the existing saved selected-model result. It does not calculate risk independently or create a new risk category.</p>
+            <p><strong>Saved model classification:</strong> {{ $prediction->predicted_outcome === 1 ? 'Positive model classification (1)' : 'Negative model classification (0)' }}</p>
+            @if ($prediction->model_name === 'cdc_random_forest')
+                @if ($prediction->model_score !== null)
+                    <p><strong>Saved model score:</strong> {{ number_format($prediction->model_score, 4) }}</p>
+                @endif
+                @if ($prediction->classification_threshold !== null)
+                    <p><strong>Decision threshold:</strong> {{ number_format($prediction->classification_threshold, 4) }}</p>
+                @endif
+                <p class="field-help">This page reuses the saved Random Forest classification and model score. The score is not a calibrated clinical probability and does not represent an individual's probability of developing diabetes.</p>
+            @else
+                @if ($prediction->probability_of_outcome_1 !== null)
+                    <p><strong>Saved model probability for dataset outcome class 1:</strong> {{ number_format($prediction->probability_of_outcome_1 * 100, 1) }}%</p>
+                @endif
+                <p class="field-help">This page reuses the existing saved model result. It does not calculate risk independently or create a new diagnosis.</p>
+            @endif
         </section>
 
         @if (! $hasConfiguredPreferences)
@@ -76,7 +88,7 @@
             </section>
         @endif
 
-        <p class="notice" role="note">CarePulse provides general preventive health guidance based on your saved preferences and estimated risk result. These suggestions are for health-awareness and educational purposes only and do not constitute a medical diagnosis, treatment plan or substitute for advice from a qualified healthcare professional.</p>
+        <p class="notice" role="note">CarePulse provides general preventive health guidance based on your saved preferences and model classification. These suggestions are for health-awareness and educational purposes only and do not constitute a medical diagnosis, treatment plan or substitute for advice from a qualified healthcare professional.</p>
     @endif
 </main>
 <x-footer />

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Recommendation;
 use App\Models\User;
 use App\Services\CdcLifestyleAssessment;
 use App\Services\PersonalisedRecommendationService;
@@ -112,7 +113,17 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSee('Latest CDC assessment')->assertSee('CDC Detailed Lifestyle Random Forest')->assertSee('1.64 times/day')
             ->assertViewHas('latestCdcAssessment', fn ($item) => $item->id === $saved->id)
             ->assertViewHas('historyRows', fn ($rows) => $rows->every(fn ($row) => $row['selected_probability'] === null));
-        $this->assertNull(app(PersonalisedRecommendationService::class)->generateFor($user));
+        $recommendationService = app(PersonalisedRecommendationService::class);
+        $recommendation = $recommendationService->generateFor($user);
+
+        $this->assertInstanceOf(Recommendation::class, $recommendation);
+        $this->assertSame($user->id, $recommendation->user_id);
+        $this->assertSame($saved->id, $recommendation->prediction_result_id);
+        $this->assertSame('cdc_random_forest', $recommendation->predictionResult->model_name);
+
+        $reusedRecommendation = $recommendationService->generateFor($user);
+        $this->assertSame($recommendation->id, $reusedRecommendation->id);
+        $this->assertDatabaseCount('recommendations', 1);
         config(['cdc_assessment.driver' => 'legacy_lr']);
         $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('CDC Detailed Lifestyle Random Forest');
         config(['cdc_assessment.driver' => 'lifestyle_rf']);

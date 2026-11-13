@@ -43,6 +43,144 @@ class PersonalisedRecommendationTest extends TestCase
             ->assertSee('Why this was suggested');
     }
 
+    public function test_seeder_contains_the_restored_canonical_recommendation_rules(): void
+    {
+        $expectedRules = [
+            'Use comfortable walking' => [
+                'physical_activity',
+                ['health_goal' => 'increase_physical_activity', 'movement_interest' => 'walking', 'exercise_ability' => 'light_activity_only'],
+                'Use comfortable walking as a practical way to add regular movement, and increase duration gradually only within your current ability.',
+                40,
+            ],
+            'Choose varied vegan-friendly meals' => [
+                'nutrition',
+                ['food_pattern' => 'vegan'],
+                'Choose a varied plant-based eating pattern with vegetables, fruits, whole grains, pulses and other suitable minimally processed foods.',
+                40,
+            ],
+            'Try moderate walking' => [
+                'physical_activity',
+                ['health_goal' => 'increase_physical_activity', 'movement_interest' => 'walking', 'exercise_ability' => 'moderate_activity'],
+                'Use brisk or purposeful walking as a regular moderate activity if it feels appropriate for your current ability.',
+                40,
+            ],
+            'Try moderate cycling' => [
+                'physical_activity',
+                ['health_goal' => 'increase_physical_activity', 'movement_interest' => 'cycling', 'exercise_ability' => 'moderate_activity'],
+                'Use recreational cycling as one option for regular moderate physical activity if it fits your ability and circumstances.',
+                40,
+            ],
+            'Combine activity with sustainable weight management' => [
+                'physical_activity',
+                ['health_goal' => 'weight_management', 'exercise_ability' => 'moderate_activity'],
+                'Combine regular moderate physical activity with sustainable eating habits as part of a long-term weight-management approach.',
+                40,
+            ],
+            'When to seek professional advice' => [
+                'follow_up',
+                [],
+                'If you are concerned about symptoms, measurements or your health status, seek advice from a qualified healthcare professional rather than relying only on the CarePulse prototype result.',
+                50,
+            ],
+            'Start one realistic preventive habit' => [
+                'general_wellbeing',
+                ['health_goal' => 'no_preference'],
+                'Start with one realistic preventive habit that you feel able to maintain, such as improving meal quality or adding regular movement.',
+                20,
+            ],
+            'Keep changes sustainable' => [
+                'general_wellbeing',
+                ['health_goal' => 'maintain_general_health'],
+                'Focus on sustainable habits across both eating and physical activity rather than making many difficult changes at once.',
+                30,
+            ],
+        ];
+
+        foreach ($expectedRules as $name => [$category, $conditions, $text, $priority]) {
+            $rule = RecommendationRule::where('name', $name)->firstOrFail();
+
+            $this->assertSame($category, $rule->category);
+            $this->assertSame($conditions, $rule->conditions);
+            $this->assertSame($text, $rule->recommendation_text);
+            $this->assertSame($priority, $rule->priority);
+            $this->assertTrue($rule->is_active);
+        }
+    }
+
+    public function test_seeder_deactivates_only_the_known_legacy_duplicate_and_is_idempotent(): void
+    {
+        $legacyText = 'Break up long periods of sitting with brief movement when practical during the day.';
+        $legacyDuplicate = RecommendationRule::create([
+            'name' => 'Choose movement that fits you',
+            'category' => 'physical_activity',
+            'conditions' => [],
+            'recommendation_text' => $legacyText,
+            'priority' => 30,
+            'is_active' => true,
+        ]);
+        $canonical = RecommendationRule::where('name', 'Choose movement that fits you')
+            ->where('recommendation_text', 'Choose comfortable everyday movement that matches your self-reported ability, such as walking, cycling, swimming, dancing, or gardening.')
+            ->firstOrFail();
+        $initialRuleCount = RecommendationRule::count();
+
+        $this->seed(RecommendationRuleSeeder::class);
+        $this->seed(RecommendationRuleSeeder::class);
+
+        $this->assertFalse($legacyDuplicate->fresh()->is_active);
+        $this->assertTrue($canonical->fresh()->is_active);
+        $this->assertSame(
+            1,
+            RecommendationRule::where('name', 'Choose movement that fits you')
+                ->where('is_active', true)
+                ->count()
+        );
+        $this->assertSame($initialRuleCount, RecommendationRule::count());
+    }
+
+    public function test_seeder_creates_a_new_canonical_rule_when_only_the_legacy_duplicate_exists(): void
+    {
+        $name = 'Choose movement that fits you';
+        $legacyText = 'Break up long periods of sitting with brief movement when practical during the day.';
+        $canonicalText = 'Choose comfortable everyday movement that matches your self-reported ability, such as walking, cycling, swimming, dancing, or gardening.';
+
+        RecommendationRule::where('name', $name)->delete();
+        $legacyRule = RecommendationRule::create([
+            'name' => $name,
+            'category' => 'physical_activity',
+            'conditions' => [],
+            'recommendation_text' => $legacyText,
+            'priority' => 30,
+            'is_active' => false,
+        ]);
+
+        $this->assertSame(1, RecommendationRule::where('name', $name)->count());
+
+        $this->seed(RecommendationRuleSeeder::class);
+
+        $legacyRule->refresh();
+        $this->assertFalse($legacyRule->is_active);
+        $this->assertSame($legacyText, $legacyRule->recommendation_text);
+
+        $canonicalRule = RecommendationRule::where('name', $name)
+            ->where('recommendation_text', $canonicalText)
+            ->where('is_active', true)
+            ->firstOrFail();
+        $this->assertNotSame($legacyRule->id, $canonicalRule->id);
+
+        $this->seed(RecommendationRuleSeeder::class);
+
+        $this->assertSame(2, RecommendationRule::where('name', $name)->count());
+        $this->assertSame(
+            1,
+            RecommendationRule::where('name', $name)
+                ->where('recommendation_text', $canonicalText)
+                ->where('is_active', true)
+                ->count()
+        );
+        $this->assertSame($legacyText, $legacyRule->fresh()->recommendation_text);
+        $this->assertFalse($legacyRule->fresh()->is_active);
+    }
+
     public function test_user_without_an_authorised_prediction_receives_the_empty_state(): void
     {
         $user = User::factory()->create();
@@ -57,17 +195,32 @@ class PersonalisedRecommendationTest extends TestCase
         $this->assertDatabaseCount('recommendations', 0);
     }
 
+    public function test_cdc_recommendation_page_labels_model_score_without_calling_it_probability(): void
+    {
+        $user = User::factory()->create();
+        $this->createCdcPrediction($user);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Negative model classification (0)')
+            ->assertSee('Saved model score:')
+            ->assertSee('Decision threshold:')
+            ->assertSee('not a calibrated clinical probability')
+            ->assertDontSee('Estimated probability of dataset outcome class 1');
+    }
+
     public function test_recommendations_use_only_the_authenticated_users_saved_prediction(): void
     {
-        $owner = User::factory()->create();
-        $otherUser = User::factory()->create();
+        $owner = User::factory()->create(['health_goal' => 'improve_eating_habits']);
+        $otherUser = User::factory()->create(['health_goal' => 'improve_eating_habits']);
         $this->createPrediction($owner, 1);
         $this->createPrediction($otherUser, 0);
 
         $this->actingAs($owner)
             ->get(route('recommendations.index'))
             ->assertSee('Consider follow-up for this estimated result')
-            ->assertDontSee('Continue sustainable prevention habits');
+            ->assertSee('Continue sustainable prevention habits');
 
         $this->actingAs($otherUser)
             ->get(route('recommendations.index'))
@@ -79,7 +232,7 @@ class PersonalisedRecommendationTest extends TestCase
         $this->assertSame(0, Recommendation::where('user_id', $otherUser->id)->firstOrFail()->predictionResult->predicted_outcome);
     }
 
-    public function test_lower_and_higher_estimated_likelihoods_produce_different_safe_guidance(): void
+    public function test_model_classifications_produce_safe_non_diagnostic_guidance(): void
     {
         $preferences = [
             'health_goal' => 'improve_eating_habits',
@@ -96,9 +249,8 @@ class PersonalisedRecommendationTest extends TestCase
         $this->actingAs($lowerUser)
             ->get(route('recommendations.index'))
             ->assertOk()
-            ->assertSee('Lower estimated likelihood (0)')
+            ->assertSee('Negative model classification (0)')
             ->assertSee('Continue sustainable prevention habits')
-            ->assertSee('your saved assessment contains the existing lower estimated-likelihood outcome')
             ->assertDontSee('Consider follow-up for this estimated result')
             ->assertDontSee('You have diabetes')
             ->assertDontSee('You are diabetic')
@@ -107,12 +259,12 @@ class PersonalisedRecommendationTest extends TestCase
         $this->actingAs($higherUser)
             ->get(route('recommendations.index'))
             ->assertOk()
-            ->assertSee('Higher estimated likelihood (1)')
+            ->assertSee('Positive model classification (1)')
             ->assertSee('Consider follow-up for this estimated result')
-            ->assertSee('your saved assessment contains the existing higher estimated-likelihood outcome')
+            ->assertSee("your saved assessment has the model's positive classification")
+            ->assertSee('Continue sustainable prevention habits')
             ->assertSee('Use plant-based protein choices')
             ->assertSee('Keep activity gentle')
-            ->assertDontSee('Continue sustainable prevention habits')
             ->assertDontSee('You have diabetes')
             ->assertDontSee('You are diabetic')
             ->assertDontSee('You will develop diabetes');
@@ -197,10 +349,10 @@ class PersonalisedRecommendationTest extends TestCase
             ->assertDontSee('Keep activity gentle');
     }
 
-    public function test_higher_estimated_likelihood_still_respects_dietary_restrictions(): void
+    public function test_positive_model_classification_still_respects_dietary_restrictions(): void
     {
         $unsafeRule = RecommendationRule::create([
-            'name' => 'Unsafe higher-risk gluten example',
+            'name' => 'Unsafe positive-class gluten example',
             'category' => 'nutrition',
             'conditions' => [
                 'predicted_outcome' => 1,
@@ -221,7 +373,7 @@ class PersonalisedRecommendationTest extends TestCase
             ->assertOk()
             ->assertSee('Consider follow-up for this estimated result')
             ->assertSee('Use plant-based protein choices')
-            ->assertDontSee('Unsafe higher-risk gluten example')
+            ->assertDontSee('Unsafe positive-class gluten example')
             ->assertDontSee('Choose wheat bread regardless of the saved restriction.');
 
         $this->assertDatabaseMissing('recommendation_items', [
@@ -391,6 +543,205 @@ class PersonalisedRecommendationTest extends TestCase
         $this->assertCount(2, $user->recommendations()->get());
     }
 
+    public function test_cdc_prediction_is_preferred_over_legacy_prediction(): void
+{
+    $user = User::factory()->create();
+
+    $this->createPrediction($user, 1);
+
+    $cdcPrediction = $this->createCdcPrediction($user, [
+        'ActivityMinutes' => 0,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('recommendations.index'))
+        ->assertOk();
+
+    $recommendation = Recommendation::where('user_id', $user->id)
+        ->latest('id')
+        ->firstOrFail();
+
+    $this->assertSame(
+        $cdcPrediction->id,
+        $recommendation->prediction_result_id
+    );
+
+    $this->assertSame(
+        'cdc_random_forest',
+        $recommendation->predictionResult->model_name
+    );
+}
+
+public function test_feature_condition_matches_exact_activity_value(): void
+{
+    RecommendationRule::create([
+        'name' => 'Start with small amounts of regular movement',
+        'category' => 'physical_activity',
+        'conditions' => [
+            'feature_conditions' => [
+                'ActivityMinutes' => [
+                    'eq' => 0,
+                ],
+            ],
+        ],
+        'recommendation_text' => 'Begin with small amounts of regular movement that suit your current ability.',
+        'priority' => 100,
+        'is_active' => true,
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->createCdcPrediction($user, [
+        'ActivityMinutes' => 0,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('recommendations.index'))
+        ->assertOk()
+        ->assertSee('Start with small amounts of regular movement');
+}
+
+public function test_feature_condition_supports_numeric_range(): void
+{
+    RecommendationRule::create([
+        'name' => 'Gradually build regular weekly activity',
+        'category' => 'physical_activity',
+        'conditions' => [
+            'feature_conditions' => [
+                'ActivityMinutes' => [
+                    'gt' => 0,
+                    'lt' => 150,
+                ],
+            ],
+        ],
+        'recommendation_text' => 'Gradually build your regular weekly physical activity.',
+        'priority' => 100,
+        'is_active' => true,
+    ]);
+
+    $matchingUser = User::factory()->create();
+    $nonMatchingUser = User::factory()->create();
+
+    $this->createCdcPrediction($matchingUser, [
+        'ActivityMinutes' => 90,
+    ]);
+
+    $this->createCdcPrediction($nonMatchingUser, [
+        'ActivityMinutes' => 180,
+    ]);
+
+    $this->actingAs($matchingUser)
+        ->get(route('recommendations.index'))
+        ->assertOk()
+        ->assertSee('Gradually build regular weekly activity');
+
+    $this->actingAs($nonMatchingUser)
+        ->get(route('recommendations.index'))
+        ->assertOk()
+        ->assertDontSee('Gradually build regular weekly activity');
+}
+
+public function test_binary_lifestyle_feature_condition_matches_correctly(): void
+{
+    RecommendationRule::create([
+        'name' => 'Support blood-pressure-aware lifestyle habits',
+        'category' => 'general_wellbeing',
+        'conditions' => [
+            'feature_conditions' => [
+                'HighBP' => [
+                    'eq' => 1,
+                ],
+            ],
+        ],
+        'recommendation_text' => 'Support appropriate blood-pressure monitoring and preventive lifestyle habits.',
+        'priority' => 100,
+        'is_active' => true,
+    ]);
+
+    $highBpUser = User::factory()->create();
+    $normalBpUser = User::factory()->create();
+
+    $this->createCdcPrediction($highBpUser, [
+        'HighBP' => 1,
+    ]);
+
+    $this->createCdcPrediction($normalBpUser, [
+        'HighBP' => 0,
+    ]);
+
+    $this->actingAs($highBpUser)
+        ->get(route('recommendations.index'))
+        ->assertOk()
+        ->assertSee('Support blood-pressure-aware lifestyle habits');
+
+    $this->actingAs($normalBpUser)
+        ->get(route('recommendations.index'))
+        ->assertOk()
+        ->assertDontSee('Support blood-pressure-aware lifestyle habits');
+}
+
+public function test_lifestyle_feature_is_explained_using_saved_snapshot_value(): void
+{
+    $user = User::factory()->create();
+
+    $this->createCdcPrediction($user, [
+        'ActivityMinutes' => 0,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('recommendations.index'))
+        ->assertOk()
+        ->assertSee('Start with small amounts of regular movement')
+        ->assertSee(
+            'your saved assessment recorded 0 moderate-equivalent activity minutes for the week'
+        );
+}
+
+public function test_missing_or_unsupported_feature_condition_fails_safely(): void
+{
+    RecommendationRule::create([
+        'name' => 'Missing feature example',
+        'category' => 'general_wellbeing',
+        'conditions' => [
+            'feature_conditions' => [
+                'UnknownFeature' => [
+                    'eq' => 1,
+                ],
+            ],
+        ],
+        'recommendation_text' => 'This recommendation should never appear.',
+        'priority' => 100,
+        'is_active' => true,
+    ]);
+
+    RecommendationRule::create([
+        'name' => 'Unsupported operator example',
+        'category' => 'general_wellbeing',
+        'conditions' => [
+            'feature_conditions' => [
+                'ActivityMinutes' => [
+                    'between' => 150,
+                ],
+            ],
+        ],
+        'recommendation_text' => 'This recommendation should also never appear.',
+        'priority' => 100,
+        'is_active' => true,
+    ]);
+
+    $user = User::factory()->create();
+
+    $this->createCdcPrediction($user, [
+        'ActivityMinutes' => 90,
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('recommendations.index'))
+        ->assertOk()
+        ->assertDontSee('Missing feature example')
+        ->assertDontSee('Unsupported operator example');
+}
+
     private function createPrediction(User $user, int $outcome = 0): PredictionResult
     {
         $record = $user->healthRecords()->create([
@@ -415,6 +766,45 @@ class PersonalisedRecommendationTest extends TestCase
             'probability_of_outcome_1' => $outcome === 1 ? 0.73 : 0.24,
         ]);
     }
+
+    private function createCdcPrediction(
+    User $user,
+    array $featureOverrides = [],
+    int $outcome = 0
+): PredictionResult {
+    $features = array_merge([
+        'HighBP' => 0,
+        'HighChol' => 0,
+        'BMI' => 22,
+        'Smoker' => 0,
+        'ActivityMinutes' => 0,
+        'FruitFrequency' => 1.43,
+        'VegetableFrequency' => 1.72,
+        'GenHlth' => 3,
+        'Sex' => 0,
+        'Age' => 2,
+    ], $featureOverrides);
+
+    $record = $user->healthRecords()->create([
+        'assessment_date' => '2026-11-13 09:11:43',
+        'measured_at' => '2026-11-13 09:11:43',
+        'bmi' => $features['BMI'],
+        'age' => 25,
+        'assessment_type' => 'cdc',
+    ]);
+
+    return $user->predictionResults()->create([
+        'health_record_id' => $record->id,
+        'assessment_date' => '2026-11-13 09:11:43',
+        'model_name' => 'cdc_random_forest',
+        'model_version' => 'cdc-rf-lifestyle-prototype-v1.0.0',
+        'predicted_outcome' => $outcome,
+        'probability_of_outcome_1' => $outcome === 1 ? 0.60 : 0.10,
+        'model_score' => $outcome === 1 ? 0.60 : 0.10,
+        'classification_threshold' => 0.34274159778639,
+        'feature_snapshot' => $features,
+    ]);
+}
 
     /**
      * @return list<string>

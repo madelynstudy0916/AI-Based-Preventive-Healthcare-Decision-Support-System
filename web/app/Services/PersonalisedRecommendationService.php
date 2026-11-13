@@ -172,41 +172,144 @@ private function latestAuthorisedPrediction(User $user): ?PredictionResult
     /**
      * @param  array<string, mixed>  $preferences
      */
-    private function matches(RecommendationRule $rule, PredictionResult $prediction, array $preferences): bool
-    {
-        $conditions = $rule->conditions ?? [];
-        $actual = [
-            'predicted_outcome' => $prediction->predicted_outcome,
-            'health_goal' => $preferences['health_goal'],
-            'food_pattern' => $preferences['food_pattern'],
-            'movement_interest' => $preferences['movement_interest'],
-            'exercise_ability' => $preferences['exercise_ability'],
-        ];
+private function matches(
+    RecommendationRule $rule,
+    PredictionResult $prediction,
+    array $preferences
+): bool {
+    $conditions = $rule->conditions ?? [];
 
-        foreach (['predicted_outcome', 'health_goal', 'food_pattern', 'movement_interest', 'exercise_ability'] as $key) {
-            if (array_key_exists($key, $conditions) && ! $this->matchesValue($actual[$key], $conditions[$key])) {
-                return false;
-            }
-        }
+    $actual = [
+        'predicted_outcome' => $prediction->predicted_outcome,
+        'health_goal' => $preferences['health_goal'],
+        'food_pattern' => $preferences['food_pattern'],
+        'movement_interest' => $preferences['movement_interest'],
+        'exercise_ability' => $preferences['exercise_ability'],
+    ];
 
-        $restrictions = $preferences['dietary_restrictions'];
-        if (array_key_exists('dietary_restrictions_includes', $conditions)
-            && empty(array_intersect($restrictions, (array) $conditions['dietary_restrictions_includes']))) {
+    foreach (
+        [
+            'predicted_outcome',
+            'health_goal',
+            'food_pattern',
+            'movement_interest',
+            'exercise_ability',
+        ] as $key
+    ) {
+        if (
+            array_key_exists($key, $conditions)
+            && ! $this->matchesValue($actual[$key], $conditions[$key])
+        ) {
             return false;
         }
-
-        if (array_key_exists('dietary_restrictions_excludes', $conditions)
-            && ! empty(array_intersect($restrictions, (array) $conditions['dietary_restrictions_excludes']))) {
-            return false;
-        }
-
-        return true;
     }
+
+    $restrictions = $preferences['dietary_restrictions'];
+
+    if (
+        array_key_exists('dietary_restrictions_includes', $conditions)
+        && empty(array_intersect(
+            $restrictions,
+            (array) $conditions['dietary_restrictions_includes']
+        ))
+    ) {
+        return false;
+    }
+
+    if (
+        array_key_exists('dietary_restrictions_excludes', $conditions)
+        && ! empty(array_intersect(
+            $restrictions,
+            (array) $conditions['dietary_restrictions_excludes']
+        ))
+    ) {
+        return false;
+    }
+
+    if (array_key_exists('feature_conditions', $conditions)) {
+        if (! $this->matchesFeatureConditions(
+            $prediction,
+            $conditions['feature_conditions']
+        )) {
+            return false;
+        }
+    }
+
+    return true;
+}
 
     private function matchesValue(mixed $actual, mixed $expected): bool
     {
         return in_array($actual, is_array($expected) ? $expected : [$expected], true);
     }
+
+    private function matchesFeatureConditions(
+    PredictionResult $prediction,
+    mixed $featureConditions
+): bool {
+    if (! is_array($featureConditions)) {
+        return false;
+    }
+
+    $features = $prediction->feature_snapshot;
+
+    if (! is_array($features)) {
+        return false;
+    }
+
+    foreach ($featureConditions as $feature => $operators) {
+        if (
+            ! is_string($feature)
+            || ! array_key_exists($feature, $features)
+            || ! is_array($operators)
+        ) {
+            return false;
+        }
+
+        $actual = $features[$feature];
+
+        foreach ($operators as $operator => $expected) {
+            if (! $this->compareFeatureValue(
+                $actual,
+                (string) $operator,
+                $expected
+            )) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+private function compareFeatureValue(
+    mixed $actual,
+    string $operator,
+    mixed $expected
+): bool {
+    if ($operator === 'eq') {
+        if (is_numeric($actual) && is_numeric($expected)) {
+            return (float) $actual === (float) $expected;
+        }
+
+        return $actual === $expected;
+    }
+
+    if (! is_numeric($actual) || ! is_numeric($expected)) {
+        return false;
+    }
+
+    $actual = (float) $actual;
+    $expected = (float) $expected;
+
+    return match ($operator) {
+        'lt' => $actual < $expected,
+        'lte' => $actual <= $expected,
+        'gt' => $actual > $expected,
+        'gte' => $actual >= $expected,
+        default => false,
+    };
+}
 
     /**
      * Remove a broad category fallback when a more specific rule in that same
@@ -243,9 +346,20 @@ private function latestAuthorisedPrediction(User $user): ?PredictionResult
 
         if (array_key_exists('predicted_outcome', $conditions)) {
             $reasons[] = $prediction->predicted_outcome === 1
-                ? 'your saved assessment contains the existing higher estimated-likelihood outcome'
-                : 'your saved assessment contains the existing lower estimated-likelihood outcome';
+                ? "your saved assessment has the model's positive classification"
+                : "your saved assessment has the model's negative classification";
         }
+
+        if (array_key_exists('feature_conditions', $conditions)) {
+    foreach (
+        $this->featureExplanationReasons(
+            $prediction,
+            $conditions['feature_conditions']
+        ) as $reason
+    ) {
+        $reasons[] = $reason;
+    }
+}
 
         $goal = User::HEALTH_GOALS[$preferences['health_goal']] ?? 'No preference';
         if ($preferences['health_goal'] !== 'no_preference') {
@@ -283,6 +397,84 @@ private function latestAuthorisedPrediction(User $user): ?PredictionResult
 
         return 'This suggestion was selected because '.implode(' and ', $reasons).'.';
     }
+
+    /**
+ * @return list<string>
+ */
+private function featureExplanationReasons(
+    PredictionResult $prediction,
+    mixed $featureConditions
+): array {
+    if (! is_array($featureConditions)) {
+        return [];
+    }
+
+    $features = $prediction->feature_snapshot;
+
+    if (! is_array($features)) {
+        return [];
+    }
+
+    $reasons = [];
+
+    foreach ($featureConditions as $feature => $operators) {
+        if (
+            ! is_string($feature)
+            || ! array_key_exists($feature, $features)
+        ) {
+            continue;
+        }
+
+        $value = $features[$feature];
+
+        switch ($feature) {
+            case 'ActivityMinutes':
+                if (is_numeric($value)) {
+                    $minutes = $this->formatFeatureNumber($value);
+
+                    $reasons[] = "your saved assessment recorded {$minutes} moderate-equivalent activity minutes for the week";
+                }
+                break;
+
+            case 'FruitFrequency':
+                if (is_numeric($value)) {
+                    $frequency = $this->formatFeatureNumber($value);
+
+                    $reasons[] = "your saved assessment recorded a fruit-related intake frequency of {$frequency} times per day";
+                }
+                break;
+
+            case 'VegetableFrequency':
+                if (is_numeric($value)) {
+                    $frequency = $this->formatFeatureNumber($value);
+
+                    $reasons[] = "your saved assessment recorded a vegetable intake frequency of {$frequency} times per day";
+                }
+                break;
+
+            case 'HighBP':
+                if ((int) $value === 1) {
+                    $reasons[] = 'your saved assessment recorded a high-blood-pressure status';
+                }
+                break;
+
+            case 'HighChol':
+                if ((int) $value === 1) {
+                    $reasons[] = 'your saved assessment recorded a high-cholesterol status';
+                }
+                break;
+        }
+    }
+
+    return $reasons;
+}
+
+private function formatFeatureNumber(mixed $value): string
+{
+    $formatted = number_format((float) $value, 2, '.', '');
+
+    return rtrim(rtrim($formatted, '0'), '.');
+}
 
     /**
      * @param  mixed  $value
