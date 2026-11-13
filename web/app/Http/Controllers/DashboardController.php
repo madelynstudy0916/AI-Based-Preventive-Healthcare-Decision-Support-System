@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\HealthMeasurement;
 use App\Services\CdcAssessment;
+use App\Services\CdcLifestyleAssessment;
 use App\Services\ModelSelection;
 use App\Support\DisplayTime;
 use Illuminate\Http\Request;
@@ -156,7 +157,7 @@ class DashboardController extends Controller
             'hasMultipleMeasurementTimes' => $hasMultipleMeasurementTimes,
             'measurementCharts' => $measurementCharts,
             'predictionChart' => $predictionChart,
-            'latestCdcAssessment' => $user->predictionResults()->where('model_name', CdcAssessment::MODEL)
+            'latestCdcAssessment' => $user->predictionResults()->whereIn('model_name', [CdcAssessment::MODEL, CdcLifestyleAssessment::MODEL])
                 ->whereHas('healthRecord', fn ($query) => $query->where('user_id', $user->id))
                 ->latest('assessment_date')->latest('id')->first(),
             'filters' => $filters,

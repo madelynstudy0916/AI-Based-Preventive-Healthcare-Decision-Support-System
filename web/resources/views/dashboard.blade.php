@@ -167,7 +167,7 @@
         </section>
 
         <div class="notice">
-            CDC assessments use 21 indicators from a US health survey and are not validated for Malaysia. Legacy Pima records retain their original models and versions. All outputs are experimental, not diagnoses.
+            CDC assessments use versioned indicators from a US health survey and are not validated for Malaysia. Each result records its feature configuration. Legacy Pima records retain their original models and versions. All outputs are experimental, not diagnoses or predictions of future disease onset.
         </div>
     @endif
 

@@ -40,7 +40,7 @@ DATASET_FILENAME = "diabetes_binary_health_indicators_BRFSS2015.csv"
 DATASET_SOURCE = "https://www.kaggle.com/datasets/alexteboul/diabetes-health-indicators-dataset"
 SEED = 42
 MODEL_VERSION = "cdc-brfss-binary-1.0.0"
-CLASS_LABELS = ["No diabetes (0)", "Prediabetes or diabetes (1)"]
+CLASS_LABELS = ["Other included statuses (0)", "Reported diabetes (1)"]
 
 FEATURES = [
     "HighBP",
@@ -243,8 +243,8 @@ def audit_dataset(data: pd.DataFrame, dataset_sha256: str) -> dict[str, Any]:
         "unexpected_values": {},
         "target": {
             "column": TARGET,
-            "class_0": "No diabetes",
-            "class_1": "Prediabetes or diabetes",
+            "class_0": "Other included statuses: no diabetes, prediabetes/borderline, or pregnancy-only diabetes",
+            "class_1": "Reported diabetes",
             "distribution": _class_distribution(validated[TARGET]),
         },
         "duplicates": {
@@ -634,8 +634,8 @@ def run_experiment(
             "features": list(FEATURES),
             "target": {
                 "name": TARGET,
-                "class_0": "No diabetes",
-                "class_1": "Prediabetes or diabetes",
+                "class_0": "Other included statuses: no diabetes, prediabetes/borderline, or pregnancy-only diabetes",
+                "class_1": "Reported diabetes",
                 "distribution": audit["target"]["distribution"],
             },
             "sensitive_demographic_features": audit["sensitive_demographic_features"],
@@ -688,7 +688,7 @@ def run_experiment(
             ),
         },
         "limitations": [
-            "The prepared US BRFSS survey data are cross-sectional; the target is prevalent self-reported prediabetes or diabetes, not future onset over a defined time horizon.",
+            "The prepared US BRFSS survey data are cross-sectional; class 1 is reported diabetes and class 0 includes no diabetes, prediabetes/borderline and pregnancy-only diabetes, not future onset over a defined time horizon.",
             "Self-reporting, survey sampling, and preparation choices may introduce bias or information loss.",
             "Class imbalance is retained; class weighting and threshold selection do not remove its limitations.",
             "The dataset's US source population and survey definitions have not been validated for Malaysian users.",

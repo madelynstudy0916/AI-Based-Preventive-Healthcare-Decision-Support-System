@@ -68,6 +68,10 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
 cdc_model = CdcModel()
 
+from cdc_lifestyle import create_blueprint
+
+app.register_blueprint(create_blueprint())
+
 OCR_UNREADABLE_MESSAGE = (
     "We couldn't clearly read the monitor display.\nTry another photo with:\n"
     "- the full display visible\n- the camera directly in front of the screen\n"

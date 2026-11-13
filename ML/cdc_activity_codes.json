@@ -1,0 +1,29 @@
+{
+  "version": "brfss2015-cv4",
+  "source": "https://www.cdc.gov/brfss/annual_data/2015/pdf/2015_Calculated_Variables_Version4_08_10_17-508c.pdf",
+  "activities": {
+    "1": ["Active video games", 3.8], "2": ["Aerobics class or video", 7.3], "3": ["Backpacking", 7],
+    "4": ["Badminton", 5.5], "5": ["Basketball", 6.5], "6": ["Stationary bicycle", 6.8], "7": ["Bicycling", 6.8],
+    "8": ["Recreational boating / canoeing / kayaking", 5.8], "9": ["Bowling", 3.8], "10": ["Boxing", 12.8],
+    "11": ["Calisthenics", 3.8], "12": ["Competitive canoeing / rowing", 12.5], "13": ["Carpentry", 3],
+    "14": ["Dancing", 7.8], "15": ["Elliptical machine", 5], "16": ["Fishing from bank or boat", 3.5],
+    "17": ["Frisbee", 3], "18": ["Gardening (digging / weeding)", 5], "19": ["Golf with motorized cart", 3.5],
+    "20": ["Golf without motorized cart", 4.3], "21": ["Handball", 12], "22": ["Cross-country hiking", 6],
+    "23": ["Hockey", 8], "24": ["Horseback riding", 5.5], "25": ["Hunting large game", 6],
+    "26": ["Hunting small game", 5], "27": ["Inline skating", 9.8], "28": ["Jogging", 7],
+    "29": ["Lacrosse", 8], "30": ["Mountain climbing", 8], "31": ["Mowing lawn", 5.5], "32": ["Paddleball", 6],
+    "33": ["House painting / wallpapering", 3.3], "34": ["Pilates", 0], "35": ["Racquetball", 7],
+    "36": ["Raking lawn", 3.8], "37": ["Running", 6], "38": ["Rock climbing", 8], "39": ["Rope skipping", 11],
+    "40": ["Rowing machine", 7], "41": ["Rugby", 6.3], "42": ["Scuba diving", 7], "43": ["Skateboarding", 5],
+    "44": ["Ice / roller skating", 7], "45": ["Sledding / tobogganing", 7], "46": ["Snorkeling", 5],
+    "47": ["Snow blowing", 2.5], "48": ["Snow shoveling by hand", 5.3], "49": ["Snow skiing", 7],
+    "50": ["Snowshoeing", 5.3], "51": ["Soccer", 7], "52": ["Softball / baseball", 5], "53": ["Squash", 7.3],
+    "54": ["Stair climbing / stair machine", 9], "55": ["Stream fishing in waders", 6], "56": ["Surfing", 3],
+    "57": ["Swimming", 6], "58": ["Lap swimming", 5.8], "59": ["Table tennis", 4], "60": ["Tai chi", 0],
+    "61": ["Tennis", 7.3], "62": ["Touch football", 8], "63": ["Volleyball", 3], "64": ["Walking for exercise", 3.5],
+    "66": ["Water skiing", 6], "67": ["Weight lifting", 0], "68": ["Wrestling", 6], "69": ["Yoga", 0],
+    "71": ["Childcare outside regular job duties", 3.5], "72": ["Farm / ranch activity outside regular job duties", 4.8],
+    "73": ["Household activities", 3.3], "74": ["Karate / martial arts", 10.3], "75": ["Upper-body cycle / wheelchair sport", 4.3],
+    "76": ["Yard work", 4], "98": ["Other known physical activity", 4.5]
+  }
+}

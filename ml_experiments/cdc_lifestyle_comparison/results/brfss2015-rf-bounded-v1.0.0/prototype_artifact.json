@@ -1,0 +1,15 @@
+{
+  "version": "brfss2015-rf-bounded-v1.0.0",
+  "model_version": "cdc-rf-lifestyle-prototype-v1.0.0",
+  "model_family": "cdc_random_forest",
+  "artifact_directory": "ml_experiments/cdc_lifestyle_comparison/data/artifacts/brfss2015-rf-bounded-v1.0.0/prototype/detailed",
+  "artifact_id": "8a0607eddf6e4237a5ab05a0b189fe24f15215684ecd29fd575dee6bbd338c07",
+  "pipeline_sha256": "3397ac2efe521f337cbf9dcb182a6acd0ce9dbff66cc3ca6b34087b8f12a1830",
+  "metadata_sha256": "9760ac32658a9689baac3b6d2bc2d8922bee6ee5a8644b6f0233a262bf5ba152",
+  "schema_sha256": "0502decbc739be586e1582387e68745f7312b1611fe06a23fae9bbe3d1527131",
+  "manifest_sha256": "3bbb1388c6ace30085a9ca1eb096e8cf2cdf37496d7407fe52a8c505f7c9b368",
+  "fitted_pipeline_signature": "32050c2bc52133a873132c2ae58c876886eb80f7",
+  "threshold": 0.34274159778638547,
+  "activation_performed": false,
+  "model_fits_during_packaging": 0
+}

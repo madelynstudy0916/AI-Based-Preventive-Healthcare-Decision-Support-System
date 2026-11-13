@@ -31,7 +31,7 @@ class PredictionTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('CarePulse')
-            ->assertSee('not diagnoses');
+            ->assertSee('CarePulse does not diagnose or replace advice from a qualified healthcare professional.');
 
         $this->get('/prediction')
             ->assertRedirect(route('login'));

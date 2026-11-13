@@ -1,0 +1,13 @@
+{
+  "completed_at_utc": "2026-11-10T06:16:08.513002+00:00",
+  "models_fit": [
+    "random_forest_binary",
+    "random_forest_detailed"
+  ],
+  "lr_fits": 0,
+  "training_rows_each": 204375,
+  "validation_files": {
+    "binary": "0a338533fd9f1445d87d064862be9256ba42d39c4f070c745a72f1a1b8990acd",
+    "detailed": "c0821f55981d2e43d9caf287c6d061a4c9ce9911362d1dd473e4de962989bf36"
+  }
+}

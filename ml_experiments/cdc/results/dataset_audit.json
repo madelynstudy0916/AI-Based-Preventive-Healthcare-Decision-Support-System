@@ -268,8 +268,8 @@
   "unexpected_values": {},
   "target": {
     "column": "Diabetes_binary",
-    "class_0": "No diabetes",
-    "class_1": "Prediabetes or diabetes",
+    "class_0": "Other included statuses: no diabetes, prediabetes/borderline, or pregnancy-only diabetes",
+    "class_1": "Reported diabetes",
     "distribution": {
       "0": {
         "count": 218334,

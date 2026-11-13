@@ -1,0 +1,206 @@
+{
+  "purpose": "Synthetic questionnaire input and genuine frozen-artifact response for software regression only, not clinical/research evidence.",
+  "answers": {
+    "diagnosed": "no",
+    "Sex": 0,
+    "age_years": 35,
+    "height_cm": 170,
+    "weight_kg": 72.25,
+    "HighBP": 1,
+    "HighChol": 0,
+    "Smoker": 0,
+    "GenHlth": 3,
+    "activity_any": "yes",
+    "activities": [
+      {
+        "code": 64,
+        "frequency": 3,
+        "period": "week",
+        "hours": 0,
+        "minutes": 30
+      },
+      {
+        "code": 88
+      }
+    ],
+    "diet": {
+      "FRUITJU1": {
+        "mode": "never"
+      },
+      "FRUIT1": {
+        "mode": "frequency",
+        "count": 1,
+        "period": "day"
+      },
+      "FVBEANS": {
+        "mode": "frequency",
+        "count": 1,
+        "period": "week"
+      },
+      "FVGREEN": {
+        "mode": "frequency",
+        "count": 3,
+        "period": "week"
+      },
+      "FVORANG": {
+        "mode": "frequency",
+        "count": 2,
+        "period": "month"
+      },
+      "VEGETAB1": {
+        "mode": "frequency",
+        "count": 1,
+        "period": "day"
+      }
+    }
+  },
+  "encoded": {
+    "schema_version": "cdc_lifestyle_v1",
+    "encoder_version": "brfss2015-cv4-encoder-v1",
+    "encoder_signature": "f705afd23f812010e9590f4b969bcc8abdd932ee49c8735c0150d471451c2438",
+    "answers": {
+      "diagnosed": "no",
+      "Sex": 0,
+      "age_years": 35,
+      "height_cm": 170.0,
+      "weight_kg": 72.25,
+      "HighBP": 1,
+      "HighChol": 0,
+      "Smoker": 0,
+      "GenHlth": 3,
+      "activity_any": "yes",
+      "activities": [
+        {
+          "code": 64,
+          "frequency": 3,
+          "period": "week",
+          "hours": 0,
+          "minutes": 30
+        },
+        {
+          "code": 88
+        }
+      ],
+      "diet": {
+        "FRUITJU1": {
+          "mode": "never"
+        },
+        "FRUIT1": {
+          "mode": "frequency",
+          "count": 1,
+          "period": "day"
+        },
+        "FVBEANS": {
+          "mode": "frequency",
+          "count": 1,
+          "period": "week"
+        },
+        "FVGREEN": {
+          "mode": "frequency",
+          "count": 3,
+          "period": "week"
+        },
+        "FVORANG": {
+          "mode": "frequency",
+          "count": 2,
+          "period": "month"
+        },
+        "VEGETAB1": {
+          "mode": "frequency",
+          "count": 1,
+          "period": "day"
+        }
+      }
+    },
+    "features": {
+      "HighBP": 1,
+      "HighChol": 0,
+      "BMI": 25,
+      "Smoker": 0,
+      "ActivityMinutes": 90,
+      "FruitFrequency": 1.0,
+      "VegetableFrequency": 1.64,
+      "GenHlth": 3,
+      "Sex": 0,
+      "Age": 4
+    },
+    "encoding_hash": "8ca24f136a65cc67953e57b00651758cb4d6997ac064bbf70a35eb90d75a511c",
+    "bmi": 25.000000000000004,
+    "derivation": {
+      "maxvo2": 35.05,
+      "functional_capacity": 6.01,
+      "activity_components": [
+        {
+          "met": 3.5,
+          "intensity": 1,
+          "frequency": 3.0,
+          "duration": 30,
+          "weekly_minutes": 90,
+          "equivalent_minutes": 90
+        },
+        {
+          "met": 0.0,
+          "intensity": 0,
+          "frequency": null,
+          "duration": null,
+          "weekly_minutes": 0,
+          "equivalent_minutes": 0
+        }
+      ],
+      "diet_components_per_day": [
+        0.0,
+        1.0,
+        0.14,
+        0.43,
+        0.07,
+        1.0
+      ]
+    },
+    "warnings": []
+  },
+  "prediction": {
+    "model_family": "cdc_random_forest",
+    "model_version": "cdc-rf-lifestyle-prototype-v1.0.0",
+    "artifact_id": "8a0607eddf6e4237a5ab05a0b189fe24f15215684ecd29fd575dee6bbd338c07",
+    "dataset": "CDC BRFSS 2015 matched lifestyle cohort",
+    "dataset_identifier": "sha256:0317a9aa6208edccb0cb958b12955310ba5afc366188ff7c8baa039f3d143170",
+    "feature_configuration": "detailed_lifestyle_10",
+    "features": [
+      "HighBP",
+      "HighChol",
+      "BMI",
+      "Smoker",
+      "ActivityMinutes",
+      "FruitFrequency",
+      "VegetableFrequency",
+      "GenHlth",
+      "Sex",
+      "Age"
+    ],
+    "schema_version": "cdc_lifestyle_v1",
+    "encoder_version": "brfss2015-cv4-encoder-v1",
+    "encoder_signature": "f705afd23f812010e9590f4b969bcc8abdd932ee49c8735c0150d471451c2438",
+    "encoding_hash": "8ca24f136a65cc67953e57b00651758cb4d6997ac064bbf70a35eb90d75a511c",
+    "feature_values": {
+      "HighBP": 1,
+      "HighChol": 0,
+      "BMI": 25,
+      "Smoker": 0,
+      "ActivityMinutes": 90,
+      "FruitFrequency": 1.0,
+      "VegetableFrequency": 1.64,
+      "GenHlth": 3,
+      "Sex": 0,
+      "Age": 4
+    },
+    "score": 0.0283073917328376,
+    "threshold": 0.34274159778638547,
+    "predicted_outcome": 0,
+    "explanation": {
+      "method": "not_available",
+      "note": "Individual Random Forest contributions are not provided. No LR coefficients or causal explanation are inferred."
+    },
+    "calibration_status": "uncalibrated_classification_score",
+    "note": "Class 1 is reported diabetes; class 0 includes other included statuses such as prediabetes and pregnancy-only diabetes. Not diagnosis, clinical probability or future onset."
+  }
+}

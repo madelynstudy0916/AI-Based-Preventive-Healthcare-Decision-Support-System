@@ -1,5 +1,6 @@
 import './navigation';
 import './assessment';
+import './lifestyle-assessment';
 import './admin-dashboard';
 import './logout-confirmation';
 import './confirmation-dialog';

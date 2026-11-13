@@ -306,8 +306,13 @@ datasets' original model-comparison evidence and limitations; neither should
 be retroactively described as an evaluation of the other.
 
 Do not describe the output as a clinical risk band or future diabetes
-probability. The prepared target combines self-reported prediabetes/diabetes
-and is cross-sectional. US population/2015 survey bias, self-report error,
+probability. Target wording corrected on 2026-11-09: class 1 = reported diabetes;
+class 0 = other included statuses (no diabetes, prediabetes/borderline and
+pregnancy-only diabetes). This cross-sectional target does not establish a
+clinical diagnosis. The correction changes presentation only; original saved
+labels, scores and fitted artifacts remain unchanged. The active V2 assessment
+uses ten features; the 21-feature assessment described here is historical.
+US population/2015 survey bias, self-report error,
 class imbalance, sensitive socioeconomic proxies, unvalidated Malaysian
 interpretation, calibration limitations and lack of clinical/prospective
 validation remain. Explanations are properties of this fitted statistical

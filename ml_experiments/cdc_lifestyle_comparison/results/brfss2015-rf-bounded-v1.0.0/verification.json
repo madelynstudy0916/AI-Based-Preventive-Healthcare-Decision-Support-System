@@ -1,0 +1,56 @@
+{
+  "version": "brfss2015-rf-bounded-v1.0.0",
+  "existing_files_preserved": 337,
+  "unexpected_changes": [],
+  "python_tests": {
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 81.558,
+    "raw_log_sha256": "676364f62b4efda0663088c4b76ac7a5102069705819c5ada4380bf22b36fb24"
+  },
+  "protocol_before_selection_before_test_verified": true,
+  "fit_and_selection_code_unchanged_after_protocol_lock": true,
+  "artifact_verification": {
+    "reproduced/binary": {
+      "artifact_id": "9522ccd14d6128b891f701fc515d0ec5bbd9dd9cd0d810308b233d4a7b4e05b8",
+      "bundle_sha256": "6d1adb7404c19cc05492ae178c054bbd982b8b67c0dfdf5077f239f21135a555",
+      "threshold": 0.3747704237311415,
+      "class_1": "Reported diabetes"
+    },
+    "reproduced/detailed": {
+      "artifact_id": "b0aa586234601b74f6161c86cf05de43960c7dd081058d90f7b9bcd665214eef",
+      "bundle_sha256": "272fdd64d84850aa1050ed654e56f3da9c0efa96aa99f0ccafbfd27ba39132ed",
+      "threshold": 0.4222637843376171,
+      "class_1": "Reported diabetes"
+    },
+    "candidate/detailed": {
+      "artifact_id": "6d68b83672186e33b3d8672aa22130edc0d93ccd76a12a61fd11c2fc05faff1e",
+      "bundle_sha256": "334cf108dd55e10321f2f44dca76dd3b571befbb5e32a73c8bd11d8bfbfdbd67",
+      "threshold": 0.34274159778638547,
+      "class_1": "Reported diabetes"
+    },
+    "prototype/detailed": {
+      "artifact_id": "8a0607eddf6e4237a5ab05a0b189fe24f15215684ecd29fd575dee6bbd338c07",
+      "bundle_sha256": "3397ac2efe521f337cbf9dcb182a6acd0ce9dbff66cc3ca6b34087b8f12a1830",
+      "threshold": 0.34274159778638547,
+      "class_1": "Reported diabetes"
+    }
+  },
+  "lr_fits": 0,
+  "rf_fits": 2,
+  "deployment_activated": false,
+  "evidence_sha256": {
+    "protocol.json": "6312af92b2afade5182fc415e621cc7f9e6b188bc9fc680b77d741d0fd299ceb",
+    "fit_complete.json": "e33e5d77212684d26c1fc68ea1ffd9643a8d2e6c334417c7c5272a7cd2ef00da",
+    "threshold_freeze.json": "f87362215c76a1f7a7919646ee1be7116d7062186f8aa885285a206bc715df0c",
+    "final_evaluation.json": "06c359aae9c519f8c7ab51ba3b91d0eac76e295ed67d9641657f267319764528",
+    "prototype_artifact.json": "fb907349b919d59bb3d22f76169084425c5179c9b8d33349334df9fca6912180"
+  },
+  "code_sha256": {
+    "bounded_validation.py": "3b04ac187b5d6d3fc6001c1d938a9fa12b221da58979c430d217048482cbeeec",
+    "bounded_artifacts.py": "449d2cbaa1c597cd954dd6d18918a250b3918e138a1e97706dcc662fc6166500",
+    "package_bounded_prototype.py": "3dddbf9d78f928d1b979ee9b315b1bfbf483aeeefee86a9b4a7821289302756b",
+    "tests/test_bounded_validation.py": "9ae6ac23d56431dec6dac6314213b4b6fbcc243fd3dae9f29e7fb7f9f09cca89"
+  }
+}
