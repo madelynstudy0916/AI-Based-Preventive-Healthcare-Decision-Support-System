@@ -8,6 +8,7 @@ use App\Models\InAppNotification;
 use App\Models\PredictionResult;
 use App\Models\User;
 use App\Services\AssessmentNotificationService;
+use App\Support\DisplayTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Tests\Concerns\InteractsWithCdcAssessments;
@@ -62,6 +63,7 @@ class NotificationTest extends TestCase
         $prediction = $this->createPredictionResult($owner, $record);
         app(AssessmentNotificationService::class)->assessmentCompleted($prediction, false, 0.291);
         $notification = $owner->inAppNotifications()->firstOrFail();
+        $assessmentDate = DisplayTime::format($record->assessment_date, 'Y-m-d');
 
         $this->actingAs($owner)
             ->get(route('notifications.index'))
@@ -70,8 +72,8 @@ class NotificationTest extends TestCase
             ->assertSee('Unread')
             ->assertSee('Assessment completed')
             ->assertSee(route('health-reports.index', [
-                'start_date' => $record->assessment_date->toDateString(),
-                'end_date' => $record->assessment_date->toDateString(),
+                'start_date' => $assessmentDate,
+                'end_date' => $assessmentDate,
             ]));
 
         $this->actingAs($otherUser)
