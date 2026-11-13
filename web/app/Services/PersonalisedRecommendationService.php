@@ -13,7 +13,7 @@ use JsonException;
 
 class PersonalisedRecommendationService
 {
-    public function __construct(private readonly ModelSelection $modelSelection) {}
+    public function __construct() {}
 
     public function generateFor(User $user): ?Recommendation
     {
@@ -116,25 +116,26 @@ class PersonalisedRecommendationService
         ];
     }
 
-    private function latestAuthorisedPrediction(User $user): ?PredictionResult
-    {
-        $selection = $this->modelSelection->results();
-        $selectedModel = $selection['selection']['selected_model'] ?? null;
+private function latestAuthorisedPrediction(User $user): ?PredictionResult
+{
+    $cdcPrediction = $user->predictionResults()
+        ->where('model_name', 'cdc_random_forest')
+        ->with('healthRecord')
+        ->latest('assessment_date')
+        ->latest('id')
+        ->first();
 
-        if (! is_string($selectedModel)) {
-            return null;
-        }
-
-        return $user->predictionResults()
-            ->where('model_name', $selectedModel)
-            ->whereHas('healthRecord', function (Builder $query) use ($user): void {
-                $query->where('user_id', $user->id);
-            })
-            ->with('healthRecord')
-            ->latest('assessment_date')
-            ->latest('id')
-            ->first();
+    if ($cdcPrediction !== null) {
+        return $cdcPrediction;
     }
+
+    return $user->predictionResults()
+        ->where('model_name', 'logistic_regression')
+        ->with('healthRecord')
+        ->latest('assessment_date')
+        ->latest('id')
+        ->first();
+}
 
     /**
      * @param  Collection<int, RecommendationRule>  $rules
