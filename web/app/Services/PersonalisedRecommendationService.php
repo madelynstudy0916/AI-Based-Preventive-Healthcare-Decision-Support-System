@@ -312,8 +312,8 @@ private function compareFeatureValue(
 }
 
     /**
-     * Remove a broad category fallback when a more specific rule in that same
-     * category already matched. Distinct specific rules remain available.
+     * Remove broad fallbacks and preference rules covered by a more specific
+     * matched preference rule in the same category.
      *
      * @param  Collection<int, RecommendationRule>  $rules
      * @return Collection<int, RecommendationRule>
@@ -325,15 +325,105 @@ private function compareFeatureValue(
             ->pluck('category')
             ->unique();
 
-        return $rules->reject(function (RecommendationRule $rule) use ($categoriesWithSpecificRules): bool {
-            return $this->ruleSpecificity($rule) === 0
-                && $categoriesWithSpecificRules->contains($rule->category);
+        return $rules->reject(function (RecommendationRule $rule) use ($categoriesWithSpecificRules, $rules): bool {
+            if (
+                $this->ruleSpecificity($rule) === 0
+                && $categoriesWithSpecificRules->contains($rule->category)
+            ) {
+                return true;
+            }
+
+            foreach ($rules as $candidate) {
+                if ($candidate->id !== $rule->id && $this->preferenceRuleDominates($candidate, $rule)) {
+                    return true;
+                }
+            }
+
+            return false;
         });
     }
 
     private function ruleSpecificity(RecommendationRule $rule): int
     {
         return count($rule->conditions ?? []);
+    }
+
+    private function preferenceRuleDominates(RecommendationRule $candidate, RecommendationRule $rule): bool
+    {
+        if (
+            $candidate->category !== $rule->category
+            || (int) $candidate->priority < (int) $rule->priority
+        ) {
+            return false;
+        }
+
+        $candidateConditions = $this->preferenceOnlyConditions($candidate);
+        $conditions = $this->preferenceOnlyConditions($rule);
+
+        if ($candidateConditions === null || $conditions === null) {
+            return false;
+        }
+
+        $strictlyMoreSpecific = count($candidateConditions) > count($conditions);
+
+        foreach ($conditions as $key => $values) {
+            if (! array_key_exists($key, $candidateConditions)) {
+                return false;
+            }
+
+            $candidateValues = $candidateConditions[$key];
+            foreach ($candidateValues as $value) {
+                if (! in_array($value, $values, true)) {
+                    return false;
+                }
+            }
+
+            if (count($candidateValues) < count($values)) {
+                $strictlyMoreSpecific = true;
+            }
+        }
+
+        return $strictlyMoreSpecific;
+    }
+
+    /**
+     * @return array<string, list<int|float|string|bool>>|null
+     */
+    private function preferenceOnlyConditions(RecommendationRule $rule): ?array
+    {
+        $conditions = $rule->conditions ?? [];
+        $preferenceKeys = [
+            'health_goal',
+            'food_pattern',
+            'movement_interest',
+            'exercise_ability',
+        ];
+
+        if (
+            $conditions === []
+            || array_diff(array_keys($conditions), $preferenceKeys) !== []
+        ) {
+            return null;
+        }
+
+        $normalized = [];
+        foreach ($conditions as $key => $allowedValues) {
+            $allowedValues = is_array($allowedValues) ? $allowedValues : [$allowedValues];
+
+            if ($allowedValues === []) {
+                return null;
+            }
+
+            foreach ($allowedValues as $value) {
+                if (! is_scalar($value)) {
+                    return null;
+                }
+            }
+
+            $normalized[$key] = array_values(array_unique($allowedValues, SORT_REGULAR));
+        }
+
+        return $normalized;
     }
 
     /**
@@ -362,28 +452,28 @@ private function compareFeatureValue(
 }
 
         $goal = User::HEALTH_GOALS[$preferences['health_goal']] ?? 'No preference';
-        if ($preferences['health_goal'] !== 'no_preference') {
+        if (array_key_exists('health_goal', $conditions) && $preferences['health_goal'] !== 'no_preference') {
             $reasons[] = "your selected goal is {$goal}";
         }
 
-        if ($rule->category === 'nutrition' && $preferences['food_pattern'] !== 'no_preference') {
+        if (array_key_exists('food_pattern', $conditions) && $preferences['food_pattern'] !== 'no_preference') {
             $foodPattern = User::FOOD_PATTERNS[$preferences['food_pattern']] ?? 'No preference';
             $reasons[] = "you indicated a {$foodPattern} food preference";
         }
 
-        if ($rule->category === 'physical_activity') {
-            if ($preferences['movement_interest'] !== 'no_preference') {
-                $movement = User::MOVEMENT_INTERESTS[$preferences['movement_interest']] ?? 'No preference';
-                $reasons[] = "you selected {$movement} as your preferred activity";
-            }
-
-            if ($preferences['exercise_ability'] !== 'no_preference') {
-                $ability = User::EXERCISE_ABILITIES[$preferences['exercise_ability']] ?? 'No preference';
-                $reasons[] = "your exercise ability is self-reported as {$ability}";
-            }
+        if (array_key_exists('movement_interest', $conditions) && $preferences['movement_interest'] !== 'no_preference') {
+            $movement = User::MOVEMENT_INTERESTS[$preferences['movement_interest']] ?? 'No preference';
+            $reasons[] = "you selected {$movement} as your preferred activity";
         }
 
-        if ($preferences['dietary_restrictions'] !== ['none'] && $rule->category === 'nutrition') {
+        if (array_key_exists('exercise_ability', $conditions) && $preferences['exercise_ability'] !== 'no_preference') {
+            $ability = User::EXERCISE_ABILITIES[$preferences['exercise_ability']] ?? 'No preference';
+            $reasons[] = "your exercise ability is self-reported as {$ability}";
+        }
+
+        $usesDietaryRestrictions = array_key_exists('dietary_restrictions_includes', $conditions)
+            || array_key_exists('dietary_restrictions_excludes', $conditions);
+        if ($usesDietaryRestrictions && $preferences['dietary_restrictions'] !== ['none']) {
             $reasons[] = 'the guidance was checked against your self-reported dietary restrictions';
 
             if (in_array('other', $preferences['dietary_restrictions'], true)) {

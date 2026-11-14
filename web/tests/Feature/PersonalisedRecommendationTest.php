@@ -290,8 +290,92 @@ class PersonalisedRecommendationTest extends TestCase
             ->assertSee('Make eating habits easier to sustain')
             ->assertSee('Use plant-based protein choices')
             ->assertSee('your selected goal is Improve eating habits')
-            ->assertSee('you indicated a Vegetarian food preference')
-            ->assertSee('you selected Cycling as your preferred activity');
+            ->assertSee('you indicated a Vegetarian food preference');
+    }
+
+    public function test_feature_only_fruit_rule_explanation_does_not_include_unmatched_health_goal(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'increase_physical_activity',
+        ]);
+        $this->createCdcPrediction($user, [
+            'FruitFrequency' => 0.14,
+        ]);
+        RecommendationRule::create([
+            'name' => 'Include fruit more regularly',
+            'category' => 'nutrition',
+            'conditions' => [
+                'feature_conditions' => [
+                    'FruitFrequency' => ['lt' => 1],
+                ],
+            ],
+            'recommendation_text' => 'Include fruit more regularly.',
+            'priority' => 100,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+
+        $explanation = Recommendation::where('user_id', $user->id)
+            ->firstOrFail()
+            ->items()
+            ->where('title', 'Include fruit more regularly')
+            ->value('explanation');
+
+        $this->assertStringContainsString(
+            'your saved assessment recorded a fruit-related intake frequency of 0.14 times per day',
+            $explanation
+        );
+        $this->assertStringNotContainsString('your selected goal is Increase physical activity', $explanation);
+    }
+
+    public function test_rule_health_goal_condition_remains_in_its_explanation(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'improve_eating_habits',
+        ]);
+        $this->createPrediction($user, 0);
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+
+        $explanation = Recommendation::where('user_id', $user->id)
+            ->firstOrFail()
+            ->items()
+            ->where('title', 'Make eating habits easier to sustain')
+            ->value('explanation');
+
+        $this->assertStringContainsString('your selected goal is Improve eating habits', $explanation);
+    }
+
+    public function test_activity_rule_explains_only_the_movement_preferences_it_uses(): void
+    {
+        $user = User::factory()->create([
+            'movement_interest' => 'walking',
+            'exercise_ability' => 'light_activity_only',
+        ]);
+        $this->createPrediction($user, 0);
+        RecommendationRule::create([
+            'name' => 'Choose suitable walking',
+            'category' => 'physical_activity',
+            'conditions' => [
+                'movement_interest' => 'walking',
+                'exercise_ability' => 'light_activity_only',
+            ],
+            'recommendation_text' => 'Choose walking that suits your ability.',
+            'priority' => 100,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+
+        $explanation = Recommendation::where('user_id', $user->id)
+            ->firstOrFail()
+            ->items()
+            ->where('title', 'Choose suitable walking')
+            ->value('explanation');
+
+        $this->assertStringContainsString('you selected Walking as your preferred activity', $explanation);
+        $this->assertStringContainsString('your exercise ability is self-reported as Light activity only', $explanation);
     }
 
     public function test_food_pattern_remains_distinct_from_dietary_restrictions_in_recommendations(): void
@@ -305,7 +389,7 @@ class PersonalisedRecommendationTest extends TestCase
         $this->actingAs($user)
             ->get(route('recommendations.index'))
             ->assertOk()
-            ->assertSee('Use plant-based protein choices')
+            ->assertSee('Choose varied vegan-friendly meals')
             ->assertSee('you indicated a Vegan food preference');
 
         $snapshot = Recommendation::firstOrFail()->preferences_snapshot;
@@ -315,6 +399,14 @@ class PersonalisedRecommendationTest extends TestCase
 
     public function test_other_restriction_is_traced_without_affecting_recommendation_matching(): void
     {
+        RecommendationRule::create([
+            'name' => 'Use a suitable alternative for other restrictions',
+            'category' => 'nutrition',
+            'conditions' => ['dietary_restrictions_includes' => ['other']],
+            'recommendation_text' => 'Choose an alternative that fits your saved restriction.',
+            'priority' => 100,
+            'is_active' => true,
+        ]);
         $user = User::factory()->create([
             'dietary_restrictions' => ['other'],
             'dietary_restriction_other' => 'Egg avoidance',
@@ -388,20 +480,54 @@ class PersonalisedRecommendationTest extends TestCase
             'movement_interest' => 'walking',
             'exercise_ability' => 'light_activity_only',
         ]);
+        $this->createCdcPrediction($user, [
+            'ActivityMinutes' => 0,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Start with small amounts of regular movement')
+            ->assertSee('Use comfortable walking')
+            ->assertDontSee('Keep activity gentle')
+            ->assertDontSee('Build activity around your goal')
+            ->assertDontSee('Choose movement that fits you');
+
+        $titles = $this->recommendationTitles($user);
+        $this->assertContains('Start with small amounts of regular movement', $titles);
+        $this->assertContains('Use comfortable walking', $titles);
+        $this->assertNotContains('Keep activity gentle', $titles);
+        $this->assertNotContains('Build activity around your goal', $titles);
+    }
+
+    public function test_activity_ability_rule_remains_when_no_more_specific_preference_rule_matches(): void
+    {
+        $user = User::factory()->create([
+            'exercise_ability' => 'light_activity_only',
+        ]);
         $this->createPrediction($user, 0);
 
         $this->actingAs($user)
             ->get(route('recommendations.index'))
             ->assertOk()
-            ->assertSee('Build activity around your goal')
-            ->assertSee('Keep activity gentle')
-            ->assertDontSee('Choose movement that fits you');
+            ->assertSee('Keep activity gentle');
 
-        $titles = $this->recommendationTitles($user);
-        $this->assertSame(2, count(array_intersect([
-            'Build activity around your goal',
-            'Keep activity gentle',
-        ], $titles)));
+        $this->assertContains('Keep activity gentle', $this->recommendationTitles($user));
+    }
+
+    public function test_goal_rule_remains_when_no_more_specific_preference_rule_matches(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'weight_management',
+        ]);
+        $this->createPrediction($user, 0);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Build activity around your goal');
+
+        $this->assertContains('Build activity around your goal', $this->recommendationTitles($user));
     }
 
     public function test_distinct_specific_nutrition_guidance_is_kept_for_multiple_needs(): void
@@ -423,7 +549,7 @@ class PersonalisedRecommendationTest extends TestCase
         $this->actingAs($user)
             ->get(route('recommendations.index'))
             ->assertOk()
-            ->assertSee('Use plant-based protein choices')
+            ->assertSee('Choose varied vegan-friendly meals')
             ->assertSee('Choose naturally gluten-free staples')
             ->assertSee('Avoid nuts in compatible meals')
             ->assertDontSee('Build balanced everyday meals');
