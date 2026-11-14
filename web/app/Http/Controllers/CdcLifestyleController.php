@@ -133,7 +133,8 @@ class CdcLifestyleController extends Controller
             $previous = (clone $owned)->where('model_name', CdcLifestyleAssessment::MODEL)
                 ->where('model_version', $prediction->model_version)->where('artifact_id', $prediction->artifact_id)
                 ->where('dataset_identifier', $prediction->dataset_identifier)
-                ->where('classification_threshold', sprintf('%.17g', $prediction->classification_threshold))
+                ->where('classification_threshold', '=', $prediction->newQuery()
+                    ->select('classification_threshold')->whereKey($prediction->id))
                 ->where('id', '<', $prediction->id)->latest('assessment_date')->latest('id')->cursor()
                 ->first(fn ($item) => ($item->input_snapshot['_provenance']['encoder_signature'] ?? null) === $provenance['encoder_signature']
                     && ($item->input_snapshot['_provenance']['encoder_version'] ?? null) === ($provenance['encoder_version'] ?? null)

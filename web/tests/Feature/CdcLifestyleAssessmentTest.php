@@ -330,7 +330,8 @@ class CdcLifestyleAssessmentTest extends TestCase
         $latest = $user->predictionResults()->latest('id')->firstOrFail();
         $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('view the previous result');
         $original = $first->input_snapshot;
-        foreach (['calibration_status' => 'other-calibration', 'encoder_signature' => str_repeat('a', 64), 'schema_version' => 'other-schema'] as $field => $value) {
+        foreach (['calibration_status' => 'other-calibration', 'encoder_signature' => str_repeat('a', 64),
+            'encoder_version' => 'other-encoder', 'schema_version' => 'other-schema'] as $field => $value) {
             $changed = $original;
             $changed['_provenance'][$field] = $value;
             $first->update(['input_snapshot' => $changed]);
@@ -342,6 +343,38 @@ class CdcLifestyleAssessmentTest extends TestCase
         $first->update(['classification_threshold' => sprintf('%.17g', CdcLifestyleAssessment::THRESHOLD)]);
         config(['cdc_assessment.driver' => 'legacy_lr']);
         $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('view the previous result');
+    }
+
+    public function test_history_compares_the_stored_threshold_without_a_float_round_trip(): void
+    {
+        Mail::fake();
+        $this->fakeService();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        foreach ([1, 2] as $iteration) {
+            $token = $this->review();
+            $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+        }
+
+        $previous = $user->predictionResults()->oldest('id')->firstOrFail();
+        $current = $user->predictionResults()->latest('id')->firstOrFail();
+        $user->predictionResults()->whereIn('id', [$previous->id, $current->id])
+            ->update(['classification_threshold' => '0.342741597786385']);
+        $previous->refresh();
+        $current->refresh();
+        $this->assertSame(
+            DB::table('prediction_results')->where('id', $previous->id)->value('classification_threshold'),
+            DB::table('prediction_results')->where('id', $current->id)->value('classification_threshold')
+        );
+        $this->get(route('prediction.show', $current->id))->assertOk()
+            ->assertSee('view the previous result')
+            ->assertDontSee('No previous compatible detailed assessment');
+
+        $previous->update(['classification_threshold' => 0.3427416]);
+        $this->get(route('prediction.show', $current->id))->assertOk()
+            ->assertSee('No previous compatible detailed assessment')
+            ->assertDontSee('view the previous result');
     }
 
     public function test_admin_preserves_original_experiments_and_loads_bounded_results_without_prediction(): void
