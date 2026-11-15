@@ -8,7 +8,7 @@
             'small' => 'Review model results, supporting research and project contributors in one place.',
             'active' => request()->routeIs('admin.model-evaluation', 'research.model-evaluation'),
             'items' => [
-                ['Model evaluation', 'Review the performance of the prediction model', 'chart', route('admin.model-evaluation')],
+                ['Pima Indian Diabetes Model evaluation', 'Review the performance of the prediction model', 'chart', route('admin.model-evaluation')],
                 ['CDC research evaluation', 'Review the supporting research and dataset analysis', 'records', route('research.model-evaluation')],
                 ['About developers', 'Yap Ern Tong & Lee Wei Quan', 'shield', null],
             ],

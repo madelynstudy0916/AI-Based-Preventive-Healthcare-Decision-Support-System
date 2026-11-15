@@ -42,28 +42,10 @@
         .filter input { min-height: 39px; border: 1px solid #cbdad2; border-radius: 8px; padding: 0 9px; font: inherit; }
         .filter button { min-height: 39px; border: 0; border-radius: 8px; padding: 0 15px; background: #18704f; color: white; font: inherit; font-weight: 700; cursor: pointer; }
         .table-wrap { overflow-x: auto; }
-        table { width: 100%; min-width: 1000px; border-collapse: collapse; text-align: left; }
+        table { width: 100%; min-width: 720px; border-collapse: collapse; text-align: left; }
         th, td { border-bottom: 1px solid #e6eee9; padding: 11px 10px; vertical-align: top; white-space: nowrap; }
         th { color: #52685f; font-size: .78rem; }
         td { font-size: .87rem; }
-        .charts { display: grid; gap: 16px; margin: 18px 0 24px; }
-        .chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; }
-        .chart-card { min-width: 0; border: 1px solid #dce9e2; border-radius: 13px; padding: 16px; background: #fff; }
-        .chart-card h3 { margin: 0 0 5px; font-size: 1rem; }
-        .chart-description { margin: 0 0 12px; color: #62766e; font-size: .85rem; line-height: 1.5; }
-        .chart-scroll { overflow-x: auto; }
-        .line-chart { display: block; width: 100%; min-width: 500px; height: auto; }
-        .line-chart text { fill: #344a42; font: 12px system-ui, sans-serif; }
-        .line-chart .grid-line { stroke: #dfe9e3; stroke-width: 1; }
-        .line-chart .axis-line { stroke: #52685f; stroke-width: 1.2; }
-        .chart-data { margin-top: 10px; }
-        .chart-data summary { color: #176b50; font-size: .86rem; font-weight: 700; cursor: pointer; }
-        .chart-data table { min-width: 0; margin-top: 8px; }
-        .chart-data th, .chart-data td { white-space: normal; }
-        .legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0 0; font-size: .84rem; }
-        .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-        .legend-mark { width: 24px; border-top: 3px solid currentColor; }
-        .legend-mark.dashed { border-top-style: dashed; }
         .empty { margin-top: 22px; padding: 26px; }
         .notice { margin-top: 18px; border-left: 4px solid #52846d; padding: 12px 15px; background: #e9f3ed; color: #40564f; font-size: .88rem; }
         .health-measurements-overview { margin-top: 22px; padding: 18px; border: 1px solid var(--cp-border); border-radius: 15px; background: var(--cp-surface); color: var(--cp-text); }
@@ -78,12 +60,19 @@
 <body class="carepulse-authenticated">
     <x-app-navigation :unread-notification-count="$unreadNotificationCount" />
 <main>
+    @php
+        $cdcHistory = $history->filter(fn ($record) => $record->isCdc());
+        $latestCdcAssessmentIsVisible = $latestCdcAssessment
+            && $latestCdcAssessment->isCdc()
+            && $latestCdcAssessment->healthRecord
+            && $latestCdcAssessment->healthRecord->isCdc();
+    @endphp
 
     <header class="heading">
         <div>
             <div class="eyebrow">Personal health overview</div>
             <h1>Hello, {{ $user->name }}</h1>
-            <p class="muted">Your measurements and selected prototype estimate, saved to your account.</p>
+            <p class="muted">Your independent health measurements and CDC assessment history, saved to your account.</p>
         </div>
         <a class="button-link" href="{{ route('prediction.create') }}">Enter a new assessment</a>
     </header>
@@ -112,52 +101,38 @@
     </section>
 
     <div id="latest-assessment-result"></div>
-    @if ($latestCdcAssessment)
+    @if ($latestCdcAssessmentIsVisible)
         <section class="panel" aria-labelledby="latest-cdc-heading"><h2 id="latest-cdc-heading">Latest CDC assessment</h2><x-assessment-summary :result="$latestCdcAssessment" /></section>
     @endif
-    @if (! $latestRecord)
-        <x-empty-state id="empty-heading" title="No saved assessments yet" description="Submit a health assessment to see your latest measurements and saved model estimates here.">
-            <a class="button-link" href="{{ route('prediction.create') }}">Start an assessment</a>
-        </x-empty-state>
-    @else
+    @if ($latestRecord && $latestRecord->isCdc())
         <section aria-labelledby="latest-heading">
             <div class="section-heading">
-                <h2 id="latest-heading">Latest measurements</h2>
+                <h2 id="latest-heading">Latest CDC assessment measurements</h2>
                 <span class="muted">Measured {{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }} Malaysia time (UTC+08:00)</span>
             </div>
             <div class="cards">
-                @foreach ($latestRecord->isCdc() ? ['BMI' => ['bmi', 'kg/m²'], 'Age' => ['age', 'years']] : [
-                    'Pregnancies' => ['pregnancies', ''],
-                    'Glucose' => ['glucose', 'mg/dL'],
-                    'Blood pressure' => ['blood_pressure', 'mm Hg'],
-                    'Skin thickness' => ['skin_thickness', 'mm'],
-                    'Insulin' => ['insulin', 'mu U/mL'],
-                    'BMI' => ['bmi', 'kg/m²'],
-                    'Diabetes pedigree function' => ['diabetes_pedigree_function', 'score'],
-                    'Age' => ['age', 'years'],
-                ] as $label => [$field, $unit])
-                    <article class="card">
-                        <h2>{{ $label }}</h2>
-                        <div class="metric">{{ $latestRecord->{$field} }}</div>
-                        @if ($unit)
-                            <div class="unit">{{ $unit }}</div>
-                        @endif
-                    </article>
-                @endforeach
+                <article class="card">
+                    <h2>Body mass index</h2>
+                    <div class="metric">{{ $latestRecord->bmi ?? 'Not recorded' }}</div>
+                    <div class="unit">kg/m²</div>
+                </article>
             </div>
         </section>
 
+        @php
+            $latestCdcResults = $latestRecord->predictionResults->filter(fn ($result) => $result->isCdc());
+        @endphp
         <section class="panel" aria-labelledby="latest-results-heading">
             <div class="section-heading">
-                <h2 id="latest-results-heading">Latest saved prediction results</h2>
+                <h2 id="latest-results-heading">Latest saved CDC prediction results</h2>
                 <span class="tag">Prototype estimates · not diagnoses</span>
             </div>
-            <p class="panel-intro">Saved model classifications are experimental. CDC and legacy Pima results use different inputs and scores; they are not comparable clinical measurements.</p>
-            @if ($latestRecord->predictionResults->isEmpty())
-                <p class="muted">No selected-model result is available for the latest health record.</p>
+            <p class="panel-intro">Saved CDC classifications are experimental and are not comparable clinical measurements.</p>
+            @if ($latestCdcResults->isEmpty())
+                <p class="muted">No CDC result is available for the latest assessment.</p>
             @else
                 <div class="results">
-                    @foreach ($latestRecord->predictionResults as $result)
+                    @foreach ($latestCdcResults as $result)
                         <article class="result">
                             <x-assessment-summary :result="$result" />
                         </article>
@@ -167,16 +142,20 @@
         </section>
 
         <div class="notice">
-            CDC assessments use versioned indicators from a US health survey and are not validated for Malaysia. Each result records its feature configuration. Legacy Pima records retain their original models and versions. All outputs are experimental, not diagnoses or predictions of future disease onset.
+            CDC assessments use versioned indicators from a US health survey and are not validated for Malaysia. Each result records its feature configuration. All outputs are experimental, not diagnoses or predictions of future disease onset.
         </div>
+    @elseif (! $latestCdcAssessmentIsVisible)
+        <x-empty-state id="empty-heading" :title="$latestRecord ? 'No current CDC assessment' : 'No saved assessments yet'" description="Submit a health assessment to see your latest CDC result here.">
+            <a class="button-link" href="{{ route('prediction.create') }}">Start an assessment</a>
+        </x-empty-state>
     @endif
 
     <section class="panel" id="assessment-history" aria-labelledby="history-heading">
         <div class="section-heading">
             <h2 id="history-heading">Assessment history and trends</h2>
-            <span class="muted">{{ $history->count() }} assessment(s) in selected range</span>
+            <span class="muted">{{ $cdcHistory->count() }} CDC assessment(s) in selected range</span>
         </div>
-        <p class="panel-intro">Rows are shown in date order so you can compare your measurements and the selected prototype estimate. Values are not grouped into medical risk categories.</p>
+        <p class="panel-intro">Saved CDC classifications are experimental and are not medical diagnoses.</p>
         <form class="filter" method="GET" action="{{ route('dashboard') }}">
             <label>
                 From date (Malaysia time)
@@ -192,74 +171,40 @@
             <a class="button-link" href="{{ route('dashboard') }}">Clear</a>
         </form>
 
-        @if ($history->isEmpty())
+        @if ($cdcHistory->isEmpty())
             <p class="empty">No assessments were found in this date range.</p>
-        @endif
-
-        @if (! $hasMultipleMeasurementTimes)
-            <p class="notice" id="risk-trends">At least two different measurement times in the selected range are needed to draw visual trends. Add another real assessment at a different time, or broaden the date filter. No sample data is added.</p>
         @else
-            <section class="charts" aria-labelledby="visual-trends-heading">
-                <div>
-                    <h3 id="visual-trends-heading">Visual trends by measurement date and time</h3>
-                    <p class="panel-intro">Each measurement is charted separately with its own unit and scale. Zero values marked as missing during training are omitted from measurement lines.</p>
-                </div>
-                <div class="chart-grid">
-                    @foreach ($measurementCharts as $chart)
-                        @include('components.line-chart', ['chart' => $chart])
-                    @endforeach
-                </div>
-                <article class="chart-card" id="risk-trends">
-                    <h3>{{ $predictionChart['title'] }}</h3>
-                    <p class="chart-description">{{ $predictionChart['description'] }} The Pima dataset represents Pima Indian women aged 21 and older; applicability to other populations has not been established.</p>
-                    @include('components.line-chart-plot', ['chart' => $predictionChart])
-                </article>
-            </section>
-        @endif
-
-        @if ($history->isNotEmpty())
             <div class="table-wrap" role="region" tabindex="0" aria-label="Scrollable assessment history table">
                 <table>
-                    <caption class="muted" style="text-align:left;padding:0 10px 10px">Chronological health measurements and saved prototype model results</caption>
+                    <caption class="muted" style="text-align:left;padding:0 10px 10px">Chronological CDC assessment classifications and saved results</caption>
                     <thead>
                     <tr>
-                        <th scope="col">Measurement date and time</th>
-                        <th scope="col">Pregnancies</th>
-                        <th scope="col">Glucose (mg/dL)</th>
-                        <th scope="col">Blood pressure (mm Hg)</th>
-                        <th scope="col">Skin thickness (mm)</th>
-                        <th scope="col">Insulin (mu U/mL)</th>
-                        <th scope="col">BMI (kg/m²)</th>
-                        <th scope="col">Pedigree score</th>
-                        <th scope="col">Age (years)</th>
-                        <th scope="col">Prototype estimate</th>
+                        <th scope="col">Assessment date and time</th>
+                        <th scope="col">Classification</th>
+                        <th scope="col">Experimental score</th>
+                        <th scope="col">Saved result</th>
                     </tr>
                     </thead>
                     <tbody>
-                    @foreach ($history as $record)
+                    @foreach ($cdcHistory as $record)
                         @php
-                            $result = $record->predictionResults->first();
+                            $cdcResults = $record->predictionResults->filter(fn ($result) => $result->isCdc());
                         @endphp
-                        <tr>
-                            <th scope="row"><time datetime="{{ ($record->measured_at ?? $record->assessment_date)->format('c') }}">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i:s A') }} MYT</time></th>
-                            <td>{{ $record->pregnancies ?? 'Not provided' }}</td>
-                            <td>{{ $record->glucose ?? 'Not provided' }}</td>
-                            <td>{{ $record->blood_pressure ?? 'Not provided' }}</td>
-                            <td>{{ $record->skin_thickness ?? 'Not provided' }}</td>
-                            <td>{{ $record->insulin ?? 'Not provided' }}</td>
-                            <td>{{ $record->bmi ?? 'Not provided' }}</td>
-                            <td>{{ $record->diabetes_pedigree_function ?? 'Not provided' }}</td>
-                            <td>{{ $record->age ?? 'Not provided' }}</td>
-                            <td>
-                                @if ($result)
-                                    @foreach ($record->predictionResults as $savedResult)
-                                        <p><a href="{{ route('prediction.show', $savedResult->id) }}">{{ $savedResult->modelLabel() }} · {{ $savedResult->model_version }}</a><br>Class {{ $savedResult->predicted_outcome }} · {{ $savedResult->isCdc() ? number_format($savedResult->model_score, 4) : number_format($savedResult->probability_of_outcome_1 * 100, 1).'%' }}</p>
-                                    @endforeach
-                                @else
-                                    Not available
-                                @endif
-                            </td>
-                        </tr>
+                        @forelse ($cdcResults as $savedResult)
+                            <tr>
+                                <th scope="row"><time datetime="{{ ($record->measured_at ?? $record->assessment_date)->format('c') }}">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i:s A') }} MYT</time></th>
+                                <td>{{ $savedResult->classificationLabel() }}</td>
+                                <td>{{ $savedResult->model_score !== null ? number_format($savedResult->model_score, 4) : 'Unavailable' }}</td>
+                                <td><a href="{{ route('prediction.show', $savedResult->id) }}">{{ $savedResult->modelLabel() }} · {{ $savedResult->model_version }}</a></td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <th scope="row"><time datetime="{{ ($record->measured_at ?? $record->assessment_date)->format('c') }}">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i:s A') }} MYT</time></th>
+                                <td>Unavailable</td>
+                                <td>Unavailable</td>
+                                <td>No saved CDC result</td>
+                            </tr>
+                        @endforelse
                     @endforeach
                     </tbody>
                 </table>
