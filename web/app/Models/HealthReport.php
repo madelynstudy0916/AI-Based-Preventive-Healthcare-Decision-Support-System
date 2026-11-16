@@ -10,6 +10,7 @@ class HealthReport extends Model
     protected $fillable = [
         'start_date',
         'end_date',
+        'report_type',
         'generated_at',
         'report_snapshot',
     ];

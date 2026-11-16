@@ -2,8 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use App\Models\HealthReport;
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -23,14 +24,13 @@ class HealthReportTest extends TestCase
         $this->measurement($user, 'heart_rate', 72, '2026-07-01 01:00:00');
 
         $this->actingAs($user)
-            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->get(route('health-reports.index', ['report_type' => 'progress_monitoring', 'start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk()
             ->assertSee('Generate Report')
             ->assertSee('Report History')
             ->assertDontSee('Download report')
             ->assertSee('Report Overview')
-            ->assertSee('Health Summary')
-            ->assertSee('Changes During This Period')
+            ->assertSee('Health indicator changes')
             ->assertSee('Weight increased from 68.5 kg to 68.7 kg.')
             ->assertSee('Blood glucose increased from 5.6 mmol/L to 6.1 mmol/L.')
             ->assertSee('No blood pressure readings were recorded during this period.')
@@ -79,15 +79,16 @@ class HealthReportTest extends TestCase
             ->assertDontSee('Positive (1)')
             ->assertSee('View Assessment Details')
             ->assertSee(route('prediction.show', $result->id))
-            ->assertDontSee('31.0%')
-            ->assertDontSee('test-model-1');
+            ->assertSee('Legacy Pima Logistic Regression')
+            ->assertSee('test-model-1')
+            ->assertSee('31.0%');
     }
 
     public function test_report_history_lists_generated_period_with_view_and_pdf_actions(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user)
-            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->get(route('health-reports.index', ['report_type' => 'progress_monitoring', 'start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk();
         $report = HealthReport::query()->where('user_id', $user->id)->firstOrFail();
 
@@ -108,9 +109,9 @@ class HealthReportTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->get(route('health-reports.index', ['report_type' => 'progress_monitoring', 'start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk();
-        $this->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+        $this->get(route('health-reports.index', ['report_type' => 'progress_monitoring', 'start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk();
 
         $this->assertDatabaseCount('health_reports', 1);
@@ -133,7 +134,7 @@ class HealthReportTest extends TestCase
         $other = User::factory()->create();
 
         $this->actingAs($owner)
-            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->get(route('health-reports.index', ['report_type' => 'progress_monitoring', 'start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk();
         $report = HealthReport::query()->where('user_id', $owner->id)->firstOrFail();
 
@@ -153,7 +154,7 @@ class HealthReportTest extends TestCase
         $this->measurement($user, 'weight', 68.5, '2026-06-12 14:30:00');
 
         $this->actingAs($user)
-            ->get(route('health-reports.index', ['start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
+            ->get(route('health-reports.index', ['report_type' => 'progress_monitoring', 'start_date' => '2026-06-01', 'end_date' => '2026-06-30']))
             ->assertOk()
             ->assertSee('68.5');
         $report = HealthReport::query()->where('user_id', $user->id)->firstOrFail();
@@ -243,6 +244,157 @@ class HealthReportTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    public function test_personal_summary_uses_latest_available_measurement_outside_selected_period(): void
+    {
+        $user = User::factory()->create();
+        $this->measurement($user, 'weight', 61.2, '2026-07-10 02:00:00');
+
+        $this->actingAs($user)
+            ->get(route('health-reports.index', [
+                'report_type' => 'personal_summary',
+                'start_date' => '2026-06-01',
+                'end_date' => '2026-06-30',
+            ]))
+            ->assertOk()
+            ->assertSee('Personal Health Summary')
+            ->assertSee('61.2')
+            ->assertSee('No stored prediction result is available')
+            ->assertSee('not a diagnosis');
+    }
+
+    public function test_consultation_summary_uses_dated_data_and_medical_disclaimer(): void
+    {
+        $user = User::factory()->create();
+        $this->measurement($user, 'weight', 68.5, '2026-06-12 14:30:00');
+
+        $this->actingAs($user)
+            ->get(route('health-reports.index', [
+                'report_type' => 'consultation_summary',
+                'start_date' => '2026-06-01',
+                'end_date' => '2026-06-30',
+            ]))
+            ->assertOk()
+            ->assertSee('Health Consultation Summary')
+            ->assertSee('68.5 kg')
+            ->assertSee('12 Jun 2026')
+            ->assertSee('not a medical diagnosis or a substitute for professional clinical assessment')
+            ->assertDontSee('Prescribed treatment');
+    }
+
+    public function test_same_period_supports_different_types_and_reuses_each_saved_snapshot(): void
+    {
+        $user = User::factory()->create();
+        $this->measurement($user, 'weight', 68.5, '2026-06-12 14:30:00');
+        $period = ['start_date' => '2026-06-01', 'end_date' => '2026-06-30'];
+
+        $this->actingAs($user)->get(route('health-reports.index', $period + ['report_type' => 'personal_summary']))
+            ->assertOk()->assertSee('Personal Health Summary');
+        $personal = $user->healthReports()->where('report_type', 'personal_summary')->firstOrFail();
+        $user->healthMeasurements()->firstOrFail()->update(['value_primary' => 72.4]);
+
+        $this->get(route('health-reports.index', $period + ['report_type' => 'personal_summary']))
+            ->assertOk()->assertSee('68.5');
+        $this->get(route('health-reports.index', $period + ['report_type' => 'progress_monitoring']))
+            ->assertOk()->assertSee('Health Progress & Monitoring');
+        $this->get(route('health-reports.index', $period + ['report_type' => 'consultation_summary']))
+            ->assertOk()->assertSee('Health Consultation Summary');
+
+        $this->assertDatabaseCount('health_reports', 3);
+        $this->assertSame(68.5, (float) $personal->fresh()->report_snapshot['latest_measurements']['weight']['value']);
+        $this->get(route('health-reports.history'))
+            ->assertOk()->assertSee('Personal Health Summary')->assertSee('Health Progress & Monitoring')->assertSee('Health Consultation Summary');
+    }
+
+    public function test_prediction_history_with_incompatible_models_is_listed_without_comparison(): void
+    {
+        $user = User::factory()->create();
+        foreach ([['model-a', 'v1'], ['model-b', 'v2']] as [$name, $version]) {
+            $record = $user->healthRecords()->create([
+                'assessment_date' => '2026-06-12 14:30:00', 'measured_at' => '2026-06-12 14:30:00',
+                'pregnancies' => 0, 'glucose' => 142, 'blood_pressure' => 72, 'skin_thickness' => 20,
+                'insulin' => 80, 'bmi' => 27.5, 'diabetes_pedigree_function' => 0.4, 'age' => 35,
+            ]);
+            $user->predictionResults()->create([
+                'health_record_id' => $record->id, 'assessment_date' => $record->assessment_date,
+                'model_name' => $name, 'model_version' => $version,
+                'predicted_outcome' => 0, 'probability_of_outcome_1' => 0.2,
+            ]);
+        }
+
+        $this->actingAs($user)
+            ->get(route('health-reports.index', [
+                'report_type' => 'progress_monitoring', 'start_date' => '2026-06-01', 'end_date' => '2026-06-30',
+            ]))
+            ->assertOk()->assertSee('Model-a')->assertSee('Model-b')
+            ->assertSee('not enough assessments from a comparable recorded model configuration');
+    }
+
+    public function test_invalid_report_type_is_rejected_and_period_pdf_route_never_guesses_a_type(): void
+    {
+        $user = User::factory()->create();
+        $period = ['start_date' => '2026-06-01', 'end_date' => '2026-06-30'];
+        $this->actingAs($user)->get(route('health-reports.index', $period + ['report_type' => 'unknown']))
+            ->assertSessionHasErrors('report_type');
+
+        $user->healthReports()->create($period + [
+            'report_type' => 'personal_summary', 'generated_at' => now(), 'report_snapshot' => ['report_type' => 'personal_summary'],
+        ]);
+        $user->healthReports()->create($period + [
+            'report_type' => 'progress_monitoring', 'generated_at' => now(), 'report_snapshot' => ['report_type' => 'progress_monitoring'],
+        ]);
+        $this->get(route('health-reports.pdf.period', $period))->assertNotFound();
+        $this->get(route('health-reports.pdf.period', $period + ['report_type' => 'personal_summary']))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_report_type_indexes_allow_distinct_types_and_keep_legacy_period_unique_on_sqlite(): void
+    {
+        $this->assertSame('sqlite', config('database.default'));
+        $user = User::factory()->create();
+        $period = ['start_date' => '2026-06-01', 'end_date' => '2026-06-30'];
+        foreach (['personal_summary', 'progress_monitoring'] as $type) {
+            $user->healthReports()->create($period + [
+                'report_type' => $type, 'generated_at' => now(), 'report_snapshot' => [],
+            ]);
+        }
+        $this->assertDatabaseCount('health_reports', 2);
+
+        $legacy = User::factory()->create();
+        $legacy->healthReports()->create($period + ['generated_at' => now(), 'report_snapshot' => []]);
+        try {
+            $legacy->healthReports()->create($period + ['generated_at' => now(), 'report_snapshot' => []]);
+            $this->fail('The partial unique index should reject a second legacy NULL-type report for the same period.');
+        } catch (UniqueConstraintViolationException) {
+            $this->assertSame(1, $legacy->healthReports()->count());
+        }
+    }
+
+    public function test_null_type_legacy_report_remains_identified_and_accessible(): void
+    {
+        $user = User::factory()->create();
+        $report = $user->healthReports()->create([
+            'start_date' => '2026-06-01',
+            'end_date' => '2026-06-30',
+            'generated_at' => now(),
+            'report_snapshot' => [
+                'latest_measurements' => [
+                    'weight' => ['value' => '68.5', 'unit' => 'kg', 'measured_at' => '2026-06-12T14:30:00+00:00'],
+                ],
+                'changes' => [],
+                'latest_assessment' => null,
+            ],
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('health-reports.history'))
+            ->assertOk()->assertSee('Legacy Report');
+        $this->get(route('health-reports.show', $report->id))
+            ->assertOk()->assertSee('Legacy Report')->assertSee('68.5');
+        $pdf = $this->get(route('health-reports.pdf', $report->id))
+            ->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
     }
 
     private function measurement(User $user, string $type, float $value, string $measuredAt): void
