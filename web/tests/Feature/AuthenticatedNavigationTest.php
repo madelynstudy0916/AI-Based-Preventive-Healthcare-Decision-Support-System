@@ -115,6 +115,35 @@ class AuthenticatedNavigationTest extends TestCase
             ->assertSee('id="health-indicator-trends"', false);
     }
 
+    public function test_dashboard_category_has_route_aware_items_and_its_own_poster(): void
+    {
+        $user = User::factory()->create();
+        $pages = [
+            ['home', route('home')],
+            ['dashboard', route('dashboard')],
+        ];
+
+        foreach ($pages as [$routeName, $currentUrl]) {
+            $response = $this->actingAs($user)->get(route($routeName))->assertOk();
+            $html = $response->getContent();
+
+            $this->assertSame(1, substr_count($html, 'id="cp-menu-dashboard"'));
+            $response->assertSee('data-cp-panel="cp-menu-dashboard"', false)
+                ->assertSee('Your personal health overview and insights.')
+                ->assertSee('Return to your personalised welcome page and health journey overview.')
+                ->assertSee('Explore your health indicators, assessment results and historical trends.')
+                ->assertSee('Your health journey')
+                ->assertSee('Your health, your journey, all in one place.')
+                ->assertSee('Start with your personal overview or explore deeper insights into your health progress.')
+                ->assertSee('cp-dashboard-art-image');
+
+            $this->assertNotFalse(
+                strpos($html, 'href="'.$currentUrl.'" aria-current="page"'),
+                "The current Dashboard submenu item should match the {$routeName} route.",
+            );
+        }
+    }
+
     public function test_report_download_uses_the_existing_pdf_route_after_selecting_dates(): void
     {
         $range = ['start_date' => '2026-10-01', 'end_date' => '2026-10-31'];
