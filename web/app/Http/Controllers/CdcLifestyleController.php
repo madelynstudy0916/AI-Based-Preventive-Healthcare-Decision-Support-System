@@ -144,8 +144,77 @@ class CdcLifestyleController extends Controller
         $inputs = $prediction->input_snapshot ?? [];
         $summary = isset($inputs['diet'], $inputs['height_cm'], $inputs['weight_kg']) && count($prediction->feature_snapshot ?? []) === 10
             ? $assessment->summary($inputs, $prediction->feature_snapshot, (float) $prediction->healthRecord->bmi) : [];
+        if (array_key_exists('diagnosed', $inputs)) {
+            $summary['confirmation'] = ['title' => 'Assessment confirmation', 'answers' => [
+                'Existing diabetes diagnosis reported' => $inputs['diagnosed'] === 'no' ? 'No' : ($inputs['diagnosed'] === 'unknown' ? 'Not sure' : 'Not recorded'),
+            ]];
+        }
+        $features = $prediction->feature_snapshot ?? [];
+        $resultData = $this->resultData($prediction, $inputs, $features);
+        $latest = (clone $owned)->latest('assessment_date')->latest('id')->first();
+        $latestReport = $user->healthReports()->latest('generated_at')->latest('id')->first();
+        $compatible = $previous ? [$previous, $prediction] : [$prediction];
+        $comparison = $previous ? $this->comparison($previous, $prediction) : [];
 
-        return view('prediction-lifestyle-result', compact('prediction', 'recent', 'previous', 'summary'));
+        return view('prediction-lifestyle-result', compact('prediction', 'recent', 'previous', 'summary', 'resultData', 'latest', 'latestReport', 'compatible', 'comparison'));
+    }
+
+    /** Presentation-only interpretation of this immutable assessment snapshot. */
+    private function resultData($prediction, array $inputs, array $features): array
+    {
+        $numeric = static function (mixed $value, float $min, float $max): ?float {
+            if ((! is_int($value) && ! is_float($value) && ! (is_string($value) && is_numeric($value))) || ! is_finite((float) $value)) {
+                return null;
+            }
+            $number = (float) $value;
+
+            return $number >= $min && $number <= $max ? $number : null;
+        };
+        $class = in_array($prediction->predicted_outcome, [0, 1], true) ? $prediction->predicted_outcome : null;
+        $height = $numeric($inputs['height_cm'] ?? null, 100, 250);
+        $weight = $numeric($inputs['weight_kg'] ?? null, 20, 400);
+        $age = $numeric($inputs['age_years'] ?? null, 18, 99);
+        $bmi = $height && $weight ? $weight / (($height / 100) ** 2) : null;
+        if ($bmi !== null && ($bmi < 12 || $bmi > 98 || ! is_finite($bmi))) $bmi = null;
+        $activity = $numeric($features['ActivityMinutes'] ?? null, 0, 99999);
+        $fruit = $numeric($features['FruitFrequency'] ?? null, 0, 16);
+        $vegetables = $numeric($features['VegetableFrequency'] ?? null, 0, 23);
+        $labels = [];
+        $reviewIssues = [];
+
+        if ($bmi === null) $reviewIssues[] = 'Review height and weight';
+        if (! array_key_exists('HighBP', $inputs) || ! in_array($inputs['HighBP'], [0, 1, '0', '1'], true)) $reviewIssues[] = 'Blood pressure history answer not recorded';
+        if (! array_key_exists('HighChol', $inputs) || ! in_array($inputs['HighChol'], [0, 1, '0', '1'], true)) $reviewIssues[] = 'Cholesterol history answer not recorded';
+        if (! array_key_exists('Smoker', $inputs) || ! in_array($inputs['Smoker'], [0, 1, '0', '1'], true)) $reviewIssues[] = 'Smoking history answer not recorded';
+        if ($activity === null) $reviewIssues[] = 'Activity measurement not recorded';
+        if ($fruit === null || $vegetables === null) $reviewIssues[] = 'Food frequency values not recorded';
+        if (($inputs['HighBP'] ?? null) === 1 || ($inputs['HighBP'] ?? null) === '1') $labels[] = ['title' => 'High blood pressure reported', 'value' => 'Saved answer: Yes', 'detail' => 'You reported a history of high blood pressure. This is reported history, not a current pressure measurement.', 'action' => route('health-records.create'), 'action_label' => 'Review health records'];
+        if (($inputs['HighChol'] ?? null) === 1 || ($inputs['HighChol'] ?? null) === '1') $labels[] = ['title' => 'High cholesterol reported', 'value' => 'Saved answer: Yes', 'detail' => 'You reported a history of high cholesterol. This is not a current cholesterol measurement.', 'action' => route('health-records.create'), 'action_label' => 'Review health records'];
+        if (($inputs['Smoker'] ?? null) === 1 || ($inputs['Smoker'] ?? null) === '1') $labels[] = ['title' => 'Smoking history reported', 'value' => '100+ lifetime cigarettes: Yes', 'detail' => 'You reported at least 100 cigarettes in your lifetime. This does not establish whether you currently smoke.', 'action' => route('education.index'), 'action_label' => 'Explore health education'];
+        if ($bmi !== null && $age !== null && $age > 18 && ! (($inputs['pregnant'] ?? false) === true || ($inputs['pregnant'] ?? null) === 'yes') && $bmi >= 23) $labels[] = ['title' => 'High BMI', 'value' => number_format($bmi, 1).' kg/m²', 'detail' => 'This uses the Malaysian adult BMI reference (attention threshold 23.0 kg/m², 2023). BMI is a screening measure with limitations and is unsuitable during pregnancy; it is not a diagnosis.', 'action' => route('health-records.create'), 'action_label' => 'Review measurements'];
+        if ($activity === 0.0 || ($inputs['activity_any'] ?? null) === 'no') $labels[] = ['title' => 'No activity recorded', 'value' => $activity === null ? 'Saved answer: No' : number_format($activity, 0).' min/week', 'detail' => 'This assessment records non-work activity. It does not establish zero activity across the whole day.', 'action' => route('health-records.create'), 'action_label' => 'Review health records'];
+        elseif ($activity !== null && $activity < 150) $labels[] = ['title' => 'Low recorded activity', 'value' => number_format($activity, 0).' min/week', 'detail' => 'Recorded non-work activity is below the 150-minute adult weekly reference; work and travel activity may not be included.', 'action' => route('education.index'), 'action_label' => 'Explore health education'];
+        if ($fruit !== null && $fruit < 1) $labels[] = ['title' => 'Low fruit/juice frequency', 'value' => number_format($fruit, 2).' times/day', 'detail' => $fruit == 0 ? 'No fruit/juice consumption recorded.' : 'Less than once a day recorded. This frequency does not measure servings or nutritional adequacy.', 'action' => route('education.index'), 'action_label' => 'Explore health education'];
+        if ($vegetables !== null && $vegetables < 1) $labels[] = ['title' => 'Low vegetable frequency', 'value' => number_format($vegetables, 2).' times/day', 'detail' => $vegetables == 0 ? 'No vegetable consumption recorded.' : 'Less than once a day recorded. This frequency does not measure portions or nutritional adequacy.', 'action' => route('education.index'), 'action_label' => 'Explore health education'];
+
+        return compact('class', 'height', 'weight', 'bmi', 'activity', 'fruit', 'vegetables', 'labels', 'reviewIssues') + ['hasMissing' => $reviewIssues !== []];
+    }
+
+    private function comparison($previous, $current): array
+    {
+        $metrics = [['label' => 'Outcome', 'previous' => $previous->predicted_outcome === 1 ? 'Diabetes predicted' : 'Diabetes not predicted',
+            'current' => $current->predicted_outcome === 1 ? 'Diabetes predicted' : 'Diabetes not predicted',
+            'difference' => $previous->predicted_outcome === $current->predicted_outcome ? 'Unchanged' : 'Changed']];
+        foreach (['ActivityMinutes' => ['Activity', ' min/week', 0], 'BMI' => ['BMI', ' kg/m²', 1]] as $field => [$label, $unit, $precision]) {
+            $a = $field === 'BMI' ? ($previous->healthRecord?->bmi) : ($previous->feature_snapshot[$field] ?? null);
+            $b = $field === 'BMI' ? ($current->healthRecord?->bmi) : ($current->feature_snapshot[$field] ?? null);
+            $valid = fn ($value) => is_numeric($value) && is_finite((float) $value);
+            $metrics[] = ['label' => $label, 'previous' => $valid($a) ? number_format((float) $a, $precision).$unit : 'Not comparable',
+                'current' => $valid($b) ? number_format((float) $b, $precision).$unit : 'Not comparable',
+                'difference' => $valid($a) && $valid($b) ? sprintf('%+.'.($precision).'f', (float) $b - (float) $a).$unit : 'Not comparable'];
+        }
+
+        return $metrics;
     }
 
     private function validDraft(Request $request, mixed $draft): bool
