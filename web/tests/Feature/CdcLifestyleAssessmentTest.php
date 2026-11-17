@@ -429,6 +429,137 @@ class CdcLifestyleAssessmentTest extends TestCase
             ->assertDontSee('view the previous result');
     }
 
+    public function test_recorded_lifestyle_profile_uses_attention_rules_and_preserves_unknown_states(): void
+    {
+        Mail::fake();
+        $this->fakeService();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $token = $this->review();
+        $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+        $saved = $user->predictionResults()->firstOrFail();
+        $baseInputs = array_replace($saved->input_snapshot, ['age_years' => 30, 'height_cm' => 165, 'weight_kg' => 70,
+            'activity_any' => 'yes', 'HighBP' => 0, 'HighChol' => 0, 'Smoker' => 0]);
+        $baseFeatures = array_replace($saved->feature_snapshot, ['ActivityMinutes' => 0, 'FruitFrequency' => .14, 'VegetableFrequency' => 1.72]);
+        $cases = [
+            'reference example' => [[], [], [1, 1, 1, 0]],
+            'all false at boundaries' => [['weight_kg' => 60], ['ActivityMinutes' => 150, 'FruitFrequency' => 1, 'VegetableFrequency' => 1], [0, 0, 0, 0]],
+            'all true' => [[], ['ActivityMinutes' => 149, 'FruitFrequency' => .99, 'VegetableFrequency' => .99], [1, 1, 1, 1]],
+            'BMI inapplicable at eighteen' => [['age_years' => 18], [], [null, 1, 1, 0]],
+            'BMI inapplicable during pregnancy' => [['pregnant' => 'yes'], [], [null, 1, 1, 0]],
+            'missing age' => [['age_years' => null], [], [null, 1, 1, 0]],
+            'missing height' => [['height_cm' => null], [], [null, 1, 1, 0]],
+            'missing dietary snapshot' => [['diet' => []], [], [1, 1, 1, 0]],
+            'missing activity' => [[], ['ActivityMinutes' => null], [1, null, 1, 0]],
+            'boolean false is not a zero measurement' => [[], ['ActivityMinutes' => false], [1, null, 1, 0]],
+            'explicit No without minutes' => [['activity_any' => 'no'], ['ActivityMinutes' => null], [1, 1, 1, 0]],
+            'refused food answers' => [[], ['FruitFrequency' => 'refused', 'VegetableFrequency' => false], [1, 1, null, null]],
+            'absent fields' => [['height_cm' => null], ['ActivityMinutes' => null, 'FruitFrequency' => null, 'VegetableFrequency' => null], [null, null, null, null]],
+        ];
+        foreach ($cases as $case => [$inputs, $features, $expected]) {
+            $snapshot = array_replace($baseInputs, $inputs);
+            $measurements = array_replace($baseFeatures, $features);
+            // Null overrides also exercise genuinely absent saved fields.
+            $snapshot = array_filter($snapshot, fn ($value) => $value !== null);
+            $measurements = array_filter($measurements, fn ($value) => $value !== null);
+            $saved->update(['input_snapshot' => $snapshot, 'feature_snapshot' => $measurements]);
+            $response = $this->get(route('prediction.show', $saved->id))->assertOk();
+            $data = $response->viewData('resultData');
+            $this->assertSame($expected, array_column($data['flags'], 'value'), $case);
+            $titles = array_column($data['labels'], 'title');
+            foreach ([0 => ['High BMI'], 1 => ['No activity recorded', 'Low recorded activity'], 2 => ['Low fruit/juice frequency'], 3 => ['Low vegetable frequency']] as $index => $attention) {
+                $this->assertSame($expected[$index] === 1, count(array_intersect($attention, $titles)) > 0, $case);
+            }
+            $known = count(array_filter($expected, fn ($value) => $value !== null));
+            if ($known < 3) {
+                $response->assertSee('Too few available dimensions')->assertDontSee('data-profile-segment', false);
+            } elseif ($known === 4) {
+                $response->assertSee('data-profile-fill', false);
+            } else {
+                $response->assertDontSee('data-profile-fill', false);
+                // Only adjacent known axes connect; the missing axis is never bridged.
+                $this->assertSame(2, substr_count($response->getContent(), 'data-profile-segment'), $case);
+            }
+            if ($expected === [0, 0, 0, 0]) {
+                $this->assertSame(4, substr_count($response->getContent(), 'cx="300" cy="185"'));
+            }
+            $this->assertSame($saved->predicted_outcome, $data['class'], $case);
+        }
+        Http::assertSentCount(2);
+    }
+
+    public function test_exact_value_charts_map_saved_dates_and_values_without_fabricating_activity(): void
+    {
+        Mail::fake();
+        $this->fakeService();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $records = [];
+        foreach ([['2026-11-13T17:11', 22.0, 60], ['2026-11-14T12:03', 25.7, 70]] as [$date, $bmi, $weight]) {
+            $token = $this->review();
+            $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+            $saved = $user->predictionResults()->latest('id')->firstOrFail();
+            $saved->update(['assessment_date' => DisplayTime::localToUtc($date),
+                'input_snapshot' => array_replace($saved->input_snapshot, ['age_years' => 30, 'height_cm' => 165, 'weight_kg' => $weight, 'activity_any' => 'no', 'HighBP' => 0, 'HighChol' => 0, 'Smoker' => 0]),
+                'feature_snapshot' => array_replace($saved->feature_snapshot, ['ActivityMinutes' => 0, 'FruitFrequency' => .14, 'VegetableFrequency' => 1.72])]);
+            $saved->healthRecord->update(['bmi' => $bmi]);
+            $records[] = $saved;
+        }
+        $response = $this->get(route('prediction.show', $saved->id))->assertOk()
+            ->assertSee('Recorded change: +3.7 kg/m²')->assertSee('No recorded change.')
+            ->assertSee('13 Nov 2026, 5:11 PM')->assertSee('14 Nov 2026, 12:03 PM')
+            ->assertSee('Two-assessment comparison')->assertSee('0.14 times/day')->assertSee('1.72 times/day')
+            ->assertDontSee('High blood pressure reported')->assertDontSee('High cholesterol reported')->assertDontSee('Smoking history reported');
+        $this->assertSame([22.0, 25.7], array_column($response->viewData('chartRecords'), 'bmi'));
+        $this->assertSame([1, 1, 1, 0], array_column($response->viewData('resultData')['flags'], 'value'));
+        $html = $response->getContent();
+        $this->assertSame(2, substr_count($html, 'data-zero-marker'));
+        preg_match_all('/data-bar-value="0"[^>]*width="([^"]+)"/', $html, $zeros);
+        $this->assertSame(['0', '0'], $zeros[1]);
+        preg_match_all('/data-bar-value="(0.14|1.72)"[^>]*width="([^"]+)"/', $html, $food);
+        $this->assertEqualsWithDelta(.14 / 1.72, (float) $food[2][0] / (float) $food[2][1], .00001);
+        $this->assertStringContainsString('from 0 to 2', $html);
+        $this->preview('charts-follow-up', $html);
+
+        $single = $this->get(route('prediction.show', $records[0]->id))->assertOk()->assertDontSee('Recorded change:')
+            ->assertSee('A second compatible assessment will enable comparison.');
+        $this->assertCount(1, $single->viewData('chartRecords'));
+
+        $token = $this->review();
+        $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+        $third = $user->predictionResults()->latest('id')->firstOrFail();
+        $third->update(['assessment_date' => DisplayTime::localToUtc('2026-11-15T10:00')]);
+        $multiple = $this->get(route('prediction.show', $third->id))->assertOk()->assertDontSee('Two-assessment comparison');
+        $this->assertSame([$records[0]->id, $records[1]->id, $third->id], array_column($multiple->viewData('chartRecords'), 'id'));
+
+        $records[0]->update(['classification_threshold' => .9]);
+        $filtered = $this->get(route('prediction.show', $third->id))->assertOk()->assertSee('Other historical assessments (not compared)');
+        $this->assertSame([$records[1]->id, $third->id], array_column($filtered->viewData('chartRecords'), 'id'));
+        $records[1]->update(['assessment_date' => DisplayTime::localToUtc('2026-11-16T10:00')]);
+        $this->assertCount(1, $this->get(route('prediction.show', $third->id))->assertOk()->viewData('chartRecords'));
+        $this->actingAs(User::factory()->create())->get(route('prediction.show', $third->id))->assertNotFound();
+    }
+
+    public function test_attention_icons_follow_saved_conditions_and_inapplicable_bmi_has_no_chart_point(): void
+    {
+        Mail::fake();
+        $this->fakeService();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $token = $this->review();
+        $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+        $saved = $user->predictionResults()->firstOrFail();
+        $saved->update(['input_snapshot' => array_replace($saved->input_snapshot, ['pregnant' => true, 'HighBP' => 1, 'HighChol' => 1, 'Smoker' => 1]),
+            'feature_snapshot' => array_replace($saved->feature_snapshot, ['VegetableFrequency' => 0])]);
+        $response = $this->get(route('prediction.show', $saved->id))->assertOk()->assertDontSee('High BMI')
+            ->assertSee('No comparable saved adult BMI values')->assertDontSee('data-bmi-record', false);
+        $icons = array_column($response->viewData('resultData')['labels'], 'icon', 'title');
+        $this->assertSame('heart-pulse', $icons['High blood pressure reported']);
+        $this->assertSame('droplet', $icons['High cholesterol reported']);
+        $this->assertSame('cigarette', $icons['Smoking history reported']);
+        $this->assertSame('leaf', $icons['Low vegetable frequency']);
+    }
+
     public function test_admin_preserves_original_experiments_and_loads_bounded_results_without_prediction(): void
     {
         Http::preventStrayRequests();

@@ -13,44 +13,68 @@
             @elseif ($resultData['class'] === 1)<h2 id="result-outcome-heading">Diabetes predicted</h2><p>Your answers match patterns in survey reports of diabetes. This does not confirm that you have diabetes.</p>
             @else<h2 id="result-outcome-heading">Diabetes not predicted</h2><p>Your answers were placed in the model's other survey-status group. This group also includes prediabetes and pregnancy-only diabetes. Class 0 cannot rule out diabetes.</p>@endif
             <p class="lifestyle-disclaimer">This is an experimental prediction, not a diagnosis. It cannot confirm or rule out diabetes.</p>
-        </div><div class="lifestyle-outcome-mark" aria-hidden="true">{{ $resultData['class'] === 1 ? '!' : 'i' }}</div>
+        </div><div class="lifestyle-outcome-mark" aria-hidden="true"><x-icon name="assessment" size="56" /></div>
     </section>
 
     <section class="lifestyle-section" aria-labelledby="attention-heading">
         <div class="lifestyle-section-heading"><div><h2 id="attention-heading">What needs your attention</h2><p>Based on your saved answers, not an explanation of the AI prediction.</p></div></div>
         @if ($resultData['hasMissing'])<p class="lifestyle-missing" role="status"><strong>Some answers were not recorded.</strong> {{ implode('; ', $resultData['reviewIssues']) }}. <a href="{{ route('health-records.create') }}">Review health records</a></p>@endif
         @if ($resultData['labels'] !== [])<div class="lifestyle-attention-grid">
-            @foreach ($resultData['labels'] as $label)<article class="lifestyle-attention-card"><span class="lifestyle-attention-icon" aria-hidden="true">i</span><div><h3>{{ $label['title'] }}</h3><strong>{{ $label['value'] }}</strong><details><summary>Why shown</summary><p>{{ $label['detail'] }}</p></details><a href="{{ $label['action'] }}">{{ $label['action_label'] }} →</a></div></article>@endforeach
+            @foreach ($resultData['labels'] as $label)<article class="lifestyle-attention-card"><span class="lifestyle-attention-icon"><x-icon :name="$label['icon']" size="26" /></span><div><h3>{{ $label['title'] }}</h3><strong>{{ $label['value'] }}</strong><details><summary>Why shown</summary><p>{{ $label['detail'] }}</p></details><a href="{{ $label['action'] }}">{{ $label['action_label'] }} →</a></div></article>@endforeach
         </div>@else<p class="lifestyle-neutral-note"><strong>No attention labels were identified from the available answers.</strong> This does not establish that you are free of health concerns.</p>@endif
         <p class="lifestyle-note">Labels are rule-based summaries of recorded answers. Their display order is not a ranking of medical importance or model influence.</p>
     </section>
 
-    <section class="lifestyle-section" aria-labelledby="glance-heading"><h2 id="glance-heading">Your answers at a glance</h2>
-        <div class="lifestyle-glance-grid">
-            <article class="lifestyle-panel"><p class="eyebrow">Activity</p><h3>{{ $resultData['activity'] === null ? 'Not recorded' : number_format($resultData['activity'], 0).' min/week' }}</h3><p>Moderate-equivalent non-work activity saved in this assessment.</p><a href="{{ route('health-records.create') }}">Review health records</a></article>
-            <article class="lifestyle-panel lifestyle-food"><h3>Fruit and vegetable frequency</h3><p>Times per day · Frequency, not portions</p>
-                @foreach ([['Fruit incl. pure juice', $resultData['fruit']], ['Vegetables', $resultData['vegetables']]] as [$name, $value])<div class="lifestyle-bar-row"><span>{{ $name }}</span><div class="lifestyle-track" aria-hidden="true"><span style="width: {{ $value === null ? 0 : ($value == 0 ? 0 : max(2, min(100, $value / max(0.1, $resultData['fruit'] ?? 0, $resultData['vegetables'] ?? 0.1) * 100))) }}%"></span></div><strong>{{ $value === null ? 'Not recorded' : number_format($value, 2) }}</strong></div>@endforeach
-                @php($chartMax = max(0.1, $resultData['fruit'] ?? 0, $resultData['vegetables'] ?? 0))
-                <p class="lifestyle-axis"><span>0</span><span>{{ number_format($chartMax, 2) }} times/day · shared scale</span></p>
-                <table class="lifestyle-data-table"><caption>Recorded frequencies</caption><tbody><tr><th>Fruit, including pure juice</th><td>{{ $resultData['fruit'] === null ? 'Not recorded' : number_format($resultData['fruit'], 2).' times/day' }}</td></tr><tr><th>Vegetables</th><td>{{ $resultData['vegetables'] === null ? 'Not recorded' : number_format($resultData['vegetables'], 2).' times/day' }}</td></tr></tbody></table>
+    <x-recorded-lifestyle-flags :flags="$resultData['flags']" />
+
+    <section class="lifestyle-section" aria-labelledby="glance-heading">
+        <h2 id="glance-heading">Your answers at a glance</h2>
+        <div class="lifestyle-chart-grid">
+            <article class="lifestyle-panel">
+                <h3 class="lifestyle-icon-heading"><span class="lifestyle-icon-holder"><x-icon name="scale" size="26" /></span>BMI across saved assessments</h3>
+                <x-saved-bmi-chart :records="$chartRecords" />
+                <a href="{{ route('health-records.create') }}">Review measurements</a>
             </article>
-            <article class="lifestyle-panel"><p class="eyebrow">Body measurements</p><dl class="lifestyle-measurements"><div><dt>Height</dt><dd>{{ $resultData['height'] === null ? 'Not recorded' : number_format($resultData['height'], 0).' cm' }}</dd></div><div><dt>Weight</dt><dd>{{ $resultData['weight'] === null ? 'Not recorded' : number_format($resultData['weight'], 1).' kg' }}</dd></div><div><dt>Calculated BMI</dt><dd>{{ $resultData['bmi'] === null ? 'Not recorded' : number_format($resultData['bmi'], 1).' kg/m²' }}</dd></div></dl><a href="{{ route('health-records.create') }}">Review height and weight</a></article>
+            <article class="lifestyle-panel lifestyle-food">
+                <h3 class="lifestyle-icon-heading"><span class="lifestyle-icon-holder"><x-icon name="apple" size="26" /></span>Fruit and vegetable frequency</h3>
+                <p>Times per day · Frequency, not portions</p>
+                <x-recorded-value-bars :rows="[['label' => 'Fruit incl. pure juice', 'value' => $resultData['fruit']], ['label' => 'Vegetables', 'value' => $resultData['vegetables']]]" unit="times/day" title="Recorded food frequency" :precision="2" />
+                <p>Less-than-daily frequency does not measure dietary adequacy.</p>
+            </article>
+            <article class="lifestyle-panel">
+                <h3 class="lifestyle-icon-heading"><span class="lifestyle-icon-holder"><x-icon name="walking" size="26" /></span>Recorded activity comparison</h3>
+                <p>Moderate-equivalent non-work activity. Work and travel activity may not be included.</p>
+                @php
+                    $activityRows = array_map(fn ($row) => ['label' => $row['selected'] ? 'Selected' : 'Previous', 'value' => $row['activity'], 'date' => $row['date'], 'selected' => $row['selected']], array_slice($chartRecords, -2));
+                    $bothKnown = count($activityRows) === 2 && $activityRows[0]['value'] !== null && $activityRows[1]['value'] !== null;
+                @endphp
+                <x-recorded-value-bars :rows="$activityRows" unit="min/week" title="Recorded activity comparison" :minimum-max="100" />
+                @if ($bothKnown && $activityRows[0]['value'] === $activityRows[1]['value'])<p class="lifestyle-recorded-change">No recorded change.</p>
+                @elseif (! $previous)<p>A second compatible assessment will enable comparison.</p>
+                @elseif (! $bothKnown)<p>Activity change is not available: both saved measurements are required.</p>@endif
+            </article>
+            <article class="lifestyle-panel">
+                <h3 class="lifestyle-icon-heading"><span class="lifestyle-icon-holder"><x-icon name="scale" size="26" /></span>Body measurements</h3>
+                <dl class="lifestyle-measurements"><div><dt>Height</dt><dd>{{ $resultData['height'] === null ? 'Not recorded' : number_format($resultData['height'], 0).' cm' }}</dd></div><div><dt>Weight</dt><dd>{{ $resultData['weight'] === null ? 'Not recorded' : number_format($resultData['weight'], 1).' kg' }}</dd></div></dl>
+                <p>BMI is calculated from the saved height and weight. Review measurements if a short-interval change is unexpected.</p>
+                <a href="{{ route('health-records.create') }}">Review height and weight</a>
+            </article>
         </div>
     </section>
 
     <div class="lifestyle-history-layout">
-        <section class="lifestyle-section" aria-labelledby="journey-heading"><h2 id="journey-heading">My health journey</h2><p>Saved assessments from your account, shown chronologically.</p>
-            <div class="lifestyle-timeline">@foreach ($compatible as $item)<article><time>{{ \App\Support\DisplayTime::format($item->assessment_date) }}</time><h3>{{ $item->predicted_outcome === 1 ? 'Diabetes predicted' : 'Diabetes not predicted' }}</h3><p>{{ $item->modelLabel() }}</p><a href="{{ route('prediction.show', $item->id) }}">View this saved result</a></article>@endforeach</div>
+        <section class="lifestyle-section" aria-labelledby="journey-heading"><h2 id="journey-heading" class="lifestyle-icon-heading"><span class="lifestyle-icon-holder"><x-icon name="calendar" size="26" /></span>Outcome history</h2><p>Saved assessments from your account, shown chronologically.</p>
+            <div class="lifestyle-timeline">@foreach ($compatible as $item)<article><time>{{ \App\Support\DisplayTime::format($item->assessment_date) }}</time><h3>{{ $item->predicted_outcome === 1 ? 'Diabetes predicted' : ($item->predicted_outcome === 0 ? 'Diabetes not predicted' : 'Outcome not available') }}</h3><p>{{ $item->modelLabel() }}</p><a href="{{ route('prediction.show', $item->id) }}">View this saved result</a></article>@endforeach</div>
             @php($compatibleIds = collect($compatible)->pluck('id')->all())
             @if ($recent->contains(fn ($item) => ! in_array($item->id, $compatibleIds, true)))<h3>Other historical assessments (not compared)</h3><ul>@foreach ($recent->reject(fn ($item) => in_array($item->id, $compatibleIds, true)) as $item)<li>{{ \App\Support\DisplayTime::format($item->assessment_date) }} · {{ $item->modelLabel() }} — <a href="{{ route('prediction.show', $item->id) }}">View historical result</a></li>@endforeach</ul>@endif
-            @if ($previous)<p>A previous compatible detailed assessment is available. <a href="{{ route('prediction.show', $previous->id) }}">view the previous result</a>.</p><h3>What changed?</h3><p>Previous and selected assessment values. Differences describe recorded values only.</p><div class="lifestyle-table-wrap"><table class="lifestyle-comparison"><thead><tr><th>Measure</th><th>Previous · {{ \App\Support\DisplayTime::format($previous->assessment_date) }}</th><th>Selected · {{ \App\Support\DisplayTime::format($prediction->assessment_date) }}</th><th>Difference</th></tr></thead><tbody>@foreach ($comparison as $row)<tr><th>{{ $row['label'] }}</th><td>{{ $row['previous'] }}</td><td>{{ $row['current'] }}</td><td>{{ $row['difference'] }}</td></tr>@endforeach</tbody></table></div>
+            @if ($previous)<p>A previous compatible detailed assessment is available. <a href="{{ route('prediction.show', $previous->id) }}">view the previous result</a>.</p><details class="lifestyle-disclosure"><summary>What changed?</summary><p>Previous and selected assessment values. Differences describe recorded values only.</p><div class="lifestyle-table-wrap" role="region" aria-label="What changed comparison" tabindex="0"><table class="lifestyle-comparison"><thead><tr><th>Measure</th><th>Previous · {{ \App\Support\DisplayTime::format($previous->assessment_date) }}</th><th>Selected · {{ \App\Support\DisplayTime::format($prediction->assessment_date) }}</th><th>Difference</th></tr></thead><tbody>@foreach ($comparison as $row)<tr><th>{{ $row['label'] }}</th><td>{{ $row['previous'] }}</td><td>{{ $row['current'] }}</td><td>{{ $row['difference'] }}</td></tr>@endforeach</tbody></table></div></details>
             @else<p class="lifestyle-neutral-note">No previous compatible detailed assessment is available. A second compatible assessment will enable comparison.</p>@endif
-            <a href="{{ route('dashboard') }}#assessment-history">View assessment history</a>
+            <a href="{{ route('dashboard') }}#assessment-history"><span class="lifestyle-icon-holder"><x-icon name="calendar" size="26" /></span> View assessment history</a>
         </section>
         <aside class="lifestyle-next"><h2>Your next step</h2><p>Check the answers saved with this assessment.</p>
             @if ($resultData['hasMissing'])<a class="lifestyle-primary-action" href="#original-answers">Review assessment answers</a>@else<a class="lifestyle-primary-action" href="{{ route('education.index') }}">Explore health guidance</a>@endif
-            <p><a href="{{ route('education.index') }}">Explore health education</a></p><p><a href="{{ route('dashboard') }}#assessment-history">View assessment history</a></p><p><a href="{{ route('health-records.index') }}">View health records</a></p>
-            @if ($latestReport)<p><a href="{{ route('health-reports.pdf', $latestReport->id) }}">Download report</a></p>@endif
+            <p><a href="{{ route('education.index') }}">Explore health education</a></p><p><a href="{{ route('dashboard') }}#assessment-history"><span class="lifestyle-icon-holder"><x-icon name="calendar" size="26" /></span> View assessment history</a></p><p><a href="{{ route('health-records.index') }}">View health records</a></p>
+            @if ($latestReport)<p><a href="{{ route('health-reports.pdf', $latestReport->id) }}"><span class="lifestyle-icon-holder"><x-icon name="document-download" size="26" /></span> Download report</a></p>@endif
             <hr><p>Concerned about your health? Speak with a healthcare professional.</p>
         </aside>
     </div>
