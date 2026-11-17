@@ -67,6 +67,81 @@ class AdminNavigationTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_account_management_dropdown_shows_role_authorised_submenus_and_active_states(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $normalAdminResponse = $this->actingAs($admin)->get(route('admin.users.index'))->assertOk();
+        $normalAdminHtml = $normalAdminResponse->getContent();
+        $normalAdminNavigation = $this->navigationXPath($normalAdminHtml);
+
+        $normalAdminResponse->assertSee('User Management')
+            ->assertSee(route('admin.users.index'), false)
+            ->assertDontSee('Admin Management')
+            ->assertDontSee(route('admin.admins.index'), false);
+
+        $normalAdminButtons = $this->topLevelNavigationButtons($normalAdminNavigation);
+        $this->assertSame(['Account Management', 'About CarePulse', 'Education Management'], $normalAdminButtons);
+        $this->assertTopLevelItemIsActive($normalAdminNavigation, 'Account Management');
+        $this->assertSubmenuIsActive($normalAdminNavigation, route('admin.users.index'));
+
+        $superAdmin = User::factory()->create(['role' => User::ROLE_SUPER_ADMIN]);
+        $superAdminUsers = $this->actingAs($superAdmin)->get(route('admin.users.index'))->assertOk();
+        $superAdminUsersNavigation = $this->navigationXPath($superAdminUsers->getContent());
+
+        $superAdminUsers->assertSee('User Management')
+            ->assertSee('Admin Management')
+            ->assertSee(route('admin.users.index'), false)
+            ->assertSee(route('admin.admins.index'), false);
+        $this->assertSame(
+            ['Account Management', 'About CarePulse', 'Education Management'],
+            $this->topLevelNavigationButtons($superAdminUsersNavigation),
+        );
+        $this->assertTopLevelItemIsActive($superAdminUsersNavigation, 'Account Management');
+        $this->assertSubmenuIsActive($superAdminUsersNavigation, route('admin.users.index'));
+
+        $superAdminAdmins = $this->get(route('admin.admins.index'))->assertOk();
+        $superAdminAdminsNavigation = $this->navigationXPath($superAdminAdmins->getContent());
+        $this->assertTopLevelItemIsActive($superAdminAdminsNavigation, 'Account Management');
+        $this->assertSubmenuIsActive($superAdminAdminsNavigation, route('admin.admins.index'));
+    }
+
+    private function navigationXPath(string $html): DOMXPath
+    {
+        $dom = new DOMDocument;
+        $dom->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return new DOMXPath($dom);
+    }
+
+    /** @return list<string> */
+    private function topLevelNavigationButtons(DOMXPath $xpath): array
+    {
+        $buttons = $xpath->query('//nav[@aria-label="Administration navigation"]/button[contains(@class, "cp-nav-trigger")]');
+        $titles = [];
+
+        foreach ($buttons as $button) {
+            $titles[] = trim(preg_replace('/\s+/', ' ', $button->childNodes->item(0)->nodeValue));
+        }
+
+        return $titles;
+    }
+
+    private function assertTopLevelItemIsActive(DOMXPath $xpath, string $title): void
+    {
+        $buttons = $xpath->query('//nav[@aria-label="Administration navigation"]/button[contains(@class, "cp-nav-trigger") and contains(normalize-space(.), "'.$title.'")]');
+        $this->assertSame(1, $buttons->length);
+        $this->assertStringContainsString('cp-current', $buttons->item(0)->getAttribute('class'));
+    }
+
+    private function assertSubmenuIsActive(DOMXPath $xpath, string $url): void
+    {
+        $links = $xpath->query('//*[@data-carepulse-navigation]//a[@href="'.$url.'"]');
+        $this->assertSame(2, $links->length, 'The route should appear in desktop and mobile navigation.');
+        foreach ($links as $link) {
+            $this->assertSame('page', $link->getAttribute('aria-current'));
+        }
+    }
+
     public function test_admin_preview_links_stay_on_admin_routes_and_drafts_remain_private(): void
     {
         $published = $this->article('Published education');

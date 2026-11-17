@@ -115,6 +115,27 @@
 .admin-management-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .admin-management-actions form { margin: 0; }
 .admin-management-muted { color: var(--cp-muted); font-size: .875rem; }
+.admin-user-management { display: grid; gap: 1.25rem; }
+.admin-user-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.admin-user-stat h2 { margin: 0; color: var(--cp-muted); font-size: .875rem; font-weight: 600; }
+.admin-user-stat p { margin: .5rem 0 0; color: var(--cp-text); font-size: 1.75rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.admin-user-list-card, .admin-user-results, .admin-user-detail-card { min-width: 0; }
+.admin-user-filters { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(10rem, 1fr)) auto; align-items: end; gap: 1rem; }
+.admin-admin-filters { grid-template-columns: minmax(12rem, 2fr) minmax(10rem, 1fr) auto; }
+.admin-user-filters label { display: block; margin-bottom: .4rem; font-size: .875rem; font-weight: 650; }
+.admin-user-filters input, .admin-user-filters select { width: 100%; min-height: 2.75rem; border: 1px solid var(--cp-input-border); border-radius: var(--cp-radius-control); padding: .625rem .75rem; background: var(--cp-surface); color: var(--cp-text); font: inherit; }
+.admin-user-filter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.admin-user-filter-actions .button-secondary, .admin-user-management-header .button-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .625rem .875rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); text-decoration: none; }
+.admin-user-table { width: 100%; }
+.admin-user-table table { min-width: 66rem; }
+.admin-user-table th, .admin-user-table td { padding: .875rem .625rem; font-size: .8125rem; }
+.admin-user-table thead th { color: var(--cp-muted); font-weight: 650; }
+.admin-user-table time { white-space: nowrap; }
+.admin-user-details-link { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.admin-user-pagination { margin-top: 1rem; }
+.admin-user-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 2rem; margin: 1.5rem 0 0; }
+.admin-user-details > div { min-width: 0; }
+.admin-user-details dd { overflow-wrap: anywhere; }
 .admin-management .badge-success { border-color: var(--cp-success-border); background: var(--cp-success-bg); color: var(--cp-success) !important; }
 .admin-management .badge-warning { border-color: var(--cp-border); background: var(--cp-warning-bg); color: var(--cp-warning) !important; }
 .admin-management .badge-info { border-color: var(--cp-border); background: var(--cp-info-bg); color: var(--cp-info) !important; }
@@ -1818,12 +1839,18 @@ html.auth-page-shell { min-width: 0; }
 @keyframes admin-tooltip-in { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 64rem) {
     .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-user-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .admin-content-row { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 47.99rem) {
     .admin-dashboard-heading { align-items: flex-start; flex-direction: column; }
     .admin-heading-actions { align-items: flex-start; }
     .admin-two-column { grid-template-columns: minmax(0, 1fr); }
+    .admin-user-stats { grid-template-columns: minmax(0, 1fr); }
+    .admin-user-details { grid-template-columns: minmax(0, 1fr); }
+    .admin-user-filters { grid-template-columns: minmax(0, 1fr); }
+    .admin-user-filter-actions { align-items: stretch; flex-direction: column; }
+    .admin-user-filter-actions > *, .admin-user-management-header > .button-secondary { width: 100%; text-align: center; }
     .admin-reporting { flex-direction: column; align-items: flex-start; }
     .admin-panel.card, .admin-stat.card, .admin-feedback.card { padding: 1rem !important; }
     .admin-feedback { gap: 1rem; align-items: flex-start; }

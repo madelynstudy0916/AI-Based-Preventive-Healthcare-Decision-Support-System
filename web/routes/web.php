@@ -21,7 +21,9 @@ use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Controllers\ProfileSettingsController;
 use App\Http\Controllers\RecommendationController;
+use App\Http\Controllers\UserManagementController;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsNotAdmin;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
 use Illuminate\Support\Facades\Route;
@@ -62,7 +64,7 @@ Route::middleware('guest')->group(function () {
         ->name('password.store');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::get('/email/verify', [EmailVerificationController::class, 'notice'])
         ->name('verification.notice');
 
@@ -72,10 +74,10 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])
         ->name('verification.send');
-
-    Route::post('/logout', [AuthController::class, 'logout'])
-        ->name('logout');
 });
+
+Route::middleware('auth')->post('/logout', [AuthController::class, 'logout'])
+    ->name('logout');
 
 Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(function () {
     Route::get('/home', [HomeController::class, 'index'])->name('home');
@@ -206,6 +208,15 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
     Route::get('/admin/model-evaluation', [ModelEvaluationController::class, 'index'])
         ->name('admin.model-evaluation');
 
+    Route::get('/admin/users', [UserManagementController::class, 'index'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('admin.users.index');
+
+    Route::get('/admin/users/{user}', [UserManagementController::class, 'show'])
+        ->whereNumber('user')
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('admin.users.show');
+
     Route::get('/research/model-evaluation', [CdcModelEvaluationController::class, 'index'])
         ->name('research.model-evaluation');
 
@@ -243,4 +254,13 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class, EnsureUserIsSup
         Route::patch('/{admin}/deactivate', 'deactivate')->whereNumber('admin')->name('deactivate');
         Route::patch('/{admin}/reactivate', 'reactivate')->whereNumber('admin')->name('reactivate');
         Route::delete('/{admin}', 'destroy')->whereNumber('admin')->name('destroy');
+    });
+
+Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class, EnsureUserIsSuperAdmin::class])
+    ->prefix('admin/users')
+    ->name('admin.users.')
+    ->controller(UserManagementController::class)
+    ->group(function () {
+        Route::patch('/{user}/deactivate', 'deactivate')->whereNumber('user')->name('deactivate');
+        Route::patch('/{user}/reactivate', 'reactivate')->whereNumber('user')->name('reactivate');
     });

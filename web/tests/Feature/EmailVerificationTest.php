@@ -65,6 +65,7 @@ class EmailVerificationTest extends TestCase
             'name' => 'Verification Test',
             'email' => 'test-'.Str::uuid().'@example.com',
             'password' => 'TestingOnly123!',
+            'is_active' => true,
         ]);
 
         $user->forceFill([

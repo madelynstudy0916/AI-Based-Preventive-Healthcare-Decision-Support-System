@@ -12,22 +12,59 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class AdminManagementController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $searchInput = $request->query('search');
+        if (is_string($searchInput)) {
+            $request->merge(['search' => trim($searchInput)]);
+        }
+
+        $validated = $request->validate([
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'status' => ['sometimes', 'string', Rule::in(['all', 'active', 'inactive'])],
+        ]);
+        $search = $validated['search'] ?? '';
+        $status = $validated['status'] ?? 'all';
+
         $admins = User::query()
             ->whereIn('role', [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN])
+            ->when($search !== '', function ($query) use ($search): void {
+                $pattern = '%'.mb_strtolower($search).'%';
+
+                $query->where(function ($query) use ($pattern): void {
+                    $query->whereRaw('LOWER(name) LIKE ?', [$pattern])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$pattern]);
+                });
+            })
+            ->when($status === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
             ->orderByRaw("CASE WHEN role = 'super_admin' THEN 0 ELSE 1 END")
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'role', 'is_active', 'created_at']);
-        $hasNormalAdmins = $admins->contains('role', User::ROLE_ADMIN);
 
-        return view('admin.admins.index', compact('admins', 'hasNormalAdmins'));
+        $aggregate = User::query()
+            ->whereIn('role', [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN])
+            ->selectRaw(
+                'COUNT(*) AS total_admins, COUNT(CASE WHEN is_active = ? THEN 1 END) AS active_admins, COUNT(CASE WHEN is_active = ? THEN 1 END) AS inactive_admins, COUNT(CASE WHEN role = ? THEN 1 END) AS normal_admins',
+                [true, false, User::ROLE_ADMIN],
+            )
+            ->first();
+
+        $statistics = [
+            'total' => (int) $aggregate->total_admins,
+            'active' => (int) $aggregate->active_admins,
+            'inactive' => (int) $aggregate->inactive_admins,
+        ];
+        $hasNormalAdmins = (int) $aggregate->normal_admins > 0;
+
+        return view('admin.admins.index', compact('admins', 'hasNormalAdmins', 'statistics', 'search', 'status'));
     }
 
     public function create()

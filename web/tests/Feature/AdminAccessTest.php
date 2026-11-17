@@ -124,6 +124,27 @@ class AdminAccessTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_inactive_regular_user_cannot_access_user_pages(): void
+    {
+        $user = User::factory()->create(['role' => User::ROLE_USER, 'is_active' => false]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertForbidden();
+    }
+
+    public function test_inactive_admin_cannot_access_user_pages_or_admin_pages(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN, 'is_active' => false]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertForbidden();
+
+        $this->get(route('admin.dashboard'))
+            ->assertForbidden();
+    }
+
     public function test_guest_is_redirected_to_existing_login_for_admin_dashboard(): void
     {
         $this->get(route('admin.dashboard'))

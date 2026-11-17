@@ -48,6 +48,98 @@ class AdminManagementTest extends TestCase
             ->get(route('admin.admins.index'))->assertForbidden();
     }
 
+    public function test_admin_management_statistics_count_all_admin_roles_and_exclude_regular_users(): void
+    {
+        $this->account(User::ROLE_ADMIN, ['name' => 'Active Admin', 'is_active' => true]);
+        $this->account(User::ROLE_ADMIN, ['name' => 'Inactive Admin', 'is_active' => false]);
+        $this->account(User::ROLE_SUPER_ADMIN, ['name' => 'Inactive Super Admin', 'is_active' => false]);
+        $this->account(User::ROLE_USER, ['name' => 'Regular User', 'is_active' => true]);
+        $this->account(User::ROLE_USER, ['name' => 'Inactive Regular User', 'is_active' => false]);
+
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->get(route('admin.admins.index', ['search' => 'no matching account', 'status' => 'inactive']))
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Total Admins', '>4</p>',
+                'Active Admins', '>2</p>',
+                'Inactive Admins', '>2</p>',
+            ], false)
+            ->assertSee('No administrator accounts match your search or filters');
+    }
+
+    public function test_admin_management_search_matches_name_or_email_case_insensitively(): void
+    {
+        $this->account(User::ROLE_ADMIN, [
+            'name' => 'Andrea Florence',
+            'email' => 'andrea.florence@example.test',
+        ]);
+        $this->account(User::ROLE_ADMIN, [
+            'name' => 'Different Person',
+            'email' => 'different@example.test',
+        ]);
+        $this->account(User::ROLE_USER, [
+            'name' => 'Andrea Member',
+            'email' => 'andrea.member@example.test',
+        ]);
+        $superAdmin = $this->account(User::ROLE_SUPER_ADMIN);
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.admins.index', ['search' => '  aNdReA flo  ']))
+            ->assertOk()
+            ->assertSee('Andrea Florence')
+            ->assertDontSee('Different Person')
+            ->assertDontSee('Andrea Member')
+            ->assertSee('value="aNdReA flo"', false);
+
+        $this->get(route('admin.admins.index', ['search' => 'FLORENCE@EXAMPLE']))
+            ->assertOk()
+            ->assertSee('Andrea Florence')
+            ->assertDontSee('Different Person')
+            ->assertDontSee('Andrea Member');
+    }
+
+    public function test_admin_management_status_filter_and_combined_search_work(): void
+    {
+        $this->account(User::ROLE_ADMIN, ['name' => 'Ravi Active', 'is_active' => true]);
+        $this->account(User::ROLE_ADMIN, ['name' => 'Ravi Inactive', 'is_active' => false]);
+        $this->account(User::ROLE_ADMIN, ['name' => 'Other Active', 'is_active' => true]);
+        $superAdmin = $this->account(User::ROLE_SUPER_ADMIN);
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.admins.index', ['status' => 'active']))
+            ->assertOk()
+            ->assertSee('Ravi Active')
+            ->assertDontSee('Ravi Inactive');
+
+        $this->get(route('admin.admins.index', ['status' => 'inactive']))
+            ->assertOk()
+            ->assertSee('Ravi Inactive')
+            ->assertDontSee('Ravi Active');
+
+        $this->get(route('admin.admins.index', ['search' => 'RAVI', 'status' => 'active']))
+            ->assertOk()
+            ->assertSee('Ravi Active')
+            ->assertDontSee('Ravi Inactive')
+            ->assertDontSee('Other Active');
+    }
+
+    public function test_invalid_admin_status_filter_is_rejected_and_empty_results_are_clear(): void
+    {
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->get(route('admin.admins.index', ['status' => 'super_admin']))
+            ->assertRedirect()
+            ->assertSessionHasErrors('status');
+
+        $this->get(route('admin.admins.index', ['search' => str_repeat('x', 101)]))
+            ->assertRedirect()
+            ->assertSessionHasErrors('search');
+
+        $this->get(route('admin.admins.index', ['search' => 'no-such-admin']))
+            ->assertOk()
+            ->assertSee('No administrator accounts match your search or filters')
+            ->assertSee('Clear');
+    }
+
     public function test_admin_list_shows_super_admin_before_the_normal_admin_empty_state(): void
     {
         $superAdmin = $this->account(User::ROLE_SUPER_ADMIN, [
