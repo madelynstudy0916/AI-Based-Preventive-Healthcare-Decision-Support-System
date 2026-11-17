@@ -309,7 +309,59 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->assertSame(CdcLifestyleAssessment::VERSION, $saved->model_version);
         $this->assertSame(CdcLifestyleAssessment::ARTIFACT, $saved->artifact_id);
         $this->assertSame(CdcLifestyleAssessment::THRESHOLD, $saved->classification_threshold);
-        $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('Your recorded lifestyle');
+        $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('Your answers at a glance');
+    }
+
+    public function test_saved_result_attention_labels_normalize_answers_and_use_unrounded_snapshot_measurements(): void
+    {
+        Mail::fake();
+        $this->fakeService();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $token = $this->review();
+        $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+        $saved = $user->predictionResults()->firstOrFail();
+        $inputs = $saved->input_snapshot;
+        $inputs['HighBP'] = 'No';
+        $inputs['HighChol'] = 'unknown';
+        $inputs['Smoker'] = 1;
+        $inputs['age_years'] = 19;
+        $inputs['height_cm'] = 170;
+        $inputs['weight_kg'] = 66.46;
+        $saved->update(['predicted_outcome' => 0, 'input_snapshot' => $inputs, 'feature_snapshot' => [
+            'HighBP' => 1, 'HighChol' => 0, 'BMI' => 23, 'Smoker' => 1, 'ActivityMinutes' => 149,
+            'FruitFrequency' => .99, 'VegetableFrequency' => 1.00, 'GenHlth' => 3, 'Sex' => 0, 'Age' => 1,
+        ]]);
+
+        $this->get(route('prediction.show', $saved->id))->assertOk()
+            ->assertSee('Diabetes not predicted')
+            ->assertSee('Smoking history reported')
+            ->assertSee('This does not establish whether you currently smoke.')
+            ->assertSee('Low recorded activity')
+            ->assertSee('Low fruit/juice frequency')
+            ->assertSee('23.0 kg/m²')
+            ->assertDontSee('High blood pressure reported')
+            ->assertDontSee('High cholesterol reported')
+            ->assertDontSee('Low vegetable frequency')
+            ->assertDontSee('High BMI');
+
+        $inputs['weight_kg'] = 66.47;
+        $saved->update(['input_snapshot' => $inputs]);
+        $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('High BMI');
+
+        $features = $saved->feature_snapshot;
+        $features['ActivityMinutes'] = 0;
+        $features['FruitFrequency'] = 0;
+        $features['VegetableFrequency'] = 0;
+        $saved->update(['feature_snapshot' => $features]);
+        $this->get(route('prediction.show', $saved->id))->assertOk()
+            ->assertSee('No activity recorded')->assertSee('No fruit/juice consumption recorded.')
+            ->assertSee('No vegetable consumption recorded.')->assertSee('0 min/week');
+
+        unset($features['ActivityMinutes']);
+        $saved->update(['feature_snapshot' => $features]);
+        $this->get(route('prediction.show', $saved->id))->assertOk()
+            ->assertSee('Some answers were not recorded.')->assertDontSee('No activity recorded');
     }
 
     public function test_history_links_require_compatible_calculation_and_calibration_identities(): void

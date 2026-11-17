@@ -1,5 +1,16 @@
 @php
     $groups = [
+        'accounts' => [
+            'title' => 'Account Management',
+            'description' => 'Review registered user accounts and administrator access.',
+            'tag' => 'ACCOUNT MANAGEMENT',
+            'headline' => 'Keep account information organised.',
+            'small' => 'Review basic user account details and manage administrator access where authorised.',
+            'active' => request()->routeIs('admin.users.*', 'admin.admins.*'),
+            'items' => [
+                ['User Management', 'Search and review basic registered user details', 'users', route('admin.users.index'), request()->routeIs('admin.users.*')],
+            ],
+        ],
         'about' => [
             'title' => 'About CarePulse',
             'description' => 'Explore the research and people behind the project.',
@@ -8,9 +19,9 @@
             'small' => 'Review model results, supporting research and project contributors in one place.',
             'active' => request()->routeIs('admin.model-evaluation', 'research.model-evaluation'),
             'items' => [
-                ['Pima Indian Diabetes Model evaluation', 'Review the performance of the prediction model', 'chart', route('admin.model-evaluation')],
-                ['CDC research evaluation', 'Review the supporting research and dataset analysis', 'records', route('research.model-evaluation')],
-                ['About developers', 'Yap Ern Tong & Lee Wei Quan', 'shield', null],
+                ['Pima Indian Diabetes Model evaluation', 'Review the performance of the prediction model', 'chart', route('admin.model-evaluation'), request()->routeIs('admin.model-evaluation')],
+                ['CDC research evaluation', 'Review the supporting research and dataset analysis', 'records', route('research.model-evaluation'), request()->routeIs('research.model-evaluation')],
+                ['About developers', 'Yap Ern Tong & Lee Wei Quan', 'shield', null, false],
             ],
         ],
         'education' => [
@@ -21,23 +32,13 @@
             'small' => 'Manage article content and preview the published experience from the admin side.',
             'active' => request()->routeIs('admin.articles.*', 'admin.education.*'),
             'items' => [
-                ['Education articles', 'Create, edit and organise health education articles', 'records', route('admin.articles.index')],
-                ['View education', 'Preview published education content', 'book', route('admin.education.index')],
+                ['Education articles', 'Create, edit and organise health education articles', 'records', route('admin.articles.index'), request()->routeIs('admin.articles.*')],
+                ['View education', 'Preview published education content', 'book', route('admin.education.index'), request()->routeIs('admin.education.*')],
             ],
         ],
     ];
     if (auth()->user()?->isSuperAdmin()) {
-        $groups['admin-management'] = [
-            'title' => 'Admin Management',
-            'description' => 'Manage normal administrator accounts and access.',
-            'tag' => 'ACCOUNT MANAGEMENT',
-            'headline' => 'Keep administrator access up to date.',
-            'small' => 'Create, edit, deactivate and reactivate normal Admin accounts.',
-            'active' => request()->routeIs('admin.admins.*'),
-            'items' => [
-                ['Admin accounts', 'View and manage normal Admin accounts', 'shield', route('admin.admins.index')],
-            ],
-        ];
+        $groups['accounts']['items'][] = ['Admin Management', 'View and manage administrator accounts', 'shield', route('admin.admins.index'), request()->routeIs('admin.admins.*')];
     }
 @endphp
 
@@ -76,9 +77,9 @@
                 <h2 class="cp-menu-title" id="cp-admin-title-{{ $key }}">{{ $group['title'] }}</h2>
                 <p class="cp-menu-description">{{ $group['description'] }}</p>
                 <div class="cp-menu-list">
-                    @foreach ($group['items'] as [$title, $description, $icon, $url])
+                    @foreach ($group['items'] as [$title, $description, $icon, $url, $itemActive])
                         @if ($url)
-                            <a class="cp-menu-item" href="{{ $url }}">
+                            <a class="cp-menu-item" href="{{ $url }}" @if ($itemActive) aria-current="page" @endif>
                                 <span class="cp-menu-icon"><x-icon :name="$icon" size="21" /></span>
                                 <span class="cp-menu-copy"><span class="cp-menu-item-title">{{ $title }}</span><span class="cp-menu-item-subtitle">{{ $description }}</span></span>
                                 <span class="cp-menu-arrow" aria-hidden="true">›</span>
@@ -110,9 +111,9 @@
             <div class="cp-mobile-group">
                 <button type="button" class="cp-mobile-heading" data-cp-accordion aria-expanded="false" aria-controls="cp-admin-mobile-{{ $key }}">{{ $group['title'] }} <span class="cp-chevron" aria-hidden="true">⌄</span></button>
                 <div class="cp-mobile-items" id="cp-admin-mobile-{{ $key }}" hidden>
-                    @foreach ($group['items'] as [$title, $description, $icon, $url])
+                    @foreach ($group['items'] as [$title, $description, $icon, $url, $itemActive])
                         @if ($url)
-                            <a href="{{ $url }}">{{ $title }}<span class="cp-menu-item-subtitle">{{ $description }}</span></a>
+                            <a href="{{ $url }}" @if ($itemActive) aria-current="page" @endif>{{ $title }}<span class="cp-menu-item-subtitle">{{ $description }}</span></a>
                         @else
                             <div class="cp-admin-mobile-info"><span class="cp-menu-item-title">{{ $title }}</span><span class="cp-menu-item-subtitle">{{ $description }}</span></div>
                         @endif
