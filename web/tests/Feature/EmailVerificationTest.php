@@ -236,6 +236,38 @@ class EmailVerificationTest extends TestCase
         Notification::assertSentToTimes($user, VerifyEmail::class, 1);
     }
 
+    public function test_verification_notice_labels_the_address_based_on_delivery_state(): void
+    {
+        $user = $this->makeUser();
+
+        $this->actingAs($user)
+            ->withSession(['status' => 'A new verification email has been sent.'])
+            ->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee('Verification email sent to:')
+            ->assertSee('A new verification email has been sent.')
+            ->assertSee($user->email);
+
+        $this->withSession([
+            'status' => null,
+            'verification_error' => 'Please wait 27 seconds before requesting another email.',
+        ])
+            ->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee('Email address to verify')
+            ->assertSee('Please wait 27 seconds before requesting another email.')
+            ->assertDontSee('Verification email sent to:');
+
+        $this->withSession([
+            'status' => null,
+            'verification_error' => "We couldn't send the verification email right now. Please try again.",
+        ])
+            ->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee("We couldn't send the verification email right now. Please try again.")
+            ->assertDontSee('Verification email sent to:');
+    }
+
     public function test_admin_can_resend_the_admin_specific_verification_email(): void
     {
         $admin = $this->makeUser(admin: true);
@@ -267,7 +299,7 @@ class EmailVerificationTest extends TestCase
             ->assertOk()
             ->assertSee('Verify your Admin email')
             ->assertSee($admin->email)
-            ->assertSee('Check your inbox and spam or junk folder.')
+            ->assertSee('If you cannot find it, check your spam or junk folder.')
             ->assertSee('Sign out');
 
         $this->assertFalse($admin->fresh()->hasVerifiedEmail());
