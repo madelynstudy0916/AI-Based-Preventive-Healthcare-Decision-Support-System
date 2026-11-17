@@ -347,7 +347,7 @@ initializeDietaryRestrictions(document);
 
 const authPage = document.querySelector('[data-auth-page]');
 if (authPage instanceof HTMLElement) {
-    const authModes = new Set(['login', 'register', 'forgot', 'reset']);
+    const authModes = new Set(['login', 'register', 'forgot', 'reset', 'verify']);
     const authTransitionDuration = 360;
     let transitionInProgress = false;
     let queuedHistoryUrl = null;
