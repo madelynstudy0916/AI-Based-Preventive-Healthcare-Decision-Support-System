@@ -1,254 +1,151 @@
-<style>
-    label { display: block; margin: 15px 0 6px; color: #40564f; font-weight: 700; }
-    input, textarea, select { width: 100%; border: 1px solid #cbdad2; border-radius: 8px; padding: 11px; color: #18332d; background: #fff; font: inherit; }
-    textarea { min-height: 150px; resize: vertical; }
-    select { min-height: 46px; }
-    input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
-        outline: 3px solid #65a987;
-        outline-offset: 2px;
-        border-color: #18704f;
-    }
-    .hint, .error { color: #62766e; font-size: .88rem; line-height: 1.5; }
-    .error { color: #a33f3f; }
-    .field-error { margin: 4px 0; }
-    .field-group { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e6eee9; }
-    .image-preview { display: block; max-width: min(100%, 420px); max-height: 260px; margin-top: 10px; object-fit: contain; border-radius: 8px; }
-    .supporting-item { margin: 14px 0; padding: 14px; border: 1px solid #dce9e2; border-radius: 10px; }
-    .supporting-item img { max-width: 180px; max-height: 140px; object-fit: contain; }
-    .inline-control { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
-    .inline-control input { width: auto; }
-    .inline-control label { margin: 0; }
-    .form-button { margin-top: 20px; border: 0; border-radius: 8px; padding: 11px 16px; background: #18704f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-    .form-button:disabled { cursor: wait; opacity: .7; }
-    .secondary-button { border: 1px solid #b9d1c4; border-radius: 8px; padding: 9px 12px; color: #18704f; background: #e9f3ed; font: inherit; font-weight: 700; cursor: pointer; }
-    @media (max-width: 600px) { form { padding: 18px !important; } }
-</style>
-
-<form class="article-editor-form" method="POST" action="{{ $action }}" enctype="multipart/form-data">
+@php
+    $sections = ['Article content', 'Categories and preferences', 'References and videos', 'Preview and publish'];
+    $selectedGroups = session()->hasOldInput() ? old('preference_categories', []) : array_keys($article?->article_preferences ?? []);
+    $selectedGroups = is_array($selectedGroups) ? $selectedGroups : [];
+    $selections = session()->hasOldInput() ? old('article_preferences', []) : ($article?->article_preferences ?? []);
+    $references = old('references', $article?->referenceEntries() ?? []);
+    $references = is_array($references) && count($references) ? $references : [['url' => '', 'label' => '']];
+    $text = static fn ($value) => is_string($value) ? $value : '';
+@endphp
+<form class="article-editor-form ae-form" method="POST" action="{{ $action }}" novalidate data-article-editor data-errors="{{ json_encode($errors->keys()) }}">
     @csrf
-    @if ($method !== 'POST')
-        @method($method)
-    @endif
+    @if ($method !== 'POST') @method($method) @endif
     @if ($errors->any())
-        <div class="error" role="alert" aria-labelledby="form-errors-heading">
-            <strong id="form-errors-heading">The article was not saved. Fix the following and submit again:</strong>
+        <div class="ae-error-summary" role="alert" tabindex="-1">
+            <strong>The article was not saved or published. Your entries are kept below.</strong>
             <ul>
-                @foreach ($errors->all() as $message)
-                    <li>{{ $message }}</li>
+                @foreach ($errors->getMessages() as $field => $messages)
+                    <li><a href="#" data-error-link="{{ $field }}">{{ $messages[0] }}</a></li>
                 @endforeach
             </ul>
         </div>
     @endif
-
-    <label for="title">Title</label>
-    <input id="title" name="title" type="text" maxlength="180" required value="{{ old('title', $article?->title) }}">
-    @error('title') <p class="error">{{ $message }}</p> @enderror
-
-    <label for="summary">Short article summary</label>
-    <textarea id="summary" name="summary" maxlength="500" rows="3" required>{{ old('summary', $article?->summary) }}</textarea>
-    @error('summary') <p class="error">{{ $message }}</p> @enderror
-
-    <label for="body">Article content</label>
-    <textarea id="body" name="body" maxlength="50000" required>{{ old('body', $article?->body) }}</textarea>
-    @error('body') <p class="error">{{ $message }}</p> @enderror
-
-    <fieldset class="field-group" style="border-right:0;border-bottom:0;border-left:0;padding-right:0;padding-left:0">
-        <legend><strong>Key takeaways</strong></legend>
-        <p class="hint">Add up to three short takeaways. Leave unused fields blank.</p>
-        @php($takeaways = old('takeaways', $article?->takeaways ?? []))
-        @for ($i = 0; $i < 3; $i++)
-            <label for="takeaway-{{ $i }}">Takeaway {{ $i + 1 }}</label>
-            <input id="takeaway-{{ $i }}" name="takeaways[]" type="text" maxlength="240" value="{{ $takeaways[$i] ?? '' }}">
-            @error("takeaways.$i") <p class="error">{{ $message }}</p> @enderror
-        @endfor
-    </fieldset>
-
-    <label for="practical_example">Practical everyday example</label>
-    <textarea id="practical_example" name="practical_example" maxlength="2000" rows="4">{{ old('practical_example', $article?->practical_example) }}</textarea>
-    @error('practical_example') <p class="error">{{ $message }}</p> @enderror
-
-    <label for="category">Education category</label>
-    <select id="category" name="category" required>
-        <option value="">Choose a category</option>
-        @foreach ($categories as $value => $label)
-            <option value="{{ $value }}" @selected(old('category', $article?->category) === $value)>{{ $label }}</option>
-        @endforeach
-    </select>
-    @error('category') <p class="error">{{ $message }}</p> @enderror
-
-    <label for="target_preference">Preference match</label>
-    <select id="target_preference" name="target_preference">
-        <option value="">All users with any preference</option>
-        <optgroup label="Food pattern" data-category="diet">
-            @foreach ($foodPatterns as $value => $label)
-                <option value="{{ $value }}" data-category="diet" @selected(old('target_preference', $article?->target_preference) === $value)>{{ $label }}</option>
-            @endforeach
-        </optgroup>
-        <optgroup label="Activity interest" data-category="activity">
-            @foreach ($movementInterests as $value => $label)
-                <option value="{{ $value }}" data-category="activity" @selected(old('target_preference', $article?->target_preference) === $value)>{{ $label }}</option>
-            @endforeach
-        </optgroup>
-    </select>
-    @error('target_preference') <p class="error">{{ $message }}</p> @enderror
-    <p class="hint">Preference matching selects general published learning resources using a user's saved preference; it is not a diagnosis or personalized medical advice.</p>
-
-    <div class="field-group">
-        <h2>Source and review</h2>
-        <p class="hint">A source and review date are required before publishing. Drafts may be saved without them.</p>
-        <label for="source_name">Source name</label>
-        <input id="source_name" name="source_name" type="text" maxlength="180" value="{{ old('source_name', $article?->source_name) }}">
-        @error('source_name') <p class="error">{{ $message }}</p> @enderror
-        <label for="source_url">Source URL</label>
-        <input id="source_url" name="source_url" type="url" maxlength="2048" value="{{ old('source_url', $article?->source_url) }}">
-        @error('source_url') <p class="error">{{ $message }}</p> @enderror
-        <label for="reviewed_at">Content last reviewed</label>
-        <input id="reviewed_at" name="reviewed_at" type="date" value="{{ old('reviewed_at', $article?->reviewed_at?->format('Y-m-d')) }}">
-        @error('reviewed_at') <p class="error">{{ $message }}</p> @enderror
-    </div>
-
-    <div class="field-group">
-        <h2>Cover image</h2>
-        <p class="hint">One optional JPEG/JPG, PNG, or WebP cover image, up to 5 MB. MP4/video uploads are not accepted.</p>
-        @if ($article?->cover_image_path)
-            <img class="image-preview" src="{{ $article->coverImageUrl() }}" alt="{{ $article->cover_image_alt }}">
-            <div class="inline-control">
-                <input id="remove_cover_image" name="remove_cover_image" type="checkbox" value="1">
-                <label for="remove_cover_image">Remove current cover image</label>
-            </div>
-        @endif
-        <label for="cover_image">Upload cover image</label>
-        <input id="cover_image" name="cover_image" type="file" accept="image/jpeg,image/png,image/webp">
-        <img id="cover-preview" class="image-preview" alt="" hidden>
-        @error('cover_image') <p class="error">{{ $message }}</p> @enderror
-        <label for="cover_image_alt">Cover image alt text</label>
-        <input id="cover_image_alt" name="cover_image_alt" type="text" maxlength="250" value="{{ old('cover_image_alt', $article?->cover_image_alt) }}">
-        @error('cover_image_alt') <p class="error">{{ $message }}</p> @enderror
-    </div>
-
-    <div class="field-group">
-        <h2>Supporting images</h2>
-        <p class="hint">Up to 10 optional JPEG/JPG, PNG, or WebP supporting images, 5 MB each. Add descriptive alt text for every image. MP4/video uploads are not accepted.</p>
-        @php($supportingImages = $article?->supporting_images ?? [])
-        @foreach ($supportingImages as $index => $image)
-            <div class="supporting-item">
-                <img src="{{ $article->supportingImageUrl($image) }}" alt="{{ $image['alt'] }}">
-                <label for="existing-supporting-alt-{{ $index }}">Alt text</label>
-                <input id="existing-supporting-alt-{{ $index }}" name="existing_supporting_image_alts[{{ $index }}]" type="text" maxlength="250" value="{{ old("existing_supporting_image_alts.$index", $image['alt']) }}">
-                <div class="inline-control">
-                    <input id="remove-supporting-{{ $index }}" name="remove_supporting_images[]" type="checkbox" value="{{ $index }}">
-                    <label for="remove-supporting-{{ $index }}">Remove image</label>
+    <div class="ae-layout">
+        <nav class="ae-navigation" aria-label="Article sections">
+            <p class="ae-section-indicator" data-section-indicator>Section 1 of 4</p>
+            <label class="ae-mobile-menu" for="article-section-menu">Go to section</label>
+            <select class="ae-mobile-menu" id="article-section-menu" data-section-menu>
+                @foreach ($sections as $name)<option value="{{ $loop->index }}">{{ $loop->iteration }} — {{ $name }}</option>@endforeach
+            </select>
+            <ol class="ae-section-list">
+                @foreach ($sections as $name)
+                    <li><button class="secondary" type="button" data-go-section="{{ $loop->index }}"><span class="ae-step-number">{{ $loop->iteration }}</span><span>{{ $name }}<small data-section-status="{{ $loop->index }}">Incomplete</small></span></button></li>
+                @endforeach
+            </ol>
+            <label for="article-progress">Publication readiness</label>
+            <progress id="article-progress" max="3" value="0"></progress>
+            <p class="ae-help" data-progress-label>Complete the content, categories and references.</p>
+            <button type="submit" class="secondary ae-sidebar-save" name="intent" value="draft" data-save-draft>Save draft</button>
+        </nav>
+        <div class="ae-workspace">
+            <section data-editor-section="0" aria-labelledby="article-content-heading">
+                <h2 id="article-content-heading" tabindex="-1">1 — Article content</h2>
+                <p class="ae-help">Required before publishing: title, summary and content. You can save an incomplete draft at any time.</p>
+                <label for="title">Title <span>(required to publish)</span></label>
+                <input id="title" name="title" maxlength="180" value="{{ $text(old('title', $article?->title)) }}" aria-describedby="error-title">
+                @include('admin.articles.field-errors', ['field' => 'title'])
+                <label for="summary">Short article summary <span>(required to publish)</span></label>
+                <textarea id="summary" name="summary" maxlength="500" rows="3" aria-describedby="error-summary">{{ $text(old('summary', $article?->summary)) }}</textarea>
+                @include('admin.articles.field-errors', ['field' => 'summary'])
+                <label for="body">Plain-text article content <span>(required to publish)</span></label>
+                <textarea class="ae-body-input" id="body" name="body" maxlength="50000" rows="15" aria-describedby="body-help error-body">{{ $text(old('body', $article?->body)) }}</textarea>
+                <p class="ae-help" id="body-help">Paragraph breaks are preserved. HTML is displayed as text. Resize the field for comfortable writing.</p>
+                @include('admin.articles.field-errors', ['field' => 'body'])
+                <fieldset>
+                    <legend>Key takeaways <span>(optional, up to three)</span></legend>
+                    @php($takeaways = old('takeaways', $article?->takeaways ?? []))
+                    @for ($i = 0; $i < 3; $i++)
+                        <label for="takeaway-{{ $i }}">Takeaway {{ $i + 1 }}</label>
+                        <input id="takeaway-{{ $i }}" name="takeaways[]" maxlength="240" value="{{ $text(is_array($takeaways) ? ($takeaways[$i] ?? '') : '') }}" aria-describedby="error-takeaways-{{ $i }}">
+                        @include('admin.articles.field-errors', ['field' => "takeaways.$i"])
+                    @endfor
+                    @include('admin.articles.field-errors', ['field' => 'takeaways'])
+                </fieldset>
+                <label for="practical_example">Practical everyday example <span>(optional)</span></label>
+                <textarea id="practical_example" name="practical_example" maxlength="2000" rows="4" aria-describedby="error-practical_example">{{ $text(old('practical_example', $article?->practical_example)) }}</textarea>
+                @include('admin.articles.field-errors', ['field' => 'practical_example'])
+            </section>
+            <section data-editor-section="1" aria-labelledby="article-categories-heading">
+                <h2 id="article-categories-heading" tabindex="-1">2 — Categories and preferences</h2>
+                <p class="ae-help" id="categories-help">Choose one, two or all three categories. These tags describe article relevance; they do not establish medical suitability for a dietary restriction.</p>
+                @include('admin.articles.field-errors', ['field' => 'preference_categories', 'children' => true])
+                @include('admin.articles.field-errors', ['field' => 'article_preferences'])
+                @foreach ($preferenceGroups as $key => $group)
+                    <fieldset class="ae-preference-group" data-preference-group="{{ $key }}">
+                        <legend>
+                            <label class="ae-chip ae-main-chip" for="category-{{ $key }}">
+                                <input id="category-{{ $key }}" type="checkbox" name="preference_categories[]" value="{{ $key }}" @checked(in_array($key, $selectedGroups, true)) aria-controls="options-{{ $key }}" aria-describedby="categories-help error-preference_categories error-article_preferences-{{ $key }}">
+                                <span>{{ $group['label'] }}</span>
+                            </label>
+                        </legend>
+                        <div id="options-{{ $key }}" class="ae-options" data-group-options>
+                            <p class="ae-help" id="rule-{{ $key }}">Choose at least one option. Leave at least one option unselected.</p>
+                            <p class="ae-help" data-selection-count></p>
+                            <div class="ae-chips">
+                                @foreach ($group['options'] as $value => $label)
+                                    <label class="ae-chip" for="option-{{ $key }}-{{ $value }}">
+                                        <input id="option-{{ $key }}-{{ $value }}" type="checkbox" name="article_preferences[{{ $key }}][]" value="{{ $value }}" @checked(in_array($value, is_array($selections[$key] ?? null) ? $selections[$key] : [], true)) aria-describedby="rule-{{ $key }} limit-{{ $key }} error-article_preferences-{{ $key }}">
+                                        <span>{{ $label }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                            <p id="limit-{{ $key }}" class="ae-help" data-selection-limit role="status"></p>
+                        </div>
+                        @include('admin.articles.field-errors', ['field' => "article_preferences.$key", 'children' => true])
+                    </fieldset>
+                @endforeach
+                <aside class="ae-note">These selections are relevance tags. The existing single-preference recommendation matcher does not yet consume them. New articles appear in All published education.</aside>
+                @if ($article?->category)
+                    <p class="ae-help">This record's existing {{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? $article->category }} classification and legacy preference target are retained separately for existing recommendations. New tags do not change that matching.</p>
+                @endif
+            </section>
+            <section data-editor-section="2" aria-labelledby="article-references-heading">
+                <h2 id="article-references-heading" tabindex="-1">3 — References and videos</h2>
+                <h3>References</h3>
+                <p class="ae-help" id="references-help">Publishing requires 1–10 distinct HTTP/HTTPS links. Add an optional source or title label to credit each reference. Blank rows are ignored; a label needs a URL.</p>
+                @include('admin.articles.field-errors', ['field' => 'references'])
+                <div data-reference-rows>
+                    @foreach ($references as $index => $reference)
+                        @php($reference = is_array($reference) ? $reference : [])
+                        <div class="ae-reference" data-reference-row>
+                            <h4 data-reference-title>Reference {{ $loop->iteration }}</h4>
+                            <label for="reference-url-{{ $index }}" data-reference-url-label>Reference URL</label>
+                            <input id="reference-url-{{ $index }}" data-reference-url type="url" name="references[{{ $index }}][url]" maxlength="2048" value="{{ is_string($reference['url'] ?? null) ? $reference['url'] : '' }}" aria-describedby="references-help error-references-{{ $index }}-url error-references-{{ $index }}">
+                            @include('admin.articles.field-errors', ['field' => "references.$index.url"])
+                            <label for="reference-label-{{ $index }}" data-reference-label-label>Source or title <span>(optional)</span></label>
+                            <input id="reference-label-{{ $index }}" data-reference-label name="references[{{ $index }}][label]" maxlength="180" value="{{ is_string($reference['label'] ?? null) ? $reference['label'] : '' }}" aria-describedby="error-references-{{ $index }}-label">
+                            @include('admin.articles.field-errors', ['field' => "references.$index.label"])
+                            @include('admin.articles.field-errors', ['field' => "references.$index"])
+                            <button class="secondary" type="button" data-remove-reference @if ($loop->first) hidden @endif aria-label="Remove reference {{ $loop->iteration }}">Remove</button>
+                        </div>
+                    @endforeach
                 </div>
+                <p class="ae-help" data-reference-count>{{ count($references) }} of 10 references</p>
+                <button class="secondary" type="button" data-add-reference>Add another reference</button>
+                <p class="ae-help" data-reference-announcement role="status" aria-live="polite"></p>
+                <h3>YouTube videos <span>(optional)</span></h3>
+                <p class="ae-help">Up to three links. Readers choose when to play a video.</p>
+                @php($youtubeUrls = old('youtube_urls', $article?->youtube_urls ?? []))
+                @for ($i = 0; $i < 3; $i++)
+                    <label for="youtube-url-{{ $i }}">YouTube link {{ $i + 1 }}</label>
+                    <input id="youtube-url-{{ $i }}" name="youtube_urls[]" type="url" maxlength="2048" value="{{ $text(is_array($youtubeUrls) ? ($youtubeUrls[$i] ?? '') : '') }}" aria-describedby="error-youtube_urls-{{ $i }}">
+                    @include('admin.articles.field-errors', ['field' => "youtube_urls.$i"])
+                @endfor
+                @include('admin.articles.field-errors', ['field' => 'youtube_urls'])
+            </section>
+            <section data-editor-section="3" aria-labelledby="article-preview-heading">
+                <h2 id="article-preview-heading" tabindex="-1">4 — Preview and publish</h2>
+                <div class="ae-readiness" data-readiness aria-live="polite"></div>
+                <div class="ae-preview" data-preview></div>
+                <aside class="ae-note">General education only, not a diagnosis or personal medical treatment. Relevance tags do not establish medical suitability. Consult a qualified health professional for personal concerns.</aside>
+                <p class="ae-help">Save draft keeps this article private. Publish saves the entered version and makes it visible to readers. References do not imply a medical review.</p>
+                <button type="submit" name="intent" value="publish" data-publish>Publish article</button>
+            </section>
+            <div class="ae-actions">
+                <button type="submit" class="secondary" name="intent" value="draft">Save draft</button>
+                <div class="ae-pagination"><button type="button" class="secondary" data-previous>Previous</button><button type="button" data-next>Next</button></div>
             </div>
-        @endforeach
-        <div id="supporting-upload-rows"></div>
-        <button id="add-supporting-image" class="secondary-button" type="button">Add supporting image</button>
-        @error('supporting_images') <p class="error">{{ $message }}</p> @enderror
-        @foreach ($errors->getMessages() as $key => $messages)
-            @if (str_starts_with($key, 'supporting_image_alts.'))
-                <p class="error">{{ $messages[0] }}</p>
-            @endif
-        @endforeach
+            <p class="ae-help" data-save-status role="status" hidden></p>
+        </div>
     </div>
-
-    <div class="field-group">
-        <h2>YouTube links</h2>
-        <p class="hint">Add up to three YouTube video links. Playback is user-initiated. Video uploads are not supported.</p>
-        @php($youtubeUrls = old('youtube_urls', $article?->youtube_urls ?? []))
-        @for ($i = 0; $i < 3; $i++)
-            <label for="youtube-url-{{ $i }}">YouTube link {{ $i + 1 }}</label>
-            <input id="youtube-url-{{ $i }}" name="youtube_urls[]" type="url" maxlength="2048" value="{{ $youtubeUrls[$i] ?? '' }}" placeholder="https://www.youtube.com/watch?v=...">
-            @error("youtube_urls.$i") <p class="error">{{ $message }}</p> @enderror
-        @endfor
-    </div>
-
-    <button id="article-save-button" class="form-button" type="submit">Save article</button>
-    <p id="article-saving-status" class="hint" role="status" aria-live="polite" hidden>Saving article and uploaded images…</p>
 </form>
-
-<script>
-    const articleForm = document.querySelector('form[enctype="multipart/form-data"]');
-    const saveButton = document.getElementById('article-save-button');
-    const savingStatus = document.getElementById('article-saving-status');
-    let articleFormSubmitting = false;
-
-    articleForm.addEventListener('submit', (event) => {
-        if (articleFormSubmitting) {
-            event.preventDefault();
-            return;
-        }
-
-        articleFormSubmitting = true;
-        saveButton.disabled = true;
-        saveButton.textContent = 'Saving…';
-        savingStatus.hidden = false;
-    });
-
-    const categoryField = document.getElementById('category');
-    const preferenceField = document.getElementById('target_preference');
-
-    function updatePreferenceOptions() {
-        const category = categoryField.value;
-
-        for (const option of preferenceField.querySelectorAll('option[data-category]')) {
-            option.hidden = option.dataset.category !== category;
-            if (option.hidden && option.selected) {
-                preferenceField.value = '';
-            }
-        }
-
-        for (const group of preferenceField.querySelectorAll('optgroup[data-category]')) {
-            group.hidden = group.dataset.category !== category;
-        }
-    }
-
-    categoryField.addEventListener('change', updatePreferenceOptions);
-    updatePreferenceOptions();
-
-    const supportingRows = document.getElementById('supporting-upload-rows');
-    const existingImageCount = {{ count($supportingImages) }};
-    const addImageButton = document.getElementById('add-supporting-image');
-    const coverInput = document.getElementById('cover_image');
-    const coverPreview = document.getElementById('cover-preview');
-    let uploadIndex = 0;
-
-    function updateImageButton() {
-        const removedCount = document.querySelectorAll('input[name="remove_supporting_images[]"]:checked').length;
-        const uploadLimit = 10 - (existingImageCount - removedCount);
-        addImageButton.hidden = supportingRows.children.length >= uploadLimit;
-    }
-
-    function addSupportingImageRow() {
-        const row = document.createElement('div');
-        row.className = 'supporting-item';
-        row.innerHTML = `<label for="supporting-image-${uploadIndex}">Supporting image</label>
-            <input id="supporting-image-${uploadIndex}" name="supporting_images[${uploadIndex}]" type="file" accept="image/jpeg,image/png,image/webp" required>
-            <img class="image-preview" alt="" hidden>
-            <label for="supporting-alt-${uploadIndex}">Descriptive alt text</label>
-            <input id="supporting-alt-${uploadIndex}" name="supporting_image_alts[${uploadIndex}]" type="text" maxlength="250" required>
-            <button class="secondary-button remove-upload" type="button">Remove selected upload</button>`;
-        const fileInput = row.querySelector('input[type="file"]');
-        const preview = row.querySelector('img');
-        fileInput.addEventListener('change', () => {
-            preview.src = fileInput.files[0] ? URL.createObjectURL(fileInput.files[0]) : '';
-            preview.hidden = !fileInput.files.length;
-        });
-        row.querySelector('.remove-upload').addEventListener('click', () => {
-            row.remove();
-            updateImageButton();
-        });
-        supportingRows.append(row);
-        uploadIndex++;
-        updateImageButton();
-    }
-
-    addImageButton.addEventListener('click', addSupportingImageRow);
-    document.querySelectorAll('input[name="remove_supporting_images[]"]').forEach((input) => {
-        input.addEventListener('change', updateImageButton);
-    });
-    coverInput.addEventListener('change', () => {
-        coverPreview.src = coverInput.files[0] ? URL.createObjectURL(coverInput.files[0]) : '';
-        coverPreview.hidden = !coverInput.files.length;
-    });
-    updateImageButton();
-</script>

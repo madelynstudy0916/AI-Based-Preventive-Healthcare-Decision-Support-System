@@ -11,6 +11,22 @@ class EducationPreferenceFilterTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_new_relevance_groups_are_visible_in_the_library_without_becoming_generic_or_personalised_matches(): void
+    {
+        $user = User::factory()->create(['food_pattern' => 'vegan', 'movement_interest' => 'walking']);
+        $article = EducationalArticle::create([
+            'title' => 'New grouped relevance article', 'summary' => 'General education.', 'body' => 'Learning content.',
+            'article_preferences' => ['food_pattern' => ['vegan'], 'movement_interest' => ['walking']],
+            'references' => [['url' => 'https://example.org/source']],
+        ]);
+        $article->forceFill(['published_at' => now()])->save();
+
+        $response = $this->actingAs($user)->get(route('education.index'))->assertOk()->assertSee('New grouped relevance article');
+        $this->assertNotContains('New grouped relevance article', $this->matchedCardTitles($response->getContent()));
+        $this->assertNull($article->fresh()->category);
+        $this->assertNull($article->fresh()->target_preference);
+    }
+
     public function test_published_cards_match_each_saved_preference_and_generic_cards_match_all_users(): void
     {
         $user = User::factory()->create([
