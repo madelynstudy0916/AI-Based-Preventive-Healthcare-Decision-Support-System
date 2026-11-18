@@ -21,6 +21,7 @@ use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Controllers\ProfileSettingsController;
 use App\Http\Controllers\RecommendationController;
+use App\Http\Controllers\RecommendationMethodologyController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -219,6 +220,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
 
     Route::get('/research/model-evaluation', [CdcModelEvaluationController::class, 'index'])
         ->name('research.model-evaluation');
+
+    Route::get('/research/recommendation-methodology', RecommendationMethodologyController::class)
+        ->name('research.recommendation-methodology');
 
     // Read-only previews reuse the published education views under admin access.
     Route::get('/admin/education', [EducationalArticleController::class, 'index'])
