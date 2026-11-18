@@ -100,7 +100,7 @@ class HealthIndicatorTrendTest extends TestCase
             ->assertSee('No measurements were recorded in the selected date range or context.');
     }
 
-    public function test_assessment_history_and_risk_trends_remain_on_the_assessment_area_and_dashboard_is_compact(): void
+    public function test_dashboard_keeps_legacy_pima_history_separate_from_current_health_trends(): void
     {
         $user = User::factory()->create();
         $record = $user->healthRecords()->create([
@@ -125,12 +125,58 @@ class HealthIndicatorTrendTest extends TestCase
             ->assertSee('Latest Health Measurements')
             ->assertSee('View health trends')
             ->assertSee('Assessment history and trends')
-            ->assertSee('Legacy Pima scores over assessment dates')
+            ->assertSee('No assessments were found in this date range.')
+            ->assertDontSee('Legacy Pima scores over assessment dates')
             ->assertDontSee('Blood Glucose Trend')
             ->assertDontSee('View data table for Weight Trend');
 
+        $this->get(route('health-trends'))
+            ->assertOk()
+            ->assertSee('Health Indicator Trends')
+            ->assertSee('Weight Trend')
+            ->assertSee('68.50')
+            ->assertDontSee('Legacy Pima');
+
+        $this->get(route('health-records.index'))
+            ->assertOk()
+            ->assertSee('Legacy Pima Logistic Regression')
+            ->assertSee('trend-test');
+
         $this->assertDatabaseHas('health_records', ['id' => $record->id]);
         $this->assertDatabaseHas('prediction_results', ['health_record_id' => $record->id, 'model_version' => 'trend-test']);
+    }
+
+    public function test_glucose_trends_use_current_measurements_and_handle_one_or_multiple_times(): void
+    {
+        $user = User::factory()->create();
+        $this->record($user, 'blood_glucose', 5.6, now()->subHours(2), ['measurement_context' => 'fasting']);
+
+        $single = $this->actingAs($user)->get(route('health-trends'))
+            ->assertOk()
+            ->assertSee('Blood Glucose Trend')
+            ->assertSee('At least two measurements recorded at different times are needed to display a trend.')
+            ->assertViewHas('charts', fn (array $charts): bool => ! $charts[0]['has_trend']);
+        $this->assertSame(0, $this->countLineCharts($single->getContent()));
+
+        $this->record($user, 'blood_glucose', 5.9, now(), ['measurement_context' => 'after_meal']);
+        $multiple = $this->get(route('health-trends'))
+            ->assertOk()
+            ->assertSee('Blood Glucose Trend')
+            ->assertSee('5.6 mmol/L')
+            ->assertSee('5.9 mmol/L')
+            ->assertSee('View data table for Blood Glucose Trend')
+            ->assertViewHas('charts', fn (array $charts): bool => $charts[0]['has_trend'] && $charts[0]['series'][0]['values'] === [5.6, 5.9]);
+        $this->assertGreaterThan(0, $this->countLineCharts($multiple->getContent()));
+    }
+
+    private function countLineCharts(string $html): int
+    {
+        $document = new \DOMDocument;
+        @$document->loadHTML($html);
+
+        return (new \DOMXPath($document))
+            ->query('//*[local-name()="svg" and contains(concat(" ", normalize-space(@class), " "), " line-chart ")]')
+            ->length;
     }
 
     private function record(User $user, string $type, float $value, $date, array $overrides = []): HealthMeasurement

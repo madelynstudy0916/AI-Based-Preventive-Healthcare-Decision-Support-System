@@ -15,8 +15,11 @@ class BoundedCdcEvaluationResults
         $evaluation = $this->read($directory.'/final_evaluation.json');
         $freeze = $this->read($directory.'/threshold_freeze.json');
         $prototype = $this->read($directory.'/prototype_artifact.json');
+        $freezePath = $directory.'/threshold_freeze.json';
+        $freezeContents = is_file($freezePath) ? file_get_contents($freezePath) : false;
         if (! $evaluation || ! $freeze || ! $prototype
-            || ($evaluation['threshold_freeze_sha256'] ?? null) !== hash_file('sha256', $directory.'/threshold_freeze.json')
+            || ! is_string($freezeContents)
+            || ($evaluation['threshold_freeze_sha256'] ?? null) !== hash('sha256', str_replace(["\r\n", "\r"], "\n", $freezeContents))
             || ($evaluation['version'] ?? null) !== 'brfss2015-rf-bounded-v1.0.0'
             || ($freeze['version'] ?? null) !== $evaluation['version'] || ($prototype['version'] ?? null) !== $evaluation['version']
             || ($prototype['model_version'] ?? null) !== CdcLifestyleAssessment::VERSION

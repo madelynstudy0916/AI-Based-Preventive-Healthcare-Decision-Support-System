@@ -129,9 +129,16 @@ class CdcLifestyleAssessmentTest extends TestCase
         config(['cdc_assessment.driver' => 'lifestyle_rf']);
         $date = DisplayTime::format($saved->assessment_date, 'Y-m-d');
         $report = $this->get(route('health-reports.index', ['start_date' => $date, 'end_date' => $date]))->assertOk()
-            ->assertSee('CDC Detailed Lifestyle Random Forest')->assertSee('1.64 times/day')->assertSee('Prototype disclaimer');
+            ->assertSee('CDC Detailed Lifestyle Random Forest')->assertSee('1.64 times/day')
+            ->assertSee('decision-support prototype')
+            ->assertSee('This report is not a diagnosis or medical advice')
+            ->assertSee('does not replace professional clinical assessment');
         $this->preview('report', $report->getContent());
-        $pdf = $this->get(route('health-reports.pdf', ['start_date' => $date, 'end_date' => $date]))->assertOk()->assertHeader('content-type', 'application/pdf');
+        $pdf = $this->get(route('health-reports.pdf.period', [
+            'start_date' => $date,
+            'end_date' => $date,
+            'report_type' => 'personal_summary',
+        ]))->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect(route('prediction.show', $saved->id));
         $this->assertDatabaseCount('prediction_results', 1);

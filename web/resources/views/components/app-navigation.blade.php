@@ -41,7 +41,7 @@
                 ['New assessment', 'Start a new health assessment', 'pulse', route('prediction.create')],
                 ['Latest assessment result', 'Review the latest record and available result', 'heart', route('dashboard').'#latest-assessment-result'],
                 ['Assessment history', 'Access previous assessments', 'clock', route('dashboard').'#assessment-history'],
-                ['Risk trends', 'Explore saved prototype estimates over time', 'chart', route('dashboard').'#risk-trends'],
+                ['CDC score history', 'Review dated CDC classifications and experimental scores', 'chart', route('dashboard').'#assessment-history'],
             ],
         ],
         'guidance' => [
