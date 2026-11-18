@@ -53,10 +53,12 @@ class CdcModelEvaluationTest extends TestCase
             ->assertRedirect(route('verification.notice'));
     }
 
-    public function test_admin_sees_empty_state_when_evaluation_results_are_missing(): void
+    public function test_admin_reports_available_dataset_when_evaluation_results_are_missing(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
+        // The header-only fixture mirrors the verified audit schema; the page's status checks file availability only.
         config([
+            'cdc_evaluation.dataset_path' => base_path('tests/Fixtures/cdc-dataset-availability.csv'),
             'cdc_evaluation.results_path' => base_path('tests/Fixtures/missing-cdc-evaluation.json'),
         ]);
 
@@ -119,6 +121,7 @@ class CdcModelEvaluationTest extends TestCase
             ->get(route('research.model-evaluation'))
             ->assertOk()
             ->assertSee('Dataset not loaded')
-            ->assertSee('No dataset or genuine evaluation results are available');
+            ->assertSee('No dataset or genuine evaluation results are available')
+            ->assertDontSee('evaluation results have not been generated');
     }
 }

@@ -108,9 +108,23 @@ class AuthenticatedNavigationTest extends TestCase
     public function test_dashboard_navigation_targets_exist_even_without_saved_records(): void
     {
         $response = $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertOk();
-        foreach (['latest-assessment-result', 'assessment-history', 'risk-trends'] as $id) {
+        foreach (['latest-assessment-result', 'assessment-history'] as $id) {
             $response->assertSee('id="'.$id.'"', false);
         }
+        $destination = route('dashboard').'#assessment-history';
+        $response->assertSee('href="'.$destination.'"', false)
+            ->assertSee('CDC score history')
+            ->assertSee('Assessment history and trends')
+            ->assertSee('No assessments were found in this date range.');
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $section = $xpath->query('//*[@id="assessment-history"]')->item(0);
+        $this->assertNotNull($section);
+        $this->assertSame('history-heading', $section->getAttribute('aria-labelledby'));
+        $this->assertSame('Assessment history and trends', trim($xpath->query('//*[@id="history-heading"]')->item(0)->textContent));
+
         $this->actingAs(User::factory()->create())->get(route('health-trends'))->assertOk()
             ->assertSee('id="health-indicator-trends"', false);
     }
