@@ -33,7 +33,7 @@ class AdminNavigationTest extends TestCase
         $article = $this->article('Published preview article');
 
         foreach ([
-            route('admin.dashboard'), route('admin.model-evaluation'), route('research.model-evaluation'),
+            route('admin.dashboard'), route('admin.model-evaluation'), route('research.model-evaluation'), route('admin.about-developers'),
             route('admin.articles.index'), route('admin.articles.create'), route('admin.articles.edit', $article),
             route('admin.education.index'), route('admin.education.show', $article),
         ] as $url) {
@@ -45,6 +45,7 @@ class AdminNavigationTest extends TestCase
                 ->assertSee('About CarePulse')->assertSee('Education Management')
                 ->assertSee('Yap Ern Tong & Lee Wei Quan')
                 ->assertSee(route('admin.model-evaluation'))->assertSee(route('research.model-evaluation'))
+                ->assertSee('About Developers')->assertSee(route('admin.about-developers'))
                 ->assertSee(route('admin.articles.index'))->assertSee(route('admin.education.index'))
                 ->assertSee('method="POST" action="'.route('logout').'"', false)
                 ->assertSee('name="_token"', false)

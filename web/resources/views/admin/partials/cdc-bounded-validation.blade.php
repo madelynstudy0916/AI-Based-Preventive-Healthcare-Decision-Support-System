@@ -1,6 +1,6 @@
-<section class="cdc-panel" aria-labelledby="bounded-heading">
+<section class="cdc-evidence-block" data-evaluation-subsection aria-labelledby="bounded-heading">
     <p class="eyebrow">Controlled prototype operating point</p>
-    <h2 id="bounded-heading">Final bounded RF validation</h2>
+    <h3 id="bounded-heading">Final bounded RF validation</h3>
     @if (! $bounded)
         <p class="notice warning" role="status">Bounded validation results unavailable. The earlier research comparisons remain available. No model is evaluated or trained by opening this page.</p>
     @else

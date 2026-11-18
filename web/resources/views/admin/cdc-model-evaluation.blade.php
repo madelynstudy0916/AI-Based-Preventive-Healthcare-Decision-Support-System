@@ -31,19 +31,70 @@
         $firstModelKey = array_key_first($modelLabels);
         $firstModel = $results['models'][$firstModelKey] ?? null;
     @endphp
-
-    <div class="page-header cdc-page-header">
-        <p class="eyebrow">Research evaluation · administrator access</p>
-        <h1>CDC Diabetes Model Evaluation</h1>
-        <p class="panel-intro">Two separate US BRFSS research comparisons: the original 21-feature versus 10-feature experiment, followed by the matched-cohort binary versus detailed lifestyle experiment. These historical comparisons retain their original research models and thresholds. Final bounded validation of the frozen LR and RF prototype appears separately below.</p>
-        <p class="notice warning">This research page does not predict for CarePulse users, alter the Pima workflow, or provide a diagnosis. Training runs only through the documented Python command.</p>
+<div class="evaluation-page cdc-research-page" data-evaluation-page data-cdc-research-page>
+    <div class="page-header"><p class="eyebrow">CDC · administrator access</p><h1>CDC Diabetes Model Evaluation</h1><p class="panel-intro">The current assessment selection, its supporting research, and the limits of the available evidence.</p></div>
+    <div class="evaluation-search" data-evaluation-search hidden role="search" aria-label="Search evaluation content">
+        <label for="evaluation-search-input">Find in this evaluation</label>
+        <div class="evaluation-search-controls">
+            <input type="search" id="evaluation-search-input" placeholder="Try RF, calibration or FruitFrequency" aria-describedby="evaluation-search-help evaluation-search-status" aria-controls="evaluation-search-results" autocomplete="off">
+            <button type="button" class="secondary" data-evaluation-search-clear disabled>Clear search</button>
+        </div>
+        <p id="evaluation-search-help" class="evaluation-caption">Search headings, models, features, metrics and technical details. Use ↓ to reach results, Tab to move between them and Enter to open one. Escape clears the search.</p>
+        <p id="evaluation-search-status" aria-live="polite" aria-atomic="true"></p>
+        <ul id="evaluation-search-results" class="evaluation-search-results" aria-label="Matching evaluation sections" hidden></ul>
     </div>
+    <x-evaluation-navigation label="CDC evaluation sections" :sections="[
+        'cdc-overview-heading' => '01 Overview',
+        'cdc-final-model-heading' => '02 Final assessment model',
+        'cdc-dataset-heading' => '03 Dataset & target',
+        'cdc-inputs-heading' => '04 Assessment inputs',
+        'cdc-setup-heading' => '05 Evaluation setup',
+        'cdc-comparison-heading' => '06 Model comparison',
+        'cdc-performance-heading' => '07 Prediction errors',
+        'cdc-discrimination-heading' => '08 Discrimination',
+        'cdc-calibration-heading' => '09 Calibration',
+        'cdc-selection-heading' => '10 Selection & trade-offs',
+        'cdc-integration-heading' => '11 Assessment integration',
+        'cdc-limitations-heading' => '12 Limitations',
+        'cdc-glossary-heading' => '13 Metric glossary',
+        'cdc-provenance-heading' => '14 Data sources',
+    ]" />
+    <section class="cdc-panel" data-evaluation-section aria-labelledby="cdc-overview-heading">
+        <p class="eyebrow">01 · Evaluation overview</p>
+        <h2 id="cdc-overview-heading" tabindex="-1">What this page evaluates</h2>
 
-    <section class="cdc-panel" aria-labelledby="cdc-dataset-heading">
+        <p>Two separate US BRFSS research comparisons: the original 21-feature versus 10-feature experiment, followed by the matched-cohort binary versus detailed lifestyle experiment. These historical comparisons retain their original research models and thresholds. Final bounded validation of the frozen LR and RF prototype appears separately below.</p>
+        <p>The user assessment uses the confirmed detailed Random Forest selection described below. The evaluation target is survey-reported diabetes status, rather than future disease onset; class 0 includes prediabetes and pregnancy-only diabetes.</p>
+        <p class="notice warning">This research page does not predict for CarePulse users, alter the Pima workflow, or provide a diagnosis. Training runs only through the documented Python command.</p>
+    </section>
+    <section class="cdc-panel cdc-final-model" data-evaluation-section aria-labelledby="cdc-final-model-heading">
+        <p class="eyebrow">02 · Current assessment selection</p>
+        <h2 id="cdc-final-model-heading" tabindex="-1">Final model used in user assessment</h2>
+
+        <p class="evaluation-badge">User-confirmed selection · controlled academic prototype</p>
+        <dl class="cdc-final-identity">
+            <div><dt>Final model</dt><dd>Random Forest — detailed</dd></div>
+            <div><dt>Active driver</dt><dd><code>lifestyle_rf</code></dd></div>
+            <div><dt>Model identifier</dt><dd><code>cdc_random_forest</code></dd></div>
+            <div><dt>Feature configuration</dt><dd><code>detailed_lifestyle_10</code></dd></div>
+            <div><dt>Dataset</dt><dd>CDC</dd></div>
+        </dl>
+        <p>This is the model selected for the current user assessment, as confirmed by the project owner. “Detailed” refers to the lifestyle inputs, not a different prediction target. It is distinct from the historical research fits and their original thresholds.</p>
+        @if ($lifestyleActive)
+            <p class="notice">Existing application mode: the detailed lifestyle assessment is enabled in this local/test environment. This page does not contact the prediction service or verify that its model artifact is currently loaded.</p>
+        @else
+            <p class="notice warning"><strong>Configuration discrepancy:</strong> the confirmed selection above is detailed Random Forest, but the existing application mode does not enable that assessment here. The configured mode is unchanged.</p>
+        @endif
+        @if (! $boundedResults)
+            <p class="notice warning"><strong>Final-model evidence unavailable:</strong> the saved bounded-validation results did not pass the existing availability/integrity checks. No final-model scores are substituted from the earlier research experiments.</p>
+        @endif
+    </section>
+
+    <section class="cdc-panel" data-evaluation-section aria-labelledby="cdc-dataset-heading">
         <div class="cdc-section-heading">
             <div>
-                <p class="eyebrow">Section A</p>
-                <h2 id="cdc-dataset-heading">Original feature-count experiment: dataset overview</h2>
+                <p class="eyebrow">03 · Dataset and target</p>
+                <h2 id="cdc-dataset-heading" tabindex="-1">Original feature-count experiment: dataset overview</h2>
             </div>
             @if ($datasetLoaded)
                 <span class="cdc-status cdc-status-loaded">Dataset loaded</span>
@@ -51,6 +102,10 @@
                 <span class="cdc-status cdc-status-missing">Dataset not loaded</span>
             @endif
         </div>
+        <p>The prepared feature-count dataset and the matched lifestyle cohort are different selections from US BRFSS. The lifestyle cohort is reconstructed separately from the source survey; it is not a subset of the prepared feature-count CSV. Their absolute metrics are not directly comparable.</p>
+        @if ($lifestyleResults)
+            <p>Matched lifestyle cohort: <strong>{{ number_format($lifestyleResults['eligible_records']) }}</strong> eligible respondents. Class 0: {{ number_format($lifestyleResults['class_counts'][0]) }}; class 1: {{ number_format($lifestyleResults['class_counts'][1]) }}. The original survey total is not supplied in this page’s data.</p>
+        @endif
         @if ($audit)
             <div class="cdc-stat-grid">
                 <article class="cdc-stat-card">
@@ -103,9 +158,59 @@
         @endif
     </section>
 
-    <section class="cdc-panel" aria-labelledby="cdc-comparison-heading">
-        <p class="eyebrow">Section B</p>
-        <h2 id="cdc-comparison-heading">Model comparison</h2>
+    <section class="cdc-panel " data-evaluation-section aria-labelledby="cdc-inputs-heading">
+        <p class="eyebrow">04 · Assessment inputs and feature configurations</p>
+        <h2 id="cdc-inputs-heading" tabindex="-1">What detailed lifestyle inputs mean</h2>
+
+        <p>The detailed serving contract uses the inputs below, in this order. The seven shared predictors stay the same between the binary and detailed lifestyle representations.</p>
+        <div class="cdc-table-wrap" role="region" tabindex="0" aria-label="Detailed lifestyle input definitions"><table class="cdc-feature-definitions"><thead><tr><th scope="col">Technical identifier</th><th scope="col">Readable input</th><th scope="col">Meaning in the existing implementation</th></tr></thead><tbody>
+            <tr><th scope="row"><code>HighBP</code></th><td>Reported high blood pressure</td><td>Reported professional diagnosis; yes/no code.</td></tr>
+            <tr><th scope="row"><code>HighChol</code></th><td>Reported high cholesterol</td><td>Reported professional diagnosis; yes/no code.</td></tr>
+            <tr><th scope="row"><code>BMI</code></th><td>Body mass index</td><td>Derived from height and weight; the existing serving contract uses a whole-number model code.</td></tr>
+            <tr><th scope="row"><code>Smoker</code></th><td>Lifetime cigarette history</td><td>Whether at least 100 cigarettes have been smoked in the respondent’s lifetime.</td></tr>
+            <tr><th scope="row"><code>ActivityMinutes</code></th><td>Physical activity</td><td>CDC moderate-equivalent minutes per week; derived from activity type, frequency and duration with the documented age/sex intensity rules.</td></tr>
+            <tr><th scope="row"><code>FruitFrequency</code></th><td>Fruit frequency</td><td>Combined daily frequency of 100% fruit juice and fruit excluding juice; not portions or servings.</td></tr>
+            <tr><th scope="row"><code>VegetableFrequency</code></th><td>Vegetable frequency</td><td>Combined daily frequency across the four documented vegetable categories; not portions or servings.</td></tr>
+            <tr><th scope="row"><code>GenHlth</code></th><td>General health</td><td>The existing five-category self-reported general-health code.</td></tr>
+            <tr><th scope="row"><code>Sex</code></th><td>Survey sex category</td><td>The existing survey category encoding; used as a model input.</td></tr>
+            <tr><th scope="row"><code>Age</code></th><td>Age category</td><td>Derived from age in years into the existing survey age band.</td></tr>
+        </tbody></table></div>
+        <details class="evaluation-details" data-evaluation-subsection><summary>Binary versus detailed: actual feature definitions</summary>
+            <p>Binary lifestyle uses <code>PhysActivity</code> (any non-work activity), <code>Fruits</code> (fruit at least daily) and <code>Veggies</code> (vegetables at least daily). Detailed lifestyle replaces those inputs with <code>ActivityMinutes</code>, <code>FruitFrequency</code> and <code>VegetableFrequency</code>.</p>
+            <p>Both use the same binary prediction target: reported diabetes versus other included statuses. “Binary lifestyle” describes the feature representation. Activity minutes are not simply a continuous version of the any-activity flag: the CDC derivation includes intensity and short/excluded activity rules.</p>
+            <p>The encoder derives the three lifestyle inputs from reviewed questionnaire answers. The fitted pipeline applies the existing fixed log1p transformation; no transformation is added by this page.</p>
+        </details>
+    </section>
+
+    <section class="cdc-panel " data-evaluation-section aria-labelledby="cdc-setup-heading">
+        <p class="eyebrow">05 · Training and evaluation setup</p>
+        <h2 id="cdc-setup-heading" tabindex="-1">Keep each evaluation stage separate</h2>
+
+        <p>Training fits the model; validation selects its operating threshold; test data describe the fitted model after that selection. The original feature-count and matched lifestyle experiments have different cohorts and partitions.</p>
+        @if ($results)
+            <details class="evaluation-details" data-evaluation-subsection open><summary>Original feature-count experiment: saved methodology and partitions</summary>
+                <p>{{ $results['experiment']['split_method'] }}</p>
+                <p>{{ $results['experiment']['preprocessing'] }}</p>
+                <p>{{ $results['experiment']['class_imbalance'] }}</p>
+                <p>{{ $results['experiment']['model_selection'] }}</p>
+                <div class="cdc-table-wrap" role="region" tabindex="0" aria-label="Original experiment partition counts"><table><thead><tr><th scope="col">Partition</th><th scope="col">Rows</th></tr></thead><tbody>@foreach ($results['experiment']['partitions'] as $partition => $details)<tr><th scope="row">{{ ucfirst($partition) }}</th><td>{{ number_format($details['rows']) }}</td></tr>@endforeach</tbody></table></div>
+            </details>
+        @endif
+        @if ($lifestyleResults)
+            <details class="evaluation-details" data-evaluation-subsection><summary>Matched lifestyle experiment: saved methodology</summary>
+                <p>{{ $lifestyleResults['split_method'] }}</p>
+                <p>{{ $lifestyleResults['models']['random_forest_detailed']['preprocessing'] }}</p>
+                <p>{{ $lifestyleResults['models']['random_forest_detailed']['threshold_selection'] }}</p>
+                <p>Original class weighting is retained: balanced for LR and balanced_subsample for RF. The common test respondents support paired representation comparisons within this experiment, not comparisons against the other cohort.</p>
+            </details>
+        @endif
+        <p>The frozen prototype uses a separate bounded-validation procedure. Its evidence and availability are reported in <a href="#cdc-selection-heading">section 10</a>; its operating point must not be confused with the original lifestyle research threshold.</p>
+    </section>
+
+    <section class="cdc-panel" data-evaluation-section aria-labelledby="cdc-comparison-heading">
+        <p class="eyebrow">06 · Model performance comparison</p>
+        <h2 id="cdc-comparison-heading" tabindex="-1">Model comparison</h2><h3>Original feature-count experiment</h3>
+        <p>Fractional metrics use a 0–1 scale; they are not percentages. Higher is better for accuracy, precision, recall, specificity, F1, ROC-AUC and average precision. Lower is better for Brier score and log loss; log loss has no fixed upper bound. The tables retain their original precision.</p>
         @if ($results)
             <p class="muted">Saved experiment version: <code>{{ $results['experiment']['model_version'] }}</code>. The four entries below are research fits; they are separate from the deployed CDC model version.</p>
         @endif
@@ -143,9 +248,9 @@
             <p class="muted">Class imbalance is retained in each partition. Thresholds are selected on validation data, not on this test set. Accuracy alone is not used to select or recommend a model.</p>
             <figure class="cdc-chart-card">
                 <figcaption><strong>Held-out model comparison</strong><span>Positive-class F1, sensitivity, ROC-AUC, and PR-AUC are compared on the same untouched test partition; higher is better for these measures.</span></figcaption>
-                <canvas id="cdc-comparison-chart" width="900" height="390" role="img" aria-label="Grouped bar chart comparing F1, sensitivity, ROC-AUC, and PR-AUC for the four CDC experiments. The table below provides exact values.">
+                <div class="cdc-chart-viewport" role="region" tabindex="0" aria-label="Scrollable chart; exact values are in the accompanying table"><canvas id="cdc-comparison-chart" width="900" height="390" role="img" aria-label="Grouped bar chart comparing F1, sensitivity, ROC-AUC, and PR-AUC for the four CDC experiments. The table below provides exact values.">
                     Interactive chart unavailable; use the model comparison table above.
-                </canvas>
+                </canvas></div>
                 <div class="cdc-table-wrap">
                     <table class="cdc-point-table">
                         <caption>Exact values plotted in the model comparison chart</caption>
@@ -170,11 +275,15 @@
                 <p>{{ $datasetLoaded ? 'The dataset is loaded, but evaluation results have not been generated. Run the explicit Python training command; this page never starts training.' : 'No dataset or genuine evaluation results are available. No example or simulated metrics are displayed.' }}</p>
             </div>
         @endif
+        @include('admin.partials.lifestyle-evaluation', ['lifestyle' => $lifestyleResults])
     </section>
 
-    <section class="cdc-panel" aria-labelledby="cdc-performance-heading">
-        <p class="eyebrow">Section C</p>
-        <h2 id="cdc-performance-heading">Performance analysis</h2>
+    <section class="cdc-panel" data-evaluation-section aria-labelledby="cdc-performance-heading">
+        <p class="eyebrow">07 · Confusion matrices and prediction errors</p>
+        <h2 id="cdc-performance-heading" tabindex="-1">Performance analysis</h2>
+        <p>This inspector shows the original feature-count research fits. Choosing a research model changes only these displayed results, never the model used for user assessment. The same choice applies to the ROC, precision–recall and calibration plots in sections 08 and 09.</p>
+        <p>Rows are actual survey status; columns are predicted status. A false negative is reported diabetes (class 1) predicted as class 0. A false positive is a class 0 respondent predicted as class 1. These are classification errors against survey labels, not confirmed missed diagnoses or clinical false alarms.</p>
+        <p>The four lifestyle confusion matrices remain alongside their corresponding reliability diagrams in <a href="#cdc-calibration-heading">section 09</a>.</p>
         @if ($results && $firstModel)
             <div class="cdc-model-controls">
                 <label for="cdc-model-select">Inspect trained model</label>
@@ -235,55 +344,12 @@
                 </div>
             </div>
 
-            <h3>Test performance charts</h3>
-            <div class="cdc-chart-grid">
-                <figure class="cdc-chart-card">
-                    <figcaption><strong>ROC curve</strong><span>Shows sensitivity against false-positive rate as the threshold varies.</span></figcaption>
-                    <canvas id="cdc-roc-chart" width="720" height="360" role="img" aria-label="Selected model ROC curve. The associated table lists representative false-positive and true-positive rates.">
-                        Interactive chart unavailable; use the ROC-AUC metric and accessible point table.
-                    </canvas>
-                    <div class="cdc-table-wrap">
-                        <table class="cdc-point-table" id="cdc-roc-points">
-                            <caption>Representative ROC curve points</caption>
-                            <thead><tr><th scope="col">False-positive rate</th><th scope="col">True-positive rate</th></tr></thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </figure>
-                <figure class="cdc-chart-card">
-                    <figcaption><strong>Precision–recall curve</strong><span>Shows precision against sensitivity across probability thresholds.</span></figcaption>
-                    <canvas id="cdc-pr-chart" width="720" height="360" role="img" aria-label="Selected model precision-recall curve. The associated table lists representative recall and precision values.">
-                        Interactive chart unavailable; use the PR-AUC metric and accessible point table.
-                    </canvas>
-                    <div class="cdc-table-wrap">
-                        <table class="cdc-point-table" id="cdc-pr-points">
-                            <caption>Representative precision–recall curve points</caption>
-                            <thead><tr><th scope="col">Recall</th><th scope="col">Precision</th></tr></thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </figure>
-                <figure class="cdc-chart-card">
-                    <figcaption><strong>Calibration</strong><span>Compares predicted probabilities with observed positive fractions; closer to the diagonal is better calibrated.</span></figcaption>
-                    <canvas id="cdc-calibration-chart" width="720" height="360" role="img" aria-label="Selected model calibration chart. The associated table includes predicted probability, observed positive fraction, and bin count.">
-                        Interactive chart unavailable; use the Brier score and accessible calibration table.
-                    </canvas>
-                    <div class="cdc-table-wrap">
-                        <table class="cdc-point-table" id="cdc-calibration-points">
-                            <caption>Test-set calibration bins</caption>
-                            <thead><tr><th scope="col">Mean predicted probability</th><th scope="col">Observed positive fraction</th><th scope="col">Observations</th></tr></thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </figure>
-            </div>
-
             <h3>Descriptive subgroup results</h3>
             <p class="muted">Test-set summaries by recorded sex code and broad age category are descriptive only. They do not establish fairness or clinical validity.</p>
             <div class="cdc-table-wrap" role="region" tabindex="0" aria-label="Scrollable test subgroup metrics">
-                <table class="cdc-subgroup-table">
+                <table class="cdc-subgroup-table" id="cdc-subgroup-rows">
                     <thead><tr><th scope="col">Group</th><th scope="col">Test observations</th><th scope="col">Sensitivity</th><th scope="col">Specificity</th><th scope="col">F1-score</th></tr></thead>
-                    <tbody id="cdc-subgroup-rows"></tbody>
+                    <tbody></tbody>
                 </table>
             </div>
 
@@ -301,17 +367,103 @@
             </div>
         @endif
 
-        <div class="cdc-explainer-grid">
-            <article><h3>Sensitivity / recall</h3><p>Of observations with target class 1, the proportion correctly classified as class 1.</p></article>
-            <article><h3>Specificity</h3><p>Of observations with target class 0, the proportion correctly classified as class 0.</p></article>
-            <article><h3>F1-score</h3><p>The harmonic mean of positive-class precision and sensitivity; it balances these two measures, but does not show all error costs.</p></article>
-            <article><h3>ROC-AUC</h3><p>How well model scores rank a randomly selected class 1 above class 0 across thresholds. It is not a calibration measure and can look favorable with an imbalanced target.</p></article>
-        </div>
     </section>
 
-    <section class="cdc-panel" aria-labelledby="cdc-limitations-heading">
-        <p class="eyebrow">Section D</p>
-        <h2 id="cdc-limitations-heading">Model limitations and conclusion</h2>
+    <section class="cdc-panel " data-evaluation-section aria-labelledby="cdc-discrimination-heading">
+        <p class="eyebrow">08 · Discrimination and threshold performance</p>
+        <h2 id="cdc-discrimination-heading" tabindex="-1">How the scores distinguish the classes</h2>
+
+        <p>The original research-model inspector in section 07 controls these two plots. The ROC curve shows recall against false-positive rate as the threshold changes. The precision–recall curve shows how many positive predictions are correct at different levels of recall.</p>
+        <p>These curves use the existing saved coordinates. ROC-AUC and average precision describe ranking; neither proves that a particular threshold is useful or clinically suitable.</p>
+        @if ($results && $firstModel)
+            <div class="cdc-chart-grid">                <figure class="cdc-chart-card">
+                    <figcaption><strong>ROC curve</strong><span>Shows sensitivity against false-positive rate as the threshold varies.</span></figcaption>
+                    <div class="cdc-chart-viewport" role="region" tabindex="0" aria-label="Scrollable chart; exact values are in the accompanying table"><canvas id="cdc-roc-chart" width="720" height="360" role="img" aria-label="Selected model ROC curve. The associated table lists representative false-positive and true-positive rates.">
+                        Interactive chart unavailable; use the ROC-AUC metric and accessible point table.
+                    </canvas></div>
+                    <div class="cdc-table-wrap">
+                        <table class="cdc-point-table" id="cdc-roc-points">
+                            <caption>Representative ROC curve points</caption>
+                            <thead><tr><th scope="col">False-positive rate</th><th scope="col">True-positive rate</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </figure>
+                <figure class="cdc-chart-card">
+                    <figcaption><strong>Precision–recall curve</strong><span>Shows precision against sensitivity across probability thresholds.</span></figcaption>
+                    <div class="cdc-chart-viewport" role="region" tabindex="0" aria-label="Scrollable chart; exact values are in the accompanying table"><canvas id="cdc-pr-chart" width="720" height="360" role="img" aria-label="Selected model precision-recall curve. The associated table lists representative recall and precision values.">
+                        Interactive chart unavailable; use the PR-AUC metric and accessible point table.
+                    </canvas></div>
+                    <div class="cdc-table-wrap">
+                        <table class="cdc-point-table" id="cdc-pr-points">
+                            <caption>Representative precision–recall curve points</caption>
+                            <thead><tr><th scope="col">Recall</th><th scope="col">Precision</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </figure></div>
+        @else
+            <p>Original experiment curves are unavailable because the saved research results are unavailable.</p>
+        @endif
+    </section>
+
+    <section class="cdc-panel " data-evaluation-section aria-labelledby="cdc-calibration-heading">
+        <p class="eyebrow">09 · Calibration and reliability of predicted scores</p>
+        <h2 id="cdc-calibration-heading" tabindex="-1">Compare model scores with observed outcomes</h2>
+
+        <p>The horizontal axis is the mean model score within a saved bin. The vertical axis is the fraction of respondents in that bin with reported diabetes (class 1). The diagonal represents equal mean score and observed fraction.</p>
+        <p>A point below the diagonal has a lower observed positive fraction than its mean score; a point above has a higher observed fraction. Bin counts show how many respondents support each point. All existing bin values and counts remain available in the tables.</p>
+        <p>Discrimination asks how well scores rank the classes. Calibration asks how closely those scores agree with observed fractions. These class-weighted scores were not post-hoc calibrated and are not clinically validated individual probabilities.</p>
+        @if ($results && $firstModel)
+            <h3>Original feature-count experiment — inspected model</h3>
+            <p>The horizontal axis retains its original label, “Mean predicted probability”. Read this as the model’s output score; the label does not establish clinical probability validity.</p>
+                            <figure class="cdc-chart-card">
+                    <figcaption><strong>Calibration</strong><span>Compares predicted probabilities with observed positive fractions; closer to the diagonal is better calibrated.</span></figcaption>
+                    <div class="cdc-chart-viewport" role="region" tabindex="0" aria-label="Scrollable chart; exact values are in the accompanying table"><canvas id="cdc-calibration-chart" width="720" height="360" role="img" aria-label="Selected model calibration chart. The associated table includes predicted probability, observed positive fraction, and bin count.">
+                        Interactive chart unavailable; use the Brier score and accessible calibration table.
+                    </canvas></div>
+                    <div class="cdc-table-wrap">
+                        <table class="cdc-point-table" id="cdc-calibration-points">
+                            <caption>Test-set calibration bins</caption>
+                            <thead><tr><th scope="col">Mean predicted probability</th><th scope="col">Observed positive fraction</th><th scope="col">Observations</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </figure>
+        @else
+            <p>Original experiment calibration evidence is unavailable.</p>
+        @endif
+        @include('admin.partials.lifestyle-calibration', ['lifestyle' => $lifestyleResults])
+    </section>
+
+    <section class="cdc-panel " data-evaluation-section aria-labelledby="cdc-selection-heading">
+        <p class="eyebrow">10 · Final model selection and trade-offs</p>
+        <h2 id="cdc-selection-heading" tabindex="-1">Confirmed selection, with its evidence limits</h2>
+
+        <p>The confirmed assessment choice is Random Forest — detailed. This is a project selection, not a new ranking made by this page or a claim that it wins every metric.</p>
+        <p>The matched lifestyle research comparison in section 06 reports its own F1-selected thresholds. Its paired differences, uncertainty intervals and lower detailed-RF sensitivity warning remain visible. Those historical results must not be presented as the final prototype’s operating-point results.</p>
+        <p>The documented frozen-prototype procedure constrains validation precision and recall relative to the LR reference. The saved bounded evidence below is the relevant source for that procedure; if unavailable, this page cannot substantiate the final model’s numerical trade-offs.</p>
+        @include('admin.partials.cdc-bounded-validation', ['bounded' => $boundedResults])
+    </section>
+
+    <section class="cdc-panel " data-evaluation-section aria-labelledby="cdc-integration-heading">
+        <p class="eyebrow">11 · Assessment integration</p>
+        <h2 id="cdc-integration-heading" tabindex="-1">From reviewed inputs to a displayed classification</h2>
+
+        <p>The existing assessment separates input validation, derivation, review and prediction. This page explains that flow without sending inputs or changing the selected model.</p>
+        <ol class="cdc-integration-steps">
+            <li><strong>Validate answers.</strong><span>Known, supported questionnaire answers are checked. Unknown answers are not replaced with “No” or zero.</span></li>
+            <li><strong>Derive and review inputs.</strong><span>The existing encoder produces the ordered lifestyle features and an encoding identity; the user reviews the answers.</span></li>
+            <li><strong>Run the fixed RF pipeline.</strong><span>After confirmation, the service checks the reviewed encoding and expected model identity, then applies the fitted pipeline and frozen threshold.</span></li>
+            <li><strong>Check and display the result.</strong><span>The application verifies the returned identity, features, score, threshold and class before saving and displaying the classification with its limitations.</span></li>
+        </ol>
+        <details class="evaluation-details" data-evaluation-subsection><summary>Technical details: integration boundaries and failure behaviour</summary><p>The existing detailed flow uses <code>cdc_lifestyle_v1</code>, model family <code>cdc_random_forest</code> and feature configuration <code>detailed_lifestyle_10</code>. Incompatible encoding or model responses fail closed; the flow does not silently substitute the original LR. The score is an <code>uncalibrated_classification_score</code>, not a clinical risk band.</p></details>
+    </section>
+
+    <section class="cdc-panel" data-evaluation-section aria-labelledby="cdc-limitations-heading">
+        <p class="eyebrow">12 · Limitations and interpretation</p>
+        <h2 id="cdc-limitations-heading" tabindex="-1">Model limitations and conclusion</h2>
+        <p>The research conclusions below refer to their original experiments. They do not reverse the user-confirmed local prototype selection, and that selection does not establish production or clinical suitability.</p>
         <ul class="cdc-limitations">
             <li><strong>Source population:</strong> prepared survey respondents in the United States; performance is not validated for Malaysian users.</li>
             <li><strong>Survey outcome:</strong> cross-sectional reported diabetes in class 1; other included statuses, including prediabetes and pregnancy-only diabetes, in class 0. This is not onset within a defined future time window.</li>
@@ -329,6 +481,45 @@
         @endif
     </section>
 
+    <section class="cdc-panel " data-evaluation-section aria-labelledby="cdc-glossary-heading">
+        <p class="eyebrow">13 · Metric glossary and technical details</p>
+        <h2 id="cdc-glossary-heading" tabindex="-1">Read the results in context</h2>
+
+        <p>Positive-class measures refer to reported diabetes (class 1). Class 0 includes the other documented statuses. Scores, percentages and respondent counts retain their distinct units.</p>
+                <div class="cdc-explainer-grid">
+            <article><h3>Sensitivity / recall</h3><p>Of observations with target class 1, the proportion correctly classified as class 1.</p></article>
+            <article><h3>Specificity</h3><p>Of observations with target class 0, the proportion correctly classified as class 0.</p></article>
+            <article><h3>F1-score</h3><p>The harmonic mean of positive-class precision and sensitivity; it balances these two measures, but does not show all error costs.</p></article>
+            <article><h3>ROC-AUC</h3><p>How well model scores rank a randomly selected class 1 above class 0 across thresholds. It is not a calibration measure and can look favorable with an imbalanced target.</p></article>
+        </div>
+        <details class="evaluation-details" data-evaluation-subsection><summary>Technical definitions: confusion-matrix metrics</summary><p>TP and TN are correct positive and negative classifications; FP and FN are errors against the survey target.</p><dl class="evaluation-definitions">
+            <div><dt>Accuracy</dt><dd>Proportion classified correctly: <code>(TP + TN) / (TP + TN + FP + FN)</code>.</dd></div>
+            <div><dt>Precision</dt><dd>Proportion of positive predictions that have actual class 1: <code>TP / (TP + FP)</code>.</dd></div>
+            <div><dt>Recall / sensitivity</dt><dd>Proportion of actual class 1 correctly found: <code>TP / (TP + FN)</code>.</dd></div>
+            <div><dt>Specificity</dt><dd>Proportion of actual class 0 correctly found: <code>TN / (TN + FP)</code>.</dd></div>
+            <div><dt>F1</dt><dd>Harmonic mean of precision and recall: <code>2TP / (2TP + FP + FN)</code>. It does not count true negatives.</dd></div>
+        </dl></details>
+        <details class="evaluation-details" data-evaluation-subsection><summary>Technical definitions: ranking and score reliability</summary><dl class="evaluation-definitions">
+            <div><dt>ROC-AUC</dt><dd>Area under true-positive rate versus false-positive rate as the threshold varies; a ranking measure, not calibration.</dd></div>
+            <div><dt>Average precision / PR-AUC</dt><dd>The saved PR-AUC measure is average precision: recall increments weight the precision at successive thresholds, <code>Σ (Rₙ − Rₙ₋₁) Pₙ</code>. Read it alongside class imbalance.</dd></div>
+            <div><dt>Brier score</dt><dd>Mean squared difference between the score and the binary target: <code>mean((score − target)²)</code>. Lower is better, but this combines aspects of discrimination and calibration.</dd></div>
+            <div><dt>Log loss</dt><dd>Penalty for scores assigned to the observed class: <code>−mean(y log(p) + (1 − y) log(1 − p))</code>, using the evaluation library’s numerical safeguards. Lower is better; it is not restricted to 0–1.</dd></div>
+        </dl></details>
+    </section>
+
+    <section class="cdc-panel " data-evaluation-section aria-labelledby="cdc-provenance-heading">
+        <p class="eyebrow">14 · Sources and evaluation provenance</p>
+        <h2 id="cdc-provenance-heading" tabindex="-1">Trace the saved evidence</h2>
+
+        <p>Source links, dataset fingerprints and licence qualifications remain in section 03. The following metadata is read from the saved evaluations already supplied to this page; no dates or versions are inferred.</p>
+        @if ($results)
+            <details class="evaluation-details" data-evaluation-subsection><summary>Original feature-count evaluation metadata</summary><dl class="cdc-facts"><div><dt>Saved model version</dt><dd><code>{{ $results['experiment']['model_version'] }}</code></dd></div><div><dt>Recorded training time (UTC)</dt><dd>{{ $results['experiment']['trained_at_utc'] }}</dd></div><div><dt>Dataset identity</dt><dd><code>{{ $results['dataset']['identifier'] }}</code></dd></div></dl></details>
+        @endif
+        @if ($lifestyleResults)
+            <details class="evaluation-details" data-evaluation-subsection><summary>Matched lifestyle evaluation metadata and evidence fingerprints</summary><dl class="cdc-facts"><div><dt>Saved version</dt><dd><code>{{ $lifestyleResults['version'] }}</code></dd></div><div><dt>Created at (UTC)</dt><dd>{{ $lifestyleResults['created_at_utc'] }}</dd></div><div><dt>Cohort fingerprint</dt><dd><code>{{ $lifestyleResults['cohort_sha256'] }}</code></dd></div><div><dt>Reconstruction audit</dt><dd><code>{{ $lifestyleResults['reconstruction_audit_sha256'] }}</code></dd></div><div><dt>Split manifest</dt><dd><code>{{ $lifestyleResults['split_manifest_sha256'] }}</code></dd></div><div><dt>Held-out predictions</dt><dd><code>{{ $lifestyleResults['heldout_predictions_sha256'] }}</code></dd></div></dl></details>
+        @endif
+        <p class="evaluation-caption">The serving-contract and input explanations follow the existing detailed lifestyle assessment implementation and its project integration documentation. This page does not run a live inference or artifact-health check.</p>
+    </section>
     @if ($results && $firstModel)
         <script>
             (() => {
@@ -560,6 +751,5 @@
             })();
         </script>
     @endif
-    @include('admin.partials.lifestyle-evaluation', ['lifestyle' => $lifestyleResults])
-    @include('admin.partials.cdc-bounded-validation', ['bounded' => $boundedResults])
+</div>
 @endsection

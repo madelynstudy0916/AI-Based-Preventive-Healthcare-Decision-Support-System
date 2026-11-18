@@ -22,8 +22,8 @@ use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Controllers\ProfileSettingsController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Controllers\UserManagementController;
-use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\EnsureUserIsNotAdmin;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
 use Illuminate\Support\Facades\Route;
@@ -207,6 +207,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
 
     Route::get('/admin/model-evaluation', [ModelEvaluationController::class, 'index'])
         ->name('admin.model-evaluation');
+
+    Route::view('/admin/about-developers', 'admin.about-developers')
+        ->name('admin.about-developers');
 
     Route::get('/admin/users', [UserManagementController::class, 'index'])
         ->middleware('cache.headers:private;no_store;max_age=0')

@@ -2,6 +2,8 @@ import './navigation';
 import './assessment';
 import './lifestyle-assessment';
 import './admin-dashboard';
+import './model-evaluation';
+import './developer-profiles';
 import './logout-confirmation';
 import './confirmation-dialog';
 import './measurement-guidance';
