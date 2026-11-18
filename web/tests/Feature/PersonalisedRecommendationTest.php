@@ -37,9 +37,9 @@ class PersonalisedRecommendationTest extends TestCase
             ->get(route('recommendations.index'))
             ->assertOk()
             ->assertSee('My Recommendations')
-            ->assertSee('Personalised Health Guidance')
-            ->assertSee('Based on your latest assessment from')
-            ->assertSee('12 June 2026')
+            ->assertSee('Your personalised guidance')
+            ->assertSee('Explore practical guidance from your saved assessment and preferences.')
+            ->assertSee('12 Jun 2026')
             ->assertSee('Why this was suggested');
     }
 
@@ -188,7 +188,7 @@ class PersonalisedRecommendationTest extends TestCase
         $this->actingAs($user)
             ->get(route('recommendations.index'))
             ->assertOk()
-            ->assertSee('No personalised recommendations yet')
+            ->assertSee('No saved assessment yet')
             ->assertSee('Complete a health assessment first')
             ->assertSee('Start a health assessment');
 
@@ -593,7 +593,7 @@ class PersonalisedRecommendationTest extends TestCase
             ->assertOk()
             ->assertSee('Build balanced everyday meals')
             ->assertSee('Choose movement that fits you')
-            ->assertSee('You have not configured personalisation preferences yet');
+            ->assertSee('No preferences are set yet. Review My Preferences if you want to save choices for future recommendations.');
 
         $this->assertDatabaseHas('recommendations', [
             'user_id' => $user->id,
