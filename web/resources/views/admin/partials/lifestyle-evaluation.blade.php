@@ -1,6 +1,6 @@
-<section class="cdc-panel" aria-labelledby="lifestyle-experiment-heading">
+<section class="cdc-evidence-block" data-evaluation-subsection aria-labelledby="lifestyle-experiment-heading">
     <p class="eyebrow">Separate research experiment</p>
-    <h2 id="lifestyle-experiment-heading">Lifestyle Feature Representation Experiment</h2>
+    <h3 id="lifestyle-experiment-heading">Lifestyle Feature Representation Experiment</h3>
     @if (! $lifestyle)
         <p class="notice warning" role="status">Lifestyle experiment results unavailable. A valid saved evaluation and its matching reconstruction audit are required. Opening this page never trains models.</p>
     @else
@@ -40,7 +40,7 @@
         @foreach (['average_precision' => 'Average precision', 'roc_auc' => 'ROC-AUC'] as $metric => $label)
             <figure class="cdc-chart-card">
                 <figcaption><strong>{{ $label }} comparison</strong><span>Higher values indicate better held-out discrimination. Exact values are in the table above.</span></figcaption>
-                <svg viewBox="0 0 840 270" role="img" aria-label="{{ $label }} for binary and detailed Logistic Regression and Random Forest" style="width:100%;height:auto">
+                <div class="cdc-chart-viewport" role="region" tabindex="0" aria-label="Scrollable chart; exact values are in the accompanying table"><svg viewBox="0 0 840 270" role="img" aria-label="{{ $label }} for binary and detailed Logistic Regression and Random Forest" style="width:100%;height:auto">
                     <line x1="260" y1="220" x2="760" y2="220" style="stroke:var(--cp-chart-axis)" />
                     @foreach ($lifestyleLabels as $key => $modelLabel)
                         @php
@@ -51,7 +51,7 @@
                         <text x="{{ 268 + $score * 500 }}" y="{{ 38 + $loop->index * 50 }}" fill="currentColor" font-size="13">{{ number_format($score, 4) }}</text>
                     @endforeach
                     <text x="260" y="245" fill="currentColor" font-size="13">0</text><text x="750" y="245" fill="currentColor" font-size="13">1</text>
-                </svg>
+                </svg></div>
             </figure>
         @endforeach
         <h3>Paired differences and uncertainty</h3>
@@ -69,31 +69,5 @@
         @if ($lifestyle['models']['random_forest_detailed']['metrics']['test']['recall_sensitivity'] < $lifestyle['models']['random_forest_binary']['metrics']['test']['recall_sensitivity'])
             <p>At their separately selected validation thresholds, detailed Random Forest sensitivity is lower ({{ number_format($lifestyle['models']['random_forest_detailed']['metrics']['test']['recall_sensitivity'], 4) }} versus {{ number_format($lifestyle['models']['random_forest_binary']['metrics']['test']['recall_sensitivity'], 4) }}). Improved ranking or F1 does not guarantee improved sensitivity.</p>
         @endif
-        <h3>Confusion matrices and calibration</h3>
-        <p>{{ $lifestyle['calibration_findings'] }}</p>
-        <div class="cdc-stat-grid">
-            @foreach ($lifestyleLabels as $key => $label)
-                @php
-                    $matrix = $lifestyle['models'][$key]['metrics']['test']['confusion_matrix'];
-                    $curve = $lifestyle['models'][$key]['chart_data']['calibration'];
-                    $points = collect($curve['mean_predicted_probability'])->map(fn ($value, $index) => (45 + $value * 280).','. (235 - $curve['observed_positive_fraction'][$index] * 200))->implode(' ');
-                @endphp
-                <article class="cdc-chart-card">
-                    <h4>{{ $label }}</h4>
-                    <p>Saved held-out calibration bins; the diagonal indicates agreement between model score and observed positive fraction.</p>
-                    <table class="cdc-point-table"><caption>Actual rows; predicted columns</caption><thead><tr><th scope="col">Class</th><th scope="col">0</th><th scope="col">1</th></tr></thead><tbody><tr><th scope="row">0</th><td>{{ $matrix[0][0] }}</td><td>{{ $matrix[0][1] }}</td></tr><tr><th scope="row">1</th><td>{{ $matrix[1][0] }}</td><td>{{ $matrix[1][1] }}</td></tr></tbody></table>
-                    <svg viewBox="0 0 370 285" role="img" aria-label="{{ $label }} reliability diagram: observed positive fraction against mean predicted score" style="width:100%;height:auto">
-                        <line x1="45" y1="235" x2="325" y2="35" stroke-dasharray="5 4" style="stroke:var(--cp-chart-axis)" />
-                        <path d="M45 35 V235 H325" fill="none" style="stroke:var(--cp-chart-axis)" />
-                        <polyline points="{{ $points }}" fill="none" stroke-width="3" style="stroke:var(--cp-chart-series-1)" />
-                        @foreach ($curve['mean_predicted_probability'] as $index => $value)<circle cx="{{ 45 + $value * 280 }}" cy="{{ 235 - $curve['observed_positive_fraction'][$index] * 200 }}" r="4" style="fill:var(--cp-chart-series-1)" />@endforeach
-                        <text x="45" y="257" font-size="12" fill="currentColor">0</text><text x="318" y="257" font-size="12" fill="currentColor">1</text><text x="60" y="277" font-size="12" fill="currentColor">Mean predicted score</text><text x="10" y="35" font-size="12" fill="currentColor">1</text><text x="10" y="235" font-size="12" fill="currentColor">0</text>
-                    </svg>
-                    <details><summary>Calibration values and bin counts</summary><div class="cdc-table-wrap"><table class="cdc-point-table"><thead><tr><th>Mean score</th><th>Observed fraction</th><th>Count</th></tr></thead><tbody>@foreach ($curve['count'] as $index => $count)<tr><td>{{ number_format($curve['mean_predicted_probability'][$index], 4) }}</td><td>{{ number_format($curve['observed_positive_fraction'][$index], 4) }}</td><td>{{ number_format($count) }}</td></tr>@endforeach</tbody></table></div></details>
-                </article>
-            @endforeach
-        </div>
-        <details><summary>Experiment limitations</summary><ul>@foreach ($lifestyle['limitations'] as $limitation)<li>{{ $limitation }}</li>@endforeach</ul></details>
-        <p class="muted">Research results are read from versioned files. This page never trains a model or changes the deployed assessment.</p>
     @endif
 </section>

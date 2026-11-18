@@ -47,7 +47,7 @@
         <article class="article">
             <div>
                 <h2>{{ $article->title }}</h2>
-                <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Uncategorized' }} · {{ $article->targetPreferenceLabel() }}</p>
+                <p class="muted">{{ implode(' / ', array_keys($article->preferenceLabels())) ?: (\App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'No relevance categories selected') }}</p>
                 <p class="muted">{{ $article->isPublished() ? 'Published ' . \App\Support\DisplayTime::format($article->published_at) . ' Malaysia time (UTC+08:00)' : 'Draft' }}</p>
             </div>
             <div class="actions">

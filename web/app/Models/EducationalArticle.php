@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class EducationalArticle extends Model
@@ -14,7 +13,7 @@ class EducationalArticle extends Model
         'activity' => 'Activity education',
     ];
 
-    /** The same category-to-preference relationship used by the article editor. */
+    /** Legacy category-to-preference relationship retained for existing readers and reports. */
     public static function preferenceOptionsForCategory(?string $category): array
     {
         return match ($category) {
@@ -22,6 +21,40 @@ class EducationalArticle extends Model
             'activity' => User::MOVEMENT_INTERESTS,
             default => [],
         };
+    }
+
+    /** Article relevance uses the profile's stored keys, excluding profile-only states. */
+    public static function preferenceGroups(): array
+    {
+        return [
+            'movement_interest' => ['label' => 'Activity you prefer most', 'options' => array_diff_key(User::MOVEMENT_INTERESTS, ['no_preference' => true])],
+            'food_pattern' => ['label' => 'Main food pattern', 'options' => array_diff_key(User::FOOD_PATTERNS, ['no_preference' => true])],
+            'dietary_restrictions' => ['label' => 'Dietary restrictions', 'options' => array_diff_key(User::DIETARY_RESTRICTIONS, ['none' => true])],
+        ];
+    }
+
+    /** Null means legacy data; an explicit empty array means the admin cleared the list. */
+    public function referenceEntries(): array
+    {
+        if ($this->references !== null) {
+            return $this->references;
+        }
+
+        return filled($this->source_url) || filled($this->source_name)
+            ? [['url' => $this->source_url, 'label' => $this->source_name]]
+            : [];
+    }
+
+    public function preferenceLabels(): array
+    {
+        $labels = [];
+        foreach (self::preferenceGroups() as $key => $group) {
+            if (array_key_exists($key, $this->article_preferences ?? [])) {
+                $labels[$group['label']] = array_values(array_intersect_key($group['options'], array_flip($this->article_preferences[$key])));
+            }
+        }
+
+        return $labels;
     }
 
     protected $fillable = [
@@ -35,10 +68,8 @@ class EducationalArticle extends Model
         'source_name',
         'source_url',
         'reviewed_at',
-        'cover_image_path',
-        'cover_image_public_id',
-        'cover_image_alt',
-        'supporting_images',
+        'article_preferences',
+        'references',
         'youtube_urls',
     ];
 
@@ -48,7 +79,8 @@ class EducationalArticle extends Model
             'published_at' => 'datetime',
             'reviewed_at' => 'date',
             'takeaways' => 'array',
-            'supporting_images' => 'array',
+            'article_preferences' => 'array',
+            'references' => 'array',
             'youtube_urls' => 'array',
         ];
     }
@@ -93,32 +125,6 @@ class EducationalArticle extends Model
         return max(1, (int) ceil(str_word_count(strip_tags($this->body)) / 200));
     }
 
-    public function coverImageUrl(): ?string
-    {
-        return $this->cover_image_path === null
-            ? null
-            : $this->mediaUrl($this->cover_image_path);
-    }
-
-    /**
-     * @param  array{path?: string, url?: string}|string  $image
-     */
-    public function supportingImageUrl(array|string $image): ?string
-    {
-        $path = is_array($image)
-            ? ($image['url'] ?? $image['path'] ?? null)
-            : $image;
-
-        return is_string($path) && $path !== '' ? $this->mediaUrl($path) : null;
-    }
-
-    private function mediaUrl(string $path): string
-    {
-        return Str::startsWith($path, ['http://', 'https://'])
-            ? $path
-            : Storage::disk('public')->url($path);
-    }
-
     public function youtubeVideoId(string $url): ?string
     {
         $parts = parse_url($url);
@@ -141,6 +147,7 @@ class EducationalArticle extends Model
         }
 
         return in_array($scheme, ['http', 'https'], true)
+            && is_string($videoId)
             && preg_match('/^[A-Za-z0-9_-]{11}$/', $videoId) === 1
             ? $videoId
             : null;

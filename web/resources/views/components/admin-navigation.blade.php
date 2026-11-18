@@ -17,12 +17,12 @@
             'tag' => 'SYSTEM INSIGHTS',
             'headline' => 'Understand how CarePulse is built.',
             'small' => 'Review model results, supporting research and project contributors in one place.',
-            'active' => request()->routeIs('admin.model-evaluation', 'research.model-evaluation', 'research.recommendation-methodology'),
+            'active' => request()->routeIs('admin.model-evaluation', 'research.model-evaluation', 'research.recommendation-methodology', 'admin.about-developers'),
             'items' => [
                 ['Pima Indian Diabetes Model evaluation', 'Review the performance of the prediction model', 'chart', route('admin.model-evaluation'), request()->routeIs('admin.model-evaluation')],
                 ['CDC research evaluation', 'Review the supporting research and dataset analysis', 'records', route('research.model-evaluation'), request()->routeIs('research.model-evaluation')],
                 ['Personalised Recommendation Methodology', 'Explore the active rules and a synthetic read-only demonstration', 'book', route('research.recommendation-methodology'), request()->routeIs('research.recommendation-methodology')],
-                ['About developers', 'Yap Ern Tong & Lee Wei Quan', 'shield', null, false],
+                ['About Developers', 'Yap Ern Tong & Lee Wei Quan', 'shield', route('admin.about-developers'), request()->routeIs('admin.about-developers')],
             ],
         ],
         'education' => [
