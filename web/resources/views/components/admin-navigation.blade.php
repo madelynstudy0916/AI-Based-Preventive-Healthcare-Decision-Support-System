@@ -31,9 +31,10 @@
             'tag' => 'CONTENT MANAGEMENT',
             'headline' => 'Keep health education clear and well organised.',
             'small' => 'Manage article content and preview the published experience from the admin side.',
-            'active' => request()->routeIs('admin.articles.*', 'admin.education.*'),
+            'active' => request()->routeIs('admin.articles.*', 'admin.education.*', 'admin.article-feedback.*'),
             'items' => [
                 ['Education articles', 'Create, edit and organise health education articles', 'records', route('admin.articles.index'), request()->routeIs('admin.articles.*')],
+                ['Article Feedback', 'Review article ratings and written feedback', 'records', route('admin.article-feedback.index'), request()->routeIs('admin.article-feedback.*')],
                 ['View education', 'Preview published education content', 'book', route('admin.education.index'), request()->routeIs('admin.education.*')],
             ],
         ],

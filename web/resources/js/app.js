@@ -7,6 +7,7 @@ import './model-evaluation';
 import './developer-profiles';
 import './logout-confirmation';
 import './confirmation-dialog';
+import { initializeGlobalSubmissionProtection } from './form-submission-protection';
 import './measurement-guidance';
 import './blood-pressure-ocr';
 
@@ -122,40 +123,7 @@ if (!motionPreference.matches && 'IntersectionObserver' in window && revealEleme
     }
 }
 
-document.addEventListener('submit', (event) => {
-    if (event.defaultPrevented) return;
-    const form = event.target;
-    if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() === 'dialog') return;
-    if (form.matches('[data-confirm-logout]') && form.dataset.logoutConfirmed !== 'true') return;
-    if (form.matches('[data-confirm-action]') && form.dataset.confirmed !== 'true') return;
-    if (form.dataset.submitting === 'true') {
-        event.preventDefault();
-        return;
-    }
-
-    form.dataset.submitting = 'true';
-    form.setAttribute('aria-busy', 'true');
-    const submitter = event.submitter;
-    if (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) {
-        if (submitter.name) {
-            const submittedValue = document.createElement('input');
-            submittedValue.type = 'hidden';
-            submittedValue.name = submitter.name;
-            submittedValue.value = submitter.value;
-            form.append(submittedValue);
-        }
-        submitter.disabled = true;
-        submitter.setAttribute('aria-label', submitter.dataset.loadingLabel || 'Submitting, please wait');
-        if (submitter instanceof HTMLButtonElement) {
-            submitter.dataset.previousLabel = submitter.textContent || '';
-            submitter.textContent = submitter.dataset.loadingLabel || 'Submitting…';
-        } else {
-            submitter.dataset.previousLabel = submitter.value;
-            submitter.value = submitter.dataset.loadingLabel || 'Submitting…';
-        }
-        submitter.classList.add('button-loading');
-    }
-}, true);
+initializeGlobalSubmissionProtection(document);
 
 const connectFormErrors = (root) => {
     root.querySelectorAll('form .error, form .error-text, form .field-error').forEach((message) => {

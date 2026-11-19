@@ -13,7 +13,7 @@ use JsonException;
 
 class PersonalisedRecommendationService
 {
-    public function __construct() {}
+    public function __construct(private readonly ActivityEducationContent $activityEducationContent) {}
 
     public function generateFor(User $user): ?Recommendation
     {
@@ -31,7 +31,17 @@ class PersonalisedRecommendationService
             ->orderBy('id')
             ->get();
         $rulesVersion = $this->rulesVersion($rules);
-        $fingerprint = $this->inputFingerprint($prediction, $preferences, $rulesVersion);
+        $matchingRules = $rules
+            ->filter(fn (RecommendationRule $rule): bool => $this->matches($rule, $prediction, $preferences))
+            ->pipe(fn (Collection $matchingRules): Collection => $this->suppressRedundantRules($matchingRules))
+            ->values();
+        $activityContext = $this->activityContextFor($matchingRules, $preferences);
+        $fingerprint = $this->inputFingerprint(
+            $prediction,
+            $preferences,
+            $rulesVersion,
+            $activityContext['fingerprint'] ?? null,
+        );
 
         $existing = Recommendation::query()
             ->where('user_id', $user->id)
@@ -44,11 +54,6 @@ class PersonalisedRecommendationService
             return $existing;
         }
 
-        $matchingRules = $rules
-            ->filter(fn (RecommendationRule $rule): bool => $this->matches($rule, $prediction, $preferences))
-            ->pipe(fn (Collection $matchingRules): Collection => $this->suppressRedundantRules($matchingRules))
-            ->values();
-
         return DB::transaction(function () use (
             $user,
             $prediction,
@@ -56,6 +61,7 @@ class PersonalisedRecommendationService
             $rulesVersion,
             $fingerprint,
             $matchingRules,
+            $activityContext,
         ): Recommendation {
             $recommendation = Recommendation::create([
                 'user_id' => $user->id,
@@ -70,13 +76,23 @@ class PersonalisedRecommendationService
                 $articleId = $rule->educationArticle?->isPublished()
                     ? $rule->education_article_id
                     : null;
+                $recommendationText = $rule->recommendation_text;
+                $explanation = $this->explanation($rule, $prediction, $preferences);
+
+                if ($activityContext !== null && $activityContext['rule_id'] === $rule->id) {
+                    $recommendationText = rtrim($recommendationText)
+                        .' Activity context: '.$activityContext['content'];
+                    // Render the matched-rule reason and preference note as distinct
+                    // paragraphs in the existing pre-line explanation UI.
+                    $explanation .= "\n\n".$activityContext['explanation'];
+                }
 
                 $recommendation->items()->create([
                     'recommendation_rule_id' => $rule->id,
                     'category' => $rule->category,
                     'title' => $rule->name,
-                    'recommendation_text' => $rule->recommendation_text,
-                    'explanation' => $this->explanation($rule, $prediction, $preferences),
+                    'recommendation_text' => $recommendationText,
+                    'explanation' => $explanation,
                     'education_article_id' => $articleId,
                     'sort_order' => $sortOrder,
                 ]);
@@ -159,14 +175,79 @@ private function latestAuthorisedPrediction(User $user): ?PredictionResult
     /**
      * @param  array<string, mixed>  $preferences
      */
-    private function inputFingerprint(PredictionResult $prediction, array $preferences, string $rulesVersion): string
+    private function inputFingerprint(
+        PredictionResult $prediction,
+        array $preferences,
+        string $rulesVersion,
+        ?string $activityContentVersion = null,
+    ): string
     {
-        return hash('sha256', $this->encode([
+        $fingerprintData = [
             'prediction_result_id' => $prediction->id,
             'prediction_updated_at' => $prediction->updated_at?->getTimestamp(),
             'preferences' => $preferences,
             'rules_version' => $rulesVersion,
-        ]));
+        ];
+
+        if ($activityContentVersion !== null) {
+            $fingerprintData['activity_content_version'] = $activityContentVersion;
+        }
+
+        return hash('sha256', $this->encode($fingerprintData));
+    }
+
+    /**
+     * Add one activity-specific educational note to an existing, non-assessment
+     * physical-activity item. Rules and their suppression remain unchanged.
+     *
+     * @param  Collection<int, RecommendationRule>  $matchingRules
+     * @param  array<string, mixed>  $preferences
+     * @return array{rule_id: int, content: string, explanation: string, fingerprint: string}|null
+     */
+    private function activityContextFor(Collection $matchingRules, array $preferences): ?array
+    {
+        $movementInterest = $preferences['movement_interest'];
+        $content = $this->activityEducationContent->forPreference($movementInterest);
+        $activityLabel = User::MOVEMENT_INTERESTS[$movementInterest] ?? null;
+
+        if ($content === null || $activityLabel === null) {
+            return null;
+        }
+
+        $hasSpecificActivityRule = $matchingRules->contains(function (RecommendationRule $rule) use ($movementInterest): bool {
+            $conditions = $rule->conditions ?? [];
+            $expected = $conditions['movement_interest'] ?? null;
+
+            return $rule->category === 'physical_activity'
+                && $expected !== null
+                && in_array($movementInterest, is_array($expected) ? $expected : [$expected], true);
+        });
+
+        if ($hasSpecificActivityRule) {
+            return null;
+        }
+
+        // The collection retains the deterministic priority/id ordering established above.
+        $targetRule = $matchingRules->first(function (RecommendationRule $rule): bool {
+            $conditions = $rule->conditions ?? [];
+
+            return $rule->category === 'physical_activity'
+                && ! array_key_exists('feature_conditions', $conditions);
+        });
+
+        // Assessment-only results remain byte-for-byte as their matched rules define them.
+        if ($targetRule === null) {
+            return null;
+        }
+
+        $explanation = "An accompanying general-education activity note was tailored to your self-reported preference for {$activityLabel}. This preference does not establish medical suitability.";
+
+        return [
+            'rule_id' => $targetRule->id,
+            'content' => $content,
+            'explanation' => $explanation,
+            'fingerprint' => $this->activityEducationContent->fingerprintFor($movementInterest, $content, $explanation),
+        ];
     }
 
     /**

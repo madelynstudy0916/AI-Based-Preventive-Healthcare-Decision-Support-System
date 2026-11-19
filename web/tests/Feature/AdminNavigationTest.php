@@ -35,7 +35,7 @@ class AdminNavigationTest extends TestCase
         foreach ([
             route('admin.dashboard'), route('admin.model-evaluation'), route('research.model-evaluation'), route('admin.about-developers'),
             route('admin.articles.index'), route('admin.articles.create'), route('admin.articles.edit', $article),
-            route('admin.education.index'), route('admin.education.show', $article),
+            route('admin.education.index'), route('admin.education.show', $article), route('admin.article-feedback.index'),
         ] as $url) {
             $response = $this->actingAs($admin)->get($url)->assertOk();
             $html = $response->getContent();
@@ -47,6 +47,7 @@ class AdminNavigationTest extends TestCase
                 ->assertSee(route('admin.model-evaluation'))->assertSee(route('research.model-evaluation'))
                 ->assertSee('About Developers')->assertSee(route('admin.about-developers'))
                 ->assertSee(route('admin.articles.index'))->assertSee(route('admin.education.index'))
+                ->assertSee(route('admin.article-feedback.index'))->assertSee('Article Feedback')
                 ->assertSee('method="POST" action="'.route('logout').'"', false)
                 ->assertSee('name="_token"', false)
                 ->assertSee('data-confirm-logout', false)

@@ -160,4 +160,9 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->hasMany(InAppNotification::class);
     }
+
+    public function educationalArticleReviews(): HasMany
+    {
+        return $this->hasMany(EducationalArticleReview::class);
+    }
 }

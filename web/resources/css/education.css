@@ -1,0 +1,66 @@
+.cp-education-page { width: min(100% - 2rem, 74rem); margin: 0 auto; padding: 2rem 0 4rem; }
+.cp-education-intro { padding: 1rem 0 1.25rem; }
+.cp-education-intro h1 { margin: .3rem 0 .6rem; color: var(--cp-text); font-size: clamp(2rem, 4vw, 2.75rem); letter-spacing: -.035em; }
+.cp-education-intro p:last-child { max-width: 48rem; margin: 0; color: var(--cp-muted); font-size: 1.05rem; line-height: 1.65; }
+.cp-education-eyebrow { margin: 0; color: var(--cp-primary); font-size: .75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.cp-education-disclaimer { display: flex; align-items: flex-start; gap: .85rem; margin: 1rem 0 2rem; border: 1px solid var(--cp-success-border); border-left: .3rem solid var(--cp-primary); border-radius: var(--cp-radius-control); padding: 1rem 1.1rem; background: var(--cp-success-bg); }
+.cp-education-disclaimer p { margin: 0; color: var(--cp-text); font-size: .9rem; line-height: 1.6; }
+.cp-disclaimer-icon { display: grid; flex: 0 0 1.5rem; height: 1.5rem; place-items: center; border-radius: 50%; background: var(--cp-surface); color: var(--cp-primary); font-weight: 800; }
+.cp-education-section-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 2rem; margin-bottom: 1rem; }
+.cp-education-section-heading h2 { margin: .25rem 0 0; color: var(--cp-text); font-size: 1.55rem; }
+.cp-education-section-heading > p { max-width: 42rem; margin: 0; color: var(--cp-muted); font-size: .875rem; line-height: 1.55; }
+.cp-recommendation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.cp-recommendation-card { min-width: 0; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); padding: 1.2rem; background: var(--cp-surface); box-shadow: 0 .4rem 1.3rem rgb(0 31 63 / 4%); }
+.cp-recommendation-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-bottom: .9rem; }
+.cp-recommendation-header > div { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+.cp-category-icon { display: grid; flex: 0 0 2.5rem; height: 2.5rem; place-items: center; border-radius: .7rem; background: var(--cp-selected); color: var(--cp-primary); font-size: 1.1rem; font-weight: 800; }
+.cp-category-icon-activity { background: var(--cp-info-bg); color: var(--cp-info); }
+.cp-recommendation-header h3 { margin: 0; color: var(--cp-text); font-size: 1.05rem; }
+.cp-recommendation-header p { margin: .2rem 0 0; color: var(--cp-muted); font-size: .8rem; }
+.cp-recommendation-header p strong { color: var(--cp-text); }
+.cp-recommendation-count { flex: 0 0 auto; border-radius: 999px; padding: .3rem .6rem; background: var(--cp-surface-alt); color: var(--cp-muted); font-size: .75rem; }
+.matched-article { display: flex; align-items: end; justify-content: space-between; gap: .75rem; border-top: 1px solid var(--cp-border); padding: .85rem 0; }
+.matched-article:last-child { padding-bottom: 0; }
+.cp-recommendation-copy { min-width: 0; }
+.cp-recommendation-copy h4 { margin: 0; font-size: .975rem; line-height: 1.4; }
+.cp-recommendation-copy h4 a { color: var(--cp-text); text-decoration: none; }
+.cp-recommendation-copy h4 a:hover { color: var(--cp-link); text-decoration: underline; }
+.cp-recommendation-copy > p { display: -webkit-box; overflow: hidden; margin: .3rem 0; color: var(--cp-muted); font-size: .85rem; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cp-education-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; color: var(--cp-muted); font-size: .78rem; }
+.cp-education-card-meta .cp-article-rating { margin: 0; font-size: .78rem; }
+.cp-text-link { flex: 0 0 auto; color: var(--cp-link); font-size: .82rem; font-weight: 750; text-decoration: none; white-space: nowrap; }
+.cp-text-link:hover, .cp-education-read-action:hover { text-decoration: underline; }
+.cp-recommendation-empty { border-top: 1px solid var(--cp-border); padding: 1rem .1rem .1rem; }
+.cp-recommendation-empty strong { color: var(--cp-text); font-size: .9rem; }
+.cp-recommendation-empty p { margin: .35rem 0 0; color: var(--cp-muted); font-size: .85rem; line-height: 1.5; }
+.cp-education-library { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 2.5rem; }
+.cp-library-heading, .cp-education-empty, .cp-education-pagination { grid-column: 1 / -1; }
+.cp-library-heading { margin-bottom: 0; }
+.cp-library-heading > p { align-self: center; }
+.cp-education-article-card { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 1rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); padding: 1.25rem; background: var(--cp-surface); box-shadow: 0 .35rem 1rem rgb(0 31 63 / 4%); transition: box-shadow .16s ease, transform .16s ease, border-color .16s ease; }
+.cp-education-article-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--cp-primary) 36%, var(--cp-border)); box-shadow: 0 .7rem 1.6rem rgb(0 31 63 / 9%); }
+.cp-education-article-content { width: 100%; min-width: 0; }
+.cp-education-category { display: inline-flex; border-radius: 999px; padding: .3rem .6rem; background: var(--cp-selected); color: var(--cp-primary); font-size: .72rem; font-weight: 750; }
+.cp-education-article-card h3 { margin: .7rem 0 .35rem; font-size: 1.15rem; line-height: 1.35; }
+.cp-education-article-card h3 a { color: var(--cp-text); text-decoration: none; }
+.cp-education-article-card h3 a:hover { color: var(--cp-link); text-decoration: underline; }
+.cp-education-article-summary { display: -webkit-box; overflow: hidden; margin: 0; color: var(--cp-muted); font-size: .9rem; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.cp-education-article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .9rem; margin-top: .8rem; color: var(--cp-muted); font-size: .78rem; }
+.cp-education-article-meta .cp-article-rating { margin: 0; font-size: .8rem; }
+.cp-education-read-action { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; border-radius: .5rem; padding: .55rem .85rem; background: var(--cp-primary); color: var(--cp-on-primary); font-size: .85rem; font-weight: 750; text-decoration: none; }
+.cp-education-page a.cp-education-read-action,
+.cp-education-page a.cp-education-read-action:hover,
+.cp-education-page a.cp-education-read-action:focus-visible,
+.cp-article-detail a.cp-education-read-action,
+.cp-article-detail a.cp-education-read-action:hover,
+.cp-article-detail a.cp-education-read-action:focus-visible { color: var(--cp-on-primary) !important; }
+.cp-education-read-action:hover, .cp-education-read-action:focus-visible { background: var(--cp-primary-hover); text-decoration: none; }
+.cp-education-empty { border: 1px dashed var(--cp-input-border); border-radius: var(--cp-radius-card); padding: 2rem; background: var(--cp-surface); text-align: center; }
+.cp-education-empty strong { color: var(--cp-text); }
+.cp-education-empty p { margin-bottom: 0; color: var(--cp-muted); }
+.cp-education-pagination { margin-top: .5rem; }
+.cp-education-page :is(a, button):focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 3px; }
+@media (max-width: 900px) { .cp-recommendation-grid { grid-template-columns: 1fr; } }
+@media (max-width: 680px) { .cp-education-page { padding-top: 1.25rem; } .cp-education-library { grid-template-columns: 1fr; margin-top: 2rem; } .cp-education-section-heading { align-items: flex-start; flex-direction: column; } .cp-education-article-card { padding: 1rem; } }
+@media (max-width: 380px) { .cp-recommendation-card { padding: .9rem; } .cp-recommendation-header { align-items: flex-start; } .cp-recommendation-count { max-width: 4.5rem; text-align: center; white-space: normal; } .matched-article { align-items: flex-start; flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .cp-education-page *, .cp-education-page *::before, .cp-education-page *::after { transition: none !important; scroll-behavior: auto !important; } }

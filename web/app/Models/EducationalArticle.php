@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class EducationalArticle extends Model
@@ -95,20 +96,51 @@ class EducationalArticle extends Model
         string $category,
         ?string $preference,
     ): Builder {
-        return $query
-            ->where('category', $category)
-            ->where(function (Builder $query) use ($preference): void {
-                $query->whereNull('target_preference');
+        $preferenceGroup = match ($category) {
+            'activity' => 'movement_interest',
+            'diet' => 'food_pattern',
+            default => null,
+        };
 
-                if ($preference !== null) {
-                    $query->orWhere('target_preference', $preference);
+        return $query->where(function (Builder $query) use ($category, $preference, $preferenceGroup): void {
+            $query->where(function (Builder $legacyQuery) use ($category, $preference, $preferenceGroup): void {
+                $legacyQuery->where('category', $category);
+
+                if ($preferenceGroup !== null) {
+                    // A configured new tag is authoritative for its group. Only
+                    // articles without that group fall back to legacy fields.
+                    $legacyQuery->where(function (Builder $metadataQuery) use ($preferenceGroup): void {
+                        $metadataQuery
+                            ->whereNull('article_preferences')
+                            ->orWhereJsonDoesntContainKey('article_preferences->'.$preferenceGroup);
+                    });
                 }
+
+                $legacyQuery->where(function (Builder $targetQuery) use ($preference): void {
+                    $targetQuery->whereNull('target_preference');
+
+                    if ($preference !== null) {
+                        $targetQuery->orWhere('target_preference', $preference);
+                    }
+                });
             });
+
+            if ($preferenceGroup !== null && $preference !== null) {
+                // JSON arrays may contain several preferences; JSON containment
+                // matches any article that explicitly includes the saved value.
+                $query->orWhereJsonContains('article_preferences->'.$preferenceGroup, $preference);
+            }
+        });
     }
 
     public function isPublished(): bool
     {
         return $this->published_at !== null;
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(EducationalArticleReview::class);
     }
 
     public function targetPreferenceLabel(): string
