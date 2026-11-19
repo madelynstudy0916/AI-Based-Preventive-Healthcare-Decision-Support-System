@@ -1,23 +1,30 @@
-.cp-article-detail { width: min(100% - 2rem, 52rem); margin: 0 auto; padding: 2rem 0 3rem; }
+.cp-article-detail { width: min(100% - 2rem, 52rem); margin: 0 auto; padding: 1.5rem 0 3rem; }
 .cp-article-detail > article { padding: clamp(1rem, 4vw, 2.5rem); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); overflow-wrap: anywhere; }
-.cp-article-detail h1 { margin: .75rem 0; font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.2; }
+.cp-article-detail h1 { margin: .8rem 0 .65rem; color: var(--cp-text); font-size: clamp(2rem, 4.5vw, 2.8rem); line-height: 1.15; letter-spacing: -.035em; }
 .cp-article-detail h2 { font-size: 1.5rem; margin-top: 0; }
-.cp-article-detail :is(p, li) { line-height: 1.75; }
-.cp-article-detail .summary { font-size: 1.125rem; border: 0 !important; padding: 0; box-shadow: none; }
+.cp-article-detail :is(p, li) { line-height: 1.8; }
+.cp-article-header-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; color: var(--cp-muted); font-size: .82rem; }
+.cp-article-header-meta time { color: var(--cp-muted); }
+.cp-article-detail .summary { max-width: 48rem; margin: 0; color: var(--cp-muted); font-size: 1.1rem; line-height: 1.65; border: 0 !important; padding: 0; box-shadow: none; }
+.cp-article-stat-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin-top: 1rem; color: var(--cp-muted); font-size: .85rem; }
+.cp-article-stat-row .cp-article-rating { margin: 0; }
 .cp-article-detail :is(.eyebrow, .muted, .article-tags) { color: var(--cp-muted); font-size: .875rem; }
 .cp-article-detail .article-tags { margin-block: .5rem; }
-.cp-article-detail .body { white-space: pre-wrap; line-height: 1.85; margin-top: 2rem; }
+.cp-article-detail .body { max-width: 48rem; margin: 2rem auto 0; color: var(--cp-text); font-size: 1.05rem; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cp-article-detail .detail-section { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--cp-border); }
-.cp-article-detail .detail-section > p { white-space: pre-wrap; }
+.cp-article-detail .detail-section > p { max-width: 48rem; white-space: pre-wrap; }
 .cp-article-detail .detail-section li { margin-bottom: .75rem; }
 .cp-article-detail .detail-section ul { list-style: disc; padding-left: 1.5rem; }
 .cp-article-detail .detail-section ol { list-style: decimal; padding-left: 1.5rem; }
 .cp-article-detail .article-references a span { font-size: .875rem; }
+.cp-article-detail .detail-section h2 { color: var(--cp-text); }
+.cp-article-detail .detail-section li { overflow-wrap: anywhere; }
 .cp-article-detail .notice { margin-top: 1.5rem; padding: 1rem; border-left: .25rem solid var(--cp-primary) !important; }
-.cp-article-detail .video-thumbnail { position: relative; display: block; width: 100%; max-width: 32rem; overflow: hidden; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); padding: 0 !important; margin: 1rem 0; cursor: pointer; text-align: left; }
+.cp-article-detail button.video-thumbnail { position: relative; display: block; width: 100%; max-width: 32rem; overflow: hidden; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); padding: 0 !important; margin: 1rem 0; cursor: pointer; text-align: left; background: var(--cp-page) !important; color: var(--cp-text) !important; }
+.cp-article-detail button.video-thumbnail:is(:hover, :focus-visible) { background: var(--cp-surface-hover) !important; color: var(--cp-text) !important; }
 .cp-article-detail .video-thumbnail img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .cp-article-detail .play-icon { position: absolute; top: 40%; left: 50%; display: grid; width: 3.5rem; height: 2.75rem; place-items: center; border-radius: var(--cp-radius-control); background: var(--cp-primary); color: var(--cp-on-primary); transform: translate(-50%, -50%); }
-.cp-article-detail .video-label { display: block; padding: .75rem 1rem; color: var(--cp-text); }
+.cp-article-detail .video-label { display: block; padding: .75rem 1rem; color: var(--cp-text) !important; }
 .cp-article-video-dialog { width: min(56rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); padding: 1.5rem; background: var(--cp-surface); color: var(--cp-text); }
 .cp-article-video-dialog::backdrop { background: rgb(0 20 30 / 75%); }
 .cp-article-video-dialog .dialog-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }

@@ -7,6 +7,7 @@ use App\Models\PredictionResult;
 use App\Models\Recommendation;
 use App\Models\RecommendationRule;
 use App\Models\User;
+use App\Services\ActivityEducationContent;
 use Database\Seeders\RecommendationRuleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -439,6 +440,248 @@ class PersonalisedRecommendationTest extends TestCase
             ->get(route('recommendations.index'))
             ->assertSee('Try moderate everyday movement')
             ->assertDontSee('Keep activity gentle');
+    }
+
+    public function test_activity_content_mapping_covers_all_supported_preferences_without_adding_cards(): void
+    {
+        $expectedContext = [
+            'walking' => 'routes can differ in surface, incline, surroundings and access',
+            'cycling' => 'stationary, road and trail settings can differ in equipment and surroundings',
+            'swimming' => 'pool and open-water environments differ in conditions, access and surroundings',
+            'dancing' => 'Dance styles vary in rhythm, steps, coordination and whether movement is solo or shared',
+            'gardening' => 'planting, watering and tending involve different movements and settings',
+        ];
+
+        foreach ($expectedContext as $movementInterest => $expectedText) {
+            $user = User::factory()->create([
+                'health_goal' => 'maintain_general_health',
+                'movement_interest' => $movementInterest,
+                'exercise_ability' => 'moderate_activity',
+            ]);
+            $this->createPrediction($user);
+
+            $this->actingAs($user)->get(route('recommendations.index'))
+                ->assertOk()
+                ->assertSee('Try moderate everyday movement')
+                ->assertSee('Activity context:')
+                ->assertSee($expectedText)
+                ->assertSee('Why this was suggested');
+
+            $items = Recommendation::where('user_id', $user->id)->firstOrFail()->items()->get();
+            $activityItems = $items->where('category', 'physical_activity');
+            $this->assertCount(1, $activityItems);
+            $this->assertSame(1, $activityItems->sum(fn ($item): int => substr_count($item->recommendation_text, 'Activity context:')));
+            $this->assertStringContainsString('your exercise ability is self-reported as Moderate activity', $activityItems->first()->explanation);
+            $this->assertStringContainsString("self-reported preference for ".User::MOVEMENT_INTERESTS[$movementInterest], $activityItems->first()->explanation);
+            $this->assertStringContainsString('does not establish medical suitability', $activityItems->first()->explanation);
+        }
+    }
+
+    public function test_activity_mapping_respects_goals_and_every_known_or_unknown_exercise_ability(): void
+    {
+        $scenarios = [
+            ['maintain_general_health', 'light_activity_only', 'Keep activity gentle'],
+            ['maintain_general_health', 'moderate_activity', 'Try moderate everyday movement'],
+            ['maintain_general_health', 'comfortable_with_more_active_exercise', 'Explore more active options carefully'],
+            ['maintain_general_health', 'no_preference', 'Choose movement that fits you'],
+            ['maintain_general_health', null, 'Choose movement that fits you'],
+            ['maintain_general_health', 'legacy_unknown_value', 'Choose movement that fits you'],
+            ['increase_physical_activity', 'legacy_unknown_value', 'Build activity around your goal'],
+            ['weight_management', 'moderate_activity', 'Combine activity with sustainable weight management'],
+        ];
+
+        foreach ($scenarios as [$healthGoal, $exerciseAbility, $expectedTitle]) {
+            $user = User::factory()->create([
+                'health_goal' => $healthGoal,
+                'movement_interest' => 'swimming',
+                'exercise_ability' => $exerciseAbility,
+            ]);
+            $this->createPrediction($user);
+
+            $this->actingAs($user)->get(route('recommendations.index'))
+                ->assertOk()
+                ->assertSee($expectedTitle)
+                ->assertSee('Activity context: Swimming takes place in water');
+
+            $recommendation = $user->recommendations()->firstOrFail();
+            $activityItems = $recommendation->items()->where('category', 'physical_activity')->get();
+            $this->assertSame(1, $activityItems->sum(fn ($item): int => substr_count($item->recommendation_text, 'Activity context:')));
+            $this->assertStringContainsString('self-reported preference for Swimming', $activityItems->firstWhere('title', $expectedTitle)->explanation);
+        }
+    }
+
+    public function test_no_activity_preference_keeps_existing_recommendation_text_and_explanations(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'maintain_general_health',
+            'movement_interest' => 'no_preference',
+            'exercise_ability' => 'moderate_activity',
+        ]);
+        $this->createPrediction($user);
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+
+        $item = $user->recommendations()->firstOrFail()->items()->where('title', 'Try moderate everyday movement')->firstOrFail();
+        $this->assertSame(RecommendationRule::where('name', 'Try moderate everyday movement')->value('recommendation_text'), $item->recommendation_text);
+        $this->assertStringContainsString('self-reported as Moderate activity', $item->explanation);
+        $this->assertStringNotContainsString('Activity context:', $item->recommendation_text);
+        $this->assertStringNotContainsString('activity-context note', $item->explanation);
+    }
+
+    public function test_existing_walking_and_cycling_specific_rules_do_not_receive_duplicate_activity_context(): void
+    {
+        $scenarios = [
+            ['walking', 'light_activity_only', 'Use comfortable walking'],
+            ['walking', 'moderate_activity', 'Try moderate walking'],
+            ['cycling', 'moderate_activity', 'Try moderate cycling'],
+        ];
+
+        foreach ($scenarios as [$movementInterest, $exerciseAbility, $expectedTitle]) {
+            $user = User::factory()->create([
+                'health_goal' => 'increase_physical_activity',
+                'movement_interest' => $movementInterest,
+                'exercise_ability' => $exerciseAbility,
+            ]);
+            $this->createPrediction($user);
+
+            $this->actingAs($user)->get(route('recommendations.index'))
+                ->assertOk()
+                ->assertSee($expectedTitle)
+                ->assertDontSee('Activity context:');
+
+            $item = $user->recommendations()->firstOrFail()->items()->where('title', $expectedTitle)->firstOrFail();
+            $this->assertStringContainsString('you selected '.User::MOVEMENT_INTERESTS[$movementInterest].' as your preferred activity', $item->explanation);
+        }
+    }
+
+    public function test_assessment_and_risk_recommendations_keep_their_original_content_and_explanations(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'maintain_general_health',
+            'movement_interest' => 'swimming',
+            'exercise_ability' => 'moderate_activity',
+        ]);
+        $this->createCdcPrediction($user, ['ActivityMinutes' => 90], 1);
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+
+        $items = $user->recommendations()->firstOrFail()->items()->get()->keyBy('title');
+        $assessmentRule = RecommendationRule::where('name', 'Gradually build regular weekly activity')->firstOrFail();
+        $riskRule = RecommendationRule::where('name', 'Consider follow-up for this estimated result')->firstOrFail();
+
+        $this->assertSame($assessmentRule->recommendation_text, $items[$assessmentRule->name]->recommendation_text);
+        $this->assertStringContainsString('90 moderate-equivalent activity minutes', $items[$assessmentRule->name]->explanation);
+        $this->assertStringNotContainsString('Activity context:', $items[$assessmentRule->name]->recommendation_text);
+        $this->assertSame($riskRule->recommendation_text, $items[$riskRule->name]->recommendation_text);
+        $this->assertStringContainsString("positive classification", $items[$riskRule->name]->explanation);
+        $this->assertStringNotContainsString('activity-context note', $items[$riskRule->name]->explanation);
+    }
+
+    public function test_assessment_only_activity_result_is_not_misrepresented_as_preference_based(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'maintain_general_health',
+            'movement_interest' => 'swimming',
+            'exercise_ability' => 'no_preference',
+        ]);
+        $this->createCdcPrediction($user, ['ActivityMinutes' => 90]);
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk()->assertSee('Gradually build regular weekly activity');
+
+        $items = $user->recommendations()->firstOrFail()->items()->where('category', 'physical_activity')->get();
+        $this->assertCount(1, $items);
+        $this->assertSame('Gradually build regular weekly activity', $items->first()->title);
+        $this->assertStringNotContainsString('Activity context:', $items->first()->recommendation_text);
+        $this->assertStringNotContainsString('activity-context note', $items->first()->explanation);
+    }
+
+    public function test_preference_change_generates_a_new_current_snapshot_instead_of_showing_stale_activity_guidance(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'increase_physical_activity',
+            'movement_interest' => 'walking',
+            'exercise_ability' => 'moderate_activity',
+        ]);
+        $this->createCdcPrediction($user, ['ActivityMinutes' => 90]);
+
+        $this->actingAs($user)->get(route('recommendations.index'))
+            ->assertOk()->assertSee('Try moderate walking');
+        $oldRecommendation = $user->recommendations()->firstOrFail();
+        $this->assertSame('walking', $oldRecommendation->preferences_snapshot['movement_interest']);
+
+        $user->update(['movement_interest' => 'swimming']);
+        $this->actingAs($user)->get(route('recommendations.index'))
+            ->assertOk()
+            ->assertSee('Try moderate everyday movement')
+            ->assertDontSee('Try moderate walking')
+            ->assertSee('Gradually build regular weekly activity');
+
+        $this->assertDatabaseCount('recommendations', 2);
+        $currentRecommendation = $user->recommendations()->where('input_fingerprint', '!=', $oldRecommendation->input_fingerprint)->firstOrFail();
+        $this->assertSame('swimming', $currentRecommendation->preferences_snapshot['movement_interest']);
+        $currentActivityItem = $currentRecommendation->items()->where('title', 'Try moderate everyday movement')->firstOrFail();
+        $this->assertStringContainsString('self-reported as Moderate activity', $currentActivityItem->explanation);
+        $this->assertStringContainsString('self-reported preference for Swimming', $currentActivityItem->explanation);
+        $this->assertStringContainsString('Activity context: Swimming takes place in water', $currentActivityItem->recommendation_text);
+    }
+
+    public function test_activity_content_version_changes_regenerate_only_mapped_recommendations_and_preserve_history(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'maintain_general_health',
+            'movement_interest' => 'swimming',
+            'exercise_ability' => 'moderate_activity',
+        ]);
+        $this->createPrediction($user);
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+        $original = $user->recommendations()->firstOrFail();
+        $originalText = $original->items()->where('title', 'Try moderate everyday movement')->value('recommendation_text');
+        $this->assertStringContainsString('pool and open-water environments differ', $originalText);
+
+        app()->instance(ActivityEducationContent::class, new ActivityEducationContent([
+            'walking' => 'Walking content version two.',
+            'cycling' => 'Cycling content version two.',
+            'swimming' => 'Swimming content version two with water-specific context.',
+            'dancing' => 'Dancing content version two.',
+            'gardening' => 'Gardening content version two.',
+        ]));
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk()->assertSee('Swimming content version two with water-specific context');
+        $this->assertDatabaseCount('recommendations', 2);
+
+        $updated = $user->recommendations()->where('input_fingerprint', '!=', $original->input_fingerprint)->firstOrFail();
+        $updatedItem = $updated->items()->where('title', 'Try moderate everyday movement')->firstOrFail();
+        $this->assertStringContainsString('Swimming content version two', $updatedItem->recommendation_text);
+        $this->assertNotSame($originalText, $updatedItem->recommendation_text);
+        $this->assertStringContainsString('pool and open-water environments differ', $original->items()->where('title', 'Try moderate everyday movement')->value('recommendation_text'));
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+        $this->assertDatabaseCount('recommendations', 2);
+    }
+
+    public function test_no_preference_fingerprint_does_not_change_when_activity_content_mapping_changes(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'maintain_general_health',
+            'movement_interest' => 'no_preference',
+            'exercise_ability' => 'moderate_activity',
+        ]);
+        $this->createPrediction($user);
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+        $firstFingerprint = $user->recommendations()->firstOrFail()->input_fingerprint;
+        app()->instance(ActivityEducationContent::class, new ActivityEducationContent([
+            'walking' => 'Changed walking content.',
+            'cycling' => 'Changed cycling content.',
+            'swimming' => 'Changed swimming content.',
+            'dancing' => 'Changed dancing content.',
+            'gardening' => 'Changed gardening content.',
+        ]));
+
+        $this->actingAs($user)->get(route('recommendations.index'))->assertOk();
+        $this->assertDatabaseCount('recommendations', 1);
+        $this->assertSame($firstFingerprint, $user->recommendations()->firstOrFail()->input_fingerprint);
     }
 
     public function test_positive_model_classification_still_respects_dietary_restrictions(): void

@@ -17,9 +17,9 @@ class EducationalArticleController extends Controller
         $user = $request->user();
 
         return view('education.index', [
-            'articles' => EducationalArticle::published()->latest('published_at')->paginate(10),
-            'dietArticles' => EducationalArticle::published()->forPreference('diet', $user->food_pattern)->latest('published_at')->limit(6)->get(),
-            'activityArticles' => EducationalArticle::published()->forPreference('activity', $user->movement_interest)->latest('published_at')->limit(6)->get(),
+            'articles' => EducationalArticle::published()->withCount('reviews')->withAvg('reviews', 'rating')->latest('published_at')->paginate(10),
+            'dietArticles' => EducationalArticle::published()->withCount('reviews')->withAvg('reviews', 'rating')->forPreference('diet', $user->food_pattern)->latest('published_at')->limit(6)->get(),
+            'activityArticles' => EducationalArticle::published()->withCount('reviews')->withAvg('reviews', 'rating')->forPreference('activity', $user->movement_interest)->latest('published_at')->limit(6)->get(),
             'foodPattern' => $user->food_pattern,
             'movementInterest' => $user->movement_interest,
             'foodPatternLabel' => User::FOOD_PATTERNS[$user->food_pattern ?? 'no_preference'],
@@ -27,11 +27,50 @@ class EducationalArticleController extends Controller
         ]);
     }
 
-    public function show(EducationalArticle $article): View
+    public function show(Request $request, int $article): View|RedirectResponse
     {
-        $article = EducationalArticle::published()->findOrFail($article->id);
+        $isAdminPreview = $request->routeIs('admin.education.*');
+        $articleRecord = EducationalArticle::find($article);
 
-        return view('education.show', compact('article'));
+        if ($articleRecord === null) {
+            abort_if($isAdminPreview || ! $this->hasReplyNotificationForArticle($request, $article), 404);
+
+            return view('education.private-feedback-unavailable');
+        }
+
+        if (! $articleRecord->isPublished()) {
+            abort_if($isAdminPreview || ! $this->hasReplyNotificationForArticle($request, $articleRecord->id), 404);
+
+            $myReview = $request->user()->educationalArticleReviews()
+                ->where('educational_article_id', $articleRecord->id)
+                ->whereNotNull('admin_response')
+                ->first();
+
+            if ($myReview !== null) {
+                return redirect()->route('education.private-feedback.show', $myReview->id);
+            }
+
+            return view('education.private-feedback-unavailable');
+        }
+
+        $article = EducationalArticle::published()
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
+            ->findOrFail($articleRecord->id);
+
+        $myReview = $request->routeIs('education.*')
+            ? $request->user()->educationalArticleReviews()->where('educational_article_id', $article->id)->first()
+            : null;
+
+        return view('education.show', compact('article', 'myReview'));
+    }
+
+    private function hasReplyNotificationForArticle(Request $request, int $articleId): bool
+    {
+        return $request->user()->inAppNotifications()
+            ->where('type', 'article_feedback_replied')
+            ->whereJsonContains('data->educational_article_id', $articleId)
+            ->exists();
     }
 
     public function manage(): View

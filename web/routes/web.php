@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CdcModelEvaluationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EducationalArticleController;
+use App\Http\Controllers\EducationalArticleReviewController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\HealthIndicatorTrendController;
 use App\Http\Controllers\HealthMeasurementController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetLinkController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Controllers\ProfileSettingsController;
+use App\Http\Controllers\PrivateArticleFeedbackController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Controllers\RecommendationMethodologyController;
 use App\Http\Controllers\UserManagementController;
@@ -192,11 +194,20 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
     Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
         ->name('notifications.read');
 
+    Route::get('/my/article-feedback/{reviewId}', [PrivateArticleFeedbackController::class, 'show'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->whereNumber('reviewId')
+        ->name('education.private-feedback.show');
+
     Route::get('/health-education', [EducationalArticleController::class, 'index'])
         ->name('education.index');
 
     Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])
         ->name('education.show');
+
+    Route::post('/health-education/{article}/feedback', [EducationalArticleReviewController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('education.reviews.store');
 });
 
 Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(function () {
@@ -246,6 +257,21 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
             Route::patch('/{article}/publish', 'publish')->name('publish');
             Route::patch('/{article}/unpublish', 'unpublish')->name('unpublish');
         });
+
+    Route::get('/admin/article-feedback', [EducationalArticleReviewController::class, 'index'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('admin.article-feedback.index');
+
+    Route::get('/admin/article-feedback/{review}', [EducationalArticleReviewController::class, 'show'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('admin.article-feedback.show');
+
+    Route::post('/admin/article-feedback/{review}/reply', [EducationalArticleReviewController::class, 'reply'])
+        ->middleware('throttle:10,1')
+        ->name('admin.article-feedback.reply');
+
+    Route::patch('/admin/article-feedback/{review}/reviewed', [EducationalArticleReviewController::class, 'markReviewed'])
+        ->name('admin.article-feedback.reviewed');
 });
 
 Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class, EnsureUserIsSuperAdmin::class])

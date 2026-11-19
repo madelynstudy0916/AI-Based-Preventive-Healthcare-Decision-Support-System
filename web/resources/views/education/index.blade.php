@@ -4,28 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <x-page-title title="Health Education" />
-    <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; background: #f2f7f4; color: #18332d; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-        main { width: min(100% - 32px, 960px); margin: 0 auto; padding: 34px 0 64px; }
-        header, nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
-        nav { margin-bottom: 36px; }
-        a { color: #18704f; font-weight: 700; text-decoration: none; }
-        h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -.04em; }
-        h2 { margin: 0 0 8px; font-size: 1.2rem; }
-        h3 { margin: 0 0 6px; font-size: 1.05rem; }
-        p { line-height: 1.55; }
-        .eyebrow { color: #28745d; font-size: .76rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
-        .muted { color: #62766e; }
-        .article, .notice, .empty, .match-section { margin-top: 18px; border: 1px solid #dce9e2; border-radius: 15px; background: #fff; padding: 22px; }
-        .article p { margin: 8px 0; }
-        .matched-article { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e6eee9; }
-        .matched-article h3 { margin: 0 0 6px; font-size: 1.05rem; }
-        .matched-article p { margin: 6px 0; }
-        .notice { border-left: 4px solid #52846d; border-radius: 8px; background: #e9f3ed; color: #40564f; font-size: .9rem; }
-        @media (max-width: 600px) { main { padding-top: 24px; } .article, .notice, .empty, .match-section { padding: 17px; } }
-    </style>
     @include('layouts.partials.assets')
+    @vite('resources/css/education.css')
+    @vite('resources/css/article-feedback.css')
 </head>
 @php($isAdminPreview = request()->routeIs('admin.education.*'))
 <body class="carepulse-authenticated{{ $isAdminPreview ? ' carepulse-admin' : '' }}">
@@ -34,72 +15,103 @@
     @else
         <x-app-navigation />
     @endif
-<main>
 
-    <header>
-        <div>
-            <div class="eyebrow">Learn and explore</div>
-            <h1>Health education</h1>
-            <p class="muted">General information to support everyday learning about health.</p>
-        </div>
-    </header>
+    <main class="cp-education-page">
+        <header class="cp-education-intro">
+            <div>
+                <p class="cp-education-eyebrow">Learn and explore</p>
+                <h1>Health Education</h1>
+                <p>Explore educational articles to support your everyday health awareness.</p>
+            </div>
+        </header>
 
-    <aside class="notice">Articles are for general educational purposes only. They do not provide a diagnosis or personal medical treatment. For personal health questions, consult a qualified health professional.</aside>
+        <aside class="cp-education-disclaimer" aria-label="Health education disclaimer">
+            <span class="cp-disclaimer-icon" aria-hidden="true">i</span>
+            <p>Articles are for general educational purposes only. They do not provide a diagnosis or personal medical treatment. For personal health questions, consult a qualified health professional.</p>
+        </aside>
 
-    <section class="match-section" aria-labelledby="recommendations-heading">
-        <h2 id="recommendations-heading">Preference-matched education recommendations</h2>
-        <p class="muted">These knowledge-base cards are selected only from published education articles by category and your saved preference. A match is not a diagnosis or personalized medical advice, and the cards are not personal diet or exercise plans or treatment.</p>
-        <h3 id="diet-matches-heading">Diet education for your preference: {{ $foodPatternLabel }}</h3>
-        @forelse ($dietArticles as $article)
-            <article class="matched-article" data-matched-education-card="diet">
-                <h3><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h3>
-                <p class="muted">{{ $article->summary }}</p>
-                <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
-                <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>
-                @if ($article->target_preference === null)
-                    <p><strong>Why it matched:</strong> This published diet education article has no preference target, so it is general to all food-pattern preferences.</p>
-                @else
-                    <p><strong>Why it matched:</strong> Its {{ $article->targetPreferenceLabel() }} target matches your saved {{ $foodPatternLabel }} food-pattern preference.</p>
-                @endif
-                <p><strong>Source:</strong> Published diet education knowledge-base article “{{ $article->title }}”.</p>
-            </article>
-        @empty
-            <p class="muted">No published diet education article matches this preference yet. Recommendations will appear here when an administrator publishes matching general education content.</p>
-        @endforelse
+        <section class="cp-recommendations" aria-labelledby="recommendations-heading">
+            <div class="cp-education-section-heading">
+                <div>
+                    <p class="cp-education-eyebrow">Selected for your interests</p>
+                    <h2 id="recommendations-heading">Recommended Education</h2>
+                </div>
+                <p>Recommendations use configured article preference tags when available, with legacy category and target preferences retained for older articles. Dietary restriction tags do not currently drive matching.</p>
+            </div>
 
-        <h3 id="activity-matches-heading">Activity education for your preference: {{ $movementInterestLabel }}</h3>
-        @forelse ($activityArticles as $article)
-            <article class="matched-article" data-matched-education-card="activity">
-                <h3><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h3>
-                <p class="muted">{{ $article->summary }}</p>
-                <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
-                <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>
-                @if ($article->target_preference === null)
-                    <p><strong>Why it matched:</strong> This published activity education article has no preference target, so it is general to all activity preferences.</p>
-                @else
-                    <p><strong>Why it matched:</strong> Its {{ $article->targetPreferenceLabel() }} target matches your saved {{ $movementInterestLabel }} activity preference.</p>
-                @endif
-                <p><strong>Source:</strong> Published activity education knowledge-base article “{{ $article->title }}”.</p>
-            </article>
-        @empty
-            <p class="muted">No published activity education article matches this preference yet. Recommendations will appear here when an administrator publishes matching general education content.</p>
-        @endforelse
-    </section>
+            <div class="cp-recommendation-grid">
+                <section class="cp-recommendation-card" aria-labelledby="nutrition-heading">
+                    <header class="cp-recommendation-header">
+                        <div><span class="cp-category-icon" aria-hidden="true">N</span><div><h3 id="nutrition-heading">Nutrition Education</h3><p>Food pattern: <strong>{{ $foodPatternLabel }}</strong></p></div></div>
+                        <span class="cp-recommendation-count">{{ $dietArticles->count() }} {{ $dietArticles->count() === 1 ? 'article' : 'articles' }}</span>
+                    </header>
+                    @forelse ($dietArticles as $article)
+                        <article class="matched-article" data-matched-education-card="diet">
+                            <div class="cp-recommendation-copy">
+                                <h4><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h4>
+                                <p>{{ $article->summary }}</p>
+                                <div class="cp-education-card-meta">
+                                    <span>{{ $article->estimatedReadingMinutes() }} min read</span>
+                                    <x-article-rating :article="$article" />
+                                </div>
+                            </div>
+                            <a class="cp-text-link" href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">Read article <span aria-hidden="true">→</span></a>
+                        </article>
+                    @empty
+                        <div class="cp-recommendation-empty"><strong>No matching nutrition articles yet</strong><p>New articles will appear here when published for your saved food pattern.</p></div>
+                    @endforelse
+                </section>
 
-    <h2 style="margin-top: 30px;">All published education</h2>
-    @forelse ($articles as $article)
-        <article class="article">
-            <h2><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h2>
-            <p class="muted">{{ $article->summary }}</p>
-            <p class="muted">{{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'Education' }} · {{ $article->estimatedReadingMinutes() }} min read</p>
-            <p class="muted">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</p>
-        </article>
-    @empty
-        <p class="empty">There are no published education articles yet.</p>
-    @endforelse
+                <section class="cp-recommendation-card" aria-labelledby="activity-heading">
+                    <header class="cp-recommendation-header">
+                        <div><span class="cp-category-icon cp-category-icon-activity" aria-hidden="true">A</span><div><h3 id="activity-heading">Activity Education</h3><p>Activity interest: <strong>{{ $movementInterestLabel }}</strong></p></div></div>
+                        <span class="cp-recommendation-count">{{ $activityArticles->count() }} {{ $activityArticles->count() === 1 ? 'article' : 'articles' }}</span>
+                    </header>
+                    @forelse ($activityArticles as $article)
+                        <article class="matched-article" data-matched-education-card="activity">
+                            <div class="cp-recommendation-copy">
+                                <h4><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h4>
+                                <p>{{ $article->summary }}</p>
+                                <div class="cp-education-card-meta">
+                                    <span>{{ $article->estimatedReadingMinutes() }} min read</span>
+                                    <x-article-rating :article="$article" />
+                                </div>
+                            </div>
+                            <a class="cp-text-link" href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">Read article <span aria-hidden="true">→</span></a>
+                        </article>
+                    @empty
+                        <div class="cp-recommendation-empty"><strong>No matching activity articles yet</strong><p>New articles will appear here when published for your saved activity interest.</p></div>
+                    @endforelse
+                </section>
+            </div>
+        </section>
 
-    {{ $articles->links() }}
-</main>
-<x-footer />
+        <section class="cp-education-library" aria-labelledby="all-articles-heading">
+            <div class="cp-education-section-heading cp-library-heading">
+                <div><p class="cp-education-eyebrow">Browse the library</p><h2 id="all-articles-heading">All Published Articles</h2></div>
+                <p>{{ $articles->total() }} {{ $articles->total() === 1 ? 'article' : 'articles' }} available</p>
+            </div>
+            @forelse ($articles as $article)
+                @php($categoryLabel = match ($article->category) { 'diet' => 'Nutrition Education', 'activity' => 'Activity Education', default => 'General Education' })
+                <article class="cp-education-article-card">
+                    <div class="cp-education-article-content">
+                        <span class="cp-education-category">{{ $categoryLabel }}</span>
+                        <h3><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h3>
+                        <p class="cp-education-article-summary">{{ $article->summary }}</p>
+                        <div class="cp-education-article-meta">
+                            <span>{{ $article->estimatedReadingMinutes() }} min read</span>
+                            <span>Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time</span>
+                            <x-article-rating :article="$article" />
+                        </div>
+                    </div>
+                    <a class="cp-education-read-action" href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">Read Article <span aria-hidden="true">→</span></a>
+                </article>
+            @empty
+                <div class="cp-education-empty"><strong>No published articles yet</strong><p>Published health education articles will appear here.</p></div>
+            @endforelse
+            <nav class="cp-education-pagination" aria-label="Education articles pages">{{ $articles->links() }}</nav>
+        </section>
+    </main>
+    <x-footer />
 </body>
 </html>

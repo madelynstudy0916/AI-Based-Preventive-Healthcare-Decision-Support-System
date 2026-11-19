@@ -4,7 +4,9 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test:review": "node --test tests/js/article-review.test.js",
+        "test:admin-reply": "node --test tests/js/admin-article-feedback.test.js"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

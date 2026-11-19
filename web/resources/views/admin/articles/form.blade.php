@@ -94,9 +94,9 @@
                         @include('admin.articles.field-errors', ['field' => "article_preferences.$key", 'children' => true])
                     </fieldset>
                 @endforeach
-                <aside class="ae-note">These selections are relevance tags. The existing single-preference recommendation matcher does not yet consume them. New articles appear in All published education.</aside>
+                <aside class="ae-note">Published articles use configured preference tags for matching. Where an article has no tag for a preference group, its legacy category and target preference remain the fallback. Dietary restriction tags do not currently drive reader recommendations.</aside>
                 @if ($article?->category)
-                    <p class="ae-help">This record's existing {{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? $article->category }} classification and legacy preference target are retained separately for existing recommendations. New tags do not change that matching.</p>
+                    <p class="ae-help">This record's existing {{ \App\Models\EducationalArticle::CATEGORIES[$article->category] ?? $article->category }} classification and legacy preference target are retained. A configured tag takes precedence for its corresponding preference group; legacy fields remain the fallback where that group is not tagged.</p>
                 @endif
             </section>
             <section data-editor-section="2" aria-labelledby="article-references-heading">
