@@ -1,0 +1,48 @@
+/* These rules apply only to measurement guides, including when embedded in My Health. */
+dialog.measurement-guide-dialog {
+    position: fixed;
+    inset: 0;
+    width: min(47.5rem, calc(100% - 2rem));
+    max-width: calc(100% - 2rem);
+    max-height: min(88dvh, calc(100dvh - 2rem));
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--cp-border);
+    border-radius: 1rem;
+    background: var(--cp-surface);
+    color: var(--cp-text);
+    box-shadow: 0 1.5rem 4rem rgb(0 31 63 / 20%);
+}
+dialog.measurement-guide-dialog[open] { display: flex; flex-direction: column; animation: none; }
+dialog.measurement-guide-dialog::backdrop { background: rgb(0 31 63 / 48%); }
+.measurement-guide-dialog .measurement-guide-header { display: flex; flex: 0 0 auto; justify-content: space-between; align-items: center; gap: var(--cp-space-4); padding: var(--cp-space-4) var(--cp-space-6); border-bottom: 1px solid var(--cp-border); }
+.measurement-guide-dialog .measurement-guide-heading { display: flex; align-items: center; min-width: 0; gap: var(--cp-space-3); }
+.measurement-guide-dialog .measurement-guide-icon { display: grid; place-items: center; flex: 0 0 2.75rem; height: 2.75rem; border-radius: var(--cp-radius-control); background: var(--cp-surface-alt); color: var(--cp-primary); }
+.measurement-guide-dialog [hidden] { display: none !important; }
+.measurement-guide-dialog .measurement-guide-header h2 { margin: 0; font-size: 1.25rem !important; overflow-wrap: anywhere; }
+.measurement-guide-dialog .measurement-guide-close { display: grid; place-items: center; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem; padding: .5rem !important; border: 1px solid var(--cp-border) !important; background: var(--cp-surface) !important; color: var(--cp-muted) !important; }
+.measurement-guide-dialog .measurement-guide-close:hover { background: var(--cp-surface-hover) !important; color: var(--cp-text) !important; }
+.measurement-guide-dialog .measurement-guide-body { flex: 1 1 auto; min-height: 0; min-width: 0; padding: var(--cp-space-6); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.measurement-guide-dialog .measurement-guide-body:focus-visible { outline-offset: -4px !important; }
+.measurement-guide-dialog .measurement-guide-body section + section { margin-top: var(--cp-space-6); }
+.measurement-guide-dialog .measurement-guide-body h3 { margin: 0 0 var(--cp-space-3); font-size: 1rem !important; font-weight: 650; }
+.measurement-guide-dialog .measurement-guide-body p, .measurement-guide-dialog .measurement-guide-body li { max-width: none; margin: 0; font-size: .9375rem; line-height: 1.65; overflow-wrap: anywhere; }
+.measurement-guide-dialog .measurement-guide-equipment { padding: var(--cp-space-4); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); background: var(--cp-surface-alt); }
+.measurement-guide-dialog .measurement-guide-checklist { display: grid; gap: var(--cp-space-3); margin: 0; padding: 0; list-style: none; }
+.measurement-guide-dialog .measurement-guide-checklist li { display: flex; align-items: flex-start; gap: var(--cp-space-3); }
+.measurement-guide-dialog .measurement-guide-checklist .cp-icon { flex: 0 0 1.125rem; margin-top: .25rem; color: var(--cp-primary); }
+.measurement-guide-dialog .measurement-guide-steps { display: grid; gap: var(--cp-space-4); margin: 0; padding: 0; list-style: none; }
+.measurement-guide-dialog .measurement-guide-steps li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: var(--cp-space-3); align-items: start; }
+.measurement-guide-dialog .measurement-guide-step-number { display: grid; place-items: center; min-height: 1.75rem; border: 1px solid var(--cp-border); border-radius: 50%; background: var(--cp-surface-alt); color: var(--cp-text); font-size: .8125rem; font-weight: 650; }
+.measurement-guide-dialog .measurement-guide-recording { padding: var(--cp-space-4); border-left: .1875rem solid var(--cp-info); border-radius: var(--cp-radius-control); background: var(--cp-info-bg); }
+.measurement-guide-dialog .measurement-guide-important { padding-top: var(--cp-space-6); border-top: 1px solid var(--cp-border); color: var(--cp-muted); }
+.measurement-guide-dialog .measurement-guide-footer { display: flex; flex: 0 0 auto; justify-content: flex-end; padding: var(--cp-space-4) var(--cp-space-6); border-top: 1px solid var(--cp-border); background: var(--cp-surface); }
+@media (max-width: 600px) {
+    dialog.measurement-guide-dialog { width: calc(100% - 1.5rem); max-width: calc(100% - 1.5rem); max-height: min(88dvh, calc(100dvh - 1.5rem)); }
+    .measurement-guide-dialog .measurement-guide-header, .measurement-guide-dialog .measurement-guide-body, .measurement-guide-dialog .measurement-guide-footer { padding: var(--cp-space-4); }
+    .measurement-guide-dialog .measurement-guide-header { gap: var(--cp-space-2); }
+    .measurement-guide-dialog .measurement-guide-heading { gap: var(--cp-space-2); }
+    .measurement-guide-dialog .measurement-guide-header h2 { font-size: 1.125rem !important; }
+    .measurement-guide-dialog .measurement-guide-footer .button { width: 100%; }
+}

@@ -122,10 +122,10 @@ class HealthIndicatorTrendTest extends TestCase
 
         $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Latest Health Measurements')
+            ->assertSee('Latest health measurements')
             ->assertSee('View health trends')
-            ->assertSee('Assessment history and trends')
-            ->assertSee('No assessments were found in this date range.')
+            ->assertSee('Assessment history')
+            ->assertSee('Your assessment history starts here')
             ->assertDontSee('Legacy Pima scores over assessment dates')
             ->assertDontSee('Blood Glucose Trend')
             ->assertDontSee('View data table for Weight Trend');

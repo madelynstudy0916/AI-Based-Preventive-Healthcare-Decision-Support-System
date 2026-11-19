@@ -232,7 +232,7 @@ class HealthMeasurementTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Latest Health Measurements')
+            ->assertSee('Latest health measurements')
             ->assertSee('View health trends')
             ->assertSee('href="'.route('health-trends').'"', false)
             ->assertDontSee('Blood Glucose Trend')

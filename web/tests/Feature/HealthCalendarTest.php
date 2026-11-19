@@ -7,6 +7,7 @@ use App\Models\PredictionResult;
 use App\Models\User;
 use App\Support\DisplayTime;
 use Carbon\Carbon;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\UsesFreshInMemoryDatabase;
 use Tests\TestCase;
 
@@ -51,8 +52,8 @@ class HealthCalendarTest extends TestCase
             ->assertSee('Health check-in completed')
             ->assertSee('6.10 mmol/L')
             ->assertSee('6.80 mmol/L')
-            ->assertSee('11:30 PM MYT')
-            ->assertSee('11:50 PM MYT')
+            ->assertSee('11:30 pm MYT')
+            ->assertSee('11:50 pm MYT')
             ->assertSee('Edit')
             ->assertSee('Delete');
     }
@@ -64,7 +65,7 @@ class HealthCalendarTest extends TestCase
         $this->actingAs($user)
             ->get(route('my-health', ['month' => '2026-11', 'date' => '2026-11-09']))
             ->assertOk()
-            ->assertSee('No health measurements were recorded on this day.')
+            ->assertSee('No measurements recorded for this day.')
             ->assertDontSee('Missed')
             ->assertDontSee('Failed');
     }
@@ -149,7 +150,7 @@ class HealthCalendarTest extends TestCase
         $this->assertDatabaseCount('health_measurements', 1);
         $this->get(route('my-health', ['month' => '2026-11', 'date' => '2026-11-10']))
             ->assertSee('10 November 2026, no health measurements recorded')
-            ->assertSee('No health measurements were recorded on this day.');
+            ->assertSee('No measurements recorded for this day.');
         $this->get(route('my-health', ['month' => '2026-11', 'date' => '2026-11-11']))
             ->assertSee('Health check-in completed')
             ->assertSee('68.70 kg');
@@ -172,7 +173,7 @@ class HealthCalendarTest extends TestCase
         $this->get(route('my-health', ['month' => '2026-11']))
             ->assertSee('1 check-in day this month');
         $this->get(route('my-health', ['month' => '2026-11', 'date' => '2026-11-10']))
-            ->assertSee('No health measurements were recorded on this day.');
+            ->assertSee('No measurements recorded for this day.');
     }
 
     public function test_calendar_is_private_and_uses_the_user_theme_preference(): void
@@ -185,7 +186,7 @@ class HealthCalendarTest extends TestCase
             ->get(route('my-health', ['month' => '2026-11', 'date' => '2026-11-11']))
             ->assertOk()
             ->assertSee('data-theme="dark"', false)
-            ->assertSee('No health measurements were recorded on this day.')
+            ->assertSee('No measurements recorded for this day.')
             ->assertDontSee('6.80 mmol/L');
 
         $owner->update(['theme_preference' => 'light']);
@@ -240,7 +241,7 @@ class HealthCalendarTest extends TestCase
             ->get(route('my-health', ['date' => '2026-11-11']))
             ->assertSee('Your Health Tree is ready to grow.')
             ->assertSee('No reading recorded yet.')
-            ->assertSee('No health measurements were recorded on this day.', false)
+            ->assertSee('No measurements recorded for this day.', false)
             ->assertSee('+ Add Health Update')
             ->assertSee('How to record blood glucose')
             ->assertSee('How to measure blood pressure')
@@ -321,6 +322,145 @@ class HealthCalendarTest extends TestCase
         $this->actingAs($user)
             ->get(route('health-calendar', ['month' => '2026-11', 'date' => '2026-11-10']))
             ->assertRedirect(route('my-health', ['month' => '2026-11', 'date' => '2026-11-10']));
+    }
+
+    public function test_default_timeline_selects_today_in_malaysia_and_shows_only_its_records(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-10 16:10:00', 'UTC'));
+        $user = User::factory()->create();
+        $today = $this->measurement($user, 'heart_rate', '2026-11-11T00:05');
+        $yesterday = $this->measurement($user, 'weight', '2026-11-10T23:59');
+
+        $response = $this->actingAs($user)->get(route('my-health'))->assertOk()
+            ->assertSee('Measurements for 11 November 2026')
+            ->assertSee('Your tree grows with your recording activity. It does not represent your health status.')
+            ->assertViewHas('selectedDate', fn ($date) => $date->format('Y-m-d') === '2026-11-11')
+            ->assertViewHas('selectedMeasurements', fn ($records) => $records->modelKeys() === [$today->id]);
+
+        $this->assertStringNotContainsString('data-measurement-id="'.$yesterday->id.'"', $response->getContent());
+    }
+
+    public function test_latest_readings_keep_individual_measurement_times_and_skip_incomplete_pressure(): void
+    {
+        $user = User::factory()->create();
+        $oldGlucose = $this->measurement($user, 'blood_glucose', '2026-11-08T08:10', ['value_primary' => 5.9]);
+        $oldGlucose->update(['notes' => 'Edited later']);
+        $glucose = $this->measurement($user, 'blood_glucose', '2026-11-09T08:10', ['value_primary' => 0]);
+        $pressure = $this->measurement($user, 'blood_pressure', '2026-11-09T10:20', ['value_primary' => 121, 'value_secondary' => 78]);
+        $partial = $this->measurement($user, 'blood_pressure', '2026-11-11T10:20', ['value_primary' => 134, 'value_secondary' => null]);
+        $weight = $this->measurement($user, 'weight', '2026-11-10T11:30', ['value_primary' => 68.7]);
+        $pulse = $this->measurement($user, 'heart_rate', '2026-11-11T12:40', ['value_primary' => 74]);
+        $before = $partial->fresh()->getAttributes();
+
+        $response = $this->actingAs($user)->get(route('my-health'))->assertOk()
+            ->assertViewHas('latestMeasurements', fn ($latest) => $latest->map->id->all() === [
+                'blood_glucose' => $glucose->id, 'blood_pressure' => $pressure->id, 'weight' => $weight->id, 'heart_rate' => $pulse->id,
+            ]);
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        foreach ([
+            'blood_glucose' => ['0.00 mmol/L', 'Measured 9 Nov 2026, 8:10 am MYT'],
+            'blood_pressure' => ['121.00 / 78.00 mmHg', 'Measured 9 Nov 2026, 10:20 am MYT'],
+            'weight' => ['68.70 kg', 'Measured 10 Nov 2026, 11:30 am MYT'],
+            'heart_rate' => ['74.00 bpm', 'Measured 11 Nov 2026, 12:40 pm MYT'],
+        ] as $type => [$value, $time]) {
+            $card = $xpath->query('//article[@data-measurement-type="'.$type.'"]')->item(0);
+            $this->assertStringContainsString($value, $card->textContent);
+            $this->assertStringContainsString($time, $card->textContent);
+        }
+        $this->assertSame($before, $partial->fresh()->getAttributes());
+    }
+
+    public function test_timeline_includes_all_records_once_in_time_order_at_malaysia_day_boundaries(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $before = $this->measurement($user, 'weight', '2026-11-10T23:59');
+        $late = $this->measurement($user, 'weight', '2026-11-11T23:59', ['notes' => 'Evening reading']);
+        $early = $this->measurement($user, 'blood_pressure', '2026-11-11T00:00', ['value_primary' => 121, 'value_secondary' => 78, 'measurement_context' => 'resting']);
+        $sameTime = $this->measurement($user, 'heart_rate', '2026-11-11T00:00');
+        $after = $this->measurement($user, 'weight', '2026-11-12T00:00');
+        $foreign = $this->measurement($other, 'weight', '2026-11-11T01:00', ['notes' => 'Private other account']);
+
+        $response = $this->actingAs($user)->get(route('my-health', ['date' => '2026-11-11']))->assertOk()
+            ->assertSee('Evening reading')->assertSee('Resting')->assertDontSee('Private other account')
+            ->assertSee('href="'.route('health-measurements.edit', $early).'"', false)
+            ->assertSee('action="'.route('health-measurements.destroy', $early).'"', false)
+            ->assertViewHas('selectedMeasurements', fn ($records) => $records->modelKeys() === [$early->id, $sameTime->id, $late->id]);
+
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $events = (new \DOMXPath($document))->query('//ol[@class="measurement-timeline"]/li');
+        $this->assertSame([$early->id, $sameTime->id, $late->id], array_map(fn ($event) => (int) $event->getAttribute('data-measurement-id'), iterator_to_array($events)));
+        foreach ([$before, $after, $foreign] as $excluded) {
+            $this->assertStringNotContainsString('data-measurement-id="'.$excluded->id.'"', $response->getContent());
+        }
+        $this->preview('populated', $response->getContent());
+    }
+
+    public function test_top_entry_action_opens_existing_form_and_shows_any_backdated_prefill(): void
+    {
+        $user = User::factory()->create();
+        $url = route('my-health', ['month' => '2026-11', 'date' => '2026-11-10', 'add' => 1]);
+
+        $this->actingAs($user)->get(route('my-health', ['month' => '2026-11', 'date' => '2026-11-10']))->assertOk()
+            ->assertSee('href="'.e($url).'#add-update"', false);
+        $this->get($url)->assertOk()->assertViewHas('formOpen', true)
+            ->assertViewHas('datePrefill', '2026-11-10')
+            ->assertSee('Add record for this date: 10 November 2026.')
+            ->assertSee('Choose a measurement');
+        $this->get(route('my-health', ['date' => '2026-11-01', 'add' => 1]))->assertOk()
+            ->assertViewHas('datePrefill', null);
+    }
+
+    public function test_month_navigation_clamps_the_selected_day_and_refresh_keeps_the_selection(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('my-health', ['month' => '2027-01', 'date' => '2027-01-31']))->assertOk()
+            ->assertSee(route('my-health', ['month' => '2027-02', 'date' => '2027-02-28']));
+        $this->get(route('my-health', ['month' => '2027-02', 'date' => '2027-02-28']))->assertOk()
+            ->assertSee('Measurements for 28 February 2027')
+            ->assertViewHas('selectedDate', fn ($date) => $date->format('Y-m-d') === '2027-02-28');
+        $this->get(route('my-health', ['month' => '2026-10']))->assertOk()
+            ->assertSee('Measurements for 1 October 2026');
+    }
+
+    public function test_invalid_dates_are_rejected_and_a_date_outside_the_visible_month_is_not_used(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->getJson(route('my-health', ['date' => '2026-02-30']))->assertUnprocessable()->assertJsonValidationErrors('date');
+        $this->getJson(route('my-health', ['date' => ['2026-11-11']]))->assertUnprocessable()->assertJsonValidationErrors('date');
+        $this->getJson(route('my-health', ['month' => 'not-a-month']))->assertUnprocessable()->assertJsonValidationErrors('month');
+        $this->get(route('my-health', ['month' => '2026-10', 'date' => '2026-11-11']))->assertNotFound();
+    }
+
+    #[TestWith(['2026-11-10', '2026-11-11 12:00:00', 'Measured 10 Nov 2026', '8:00 am'])]
+    #[TestWith([null, '2026-11-10 12:00:00', 'Added 10 Nov 2026, 8:00 pm', 'Measured'])]
+    #[TestWith([null, null, 'Time not recorded', '11 Nov 2026'])]
+    public function test_timestamp_presentation_does_not_invent_a_measurement_time(?string $measuredAt, ?string $createdAt, string $expected, string $excluded): void
+    {
+        $measurement = new HealthMeasurement;
+        $measurement->setRawAttributes(['measured_at' => $measuredAt, 'created_at' => $createdAt, 'updated_at' => '2026-11-11 12:00:00'], true);
+
+        $this->blade('<x-my-health-measurement-time :measurement="$measurement" />', ['measurement' => $measurement])
+            ->assertSee($expected)->assertDontSee($excluded);
+    }
+
+    private function preview(string $name, string $html): void
+    {
+        if (getenv('CAREPULSE_UI_PREVIEW') !== '1') {
+            return;
+        }
+
+        $directory = storage_path('framework/testing/my-health-ui');
+        if (! is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+        file_put_contents($directory.'/'.$name.'.html', $html);
     }
 
     private function measurement(User $user, string $type, string $localDateTime, array $overrides = []): HealthMeasurement
