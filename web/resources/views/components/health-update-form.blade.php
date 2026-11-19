@@ -96,16 +96,6 @@
     .health-update-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem; }
     .health-update-actions .button { cursor: pointer; }
     .health-update-actions .secondary { border: 1px solid var(--cp-border); background: transparent; color: var(--cp-text) !important; }
-    .health-update-guide-dialog { width: min(42rem, calc(100% - 1rem)); max-height: min(85dvh, 48rem); padding: 0; }
-    .health-update-guide-content { padding: clamp(1rem, 4vw, 1.5rem); }
-    .health-update-guide-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-    .health-update-guide-header h2 { margin: .2rem 0 1rem; }
-    .health-update-guide-header button { flex: 0 0 auto; }
-    [data-measurement-guide-content] section { margin-top: 1rem; }
-    [data-measurement-guide-content] h3 { margin: 0 0 .3rem; font-size: 1rem; }
-    [data-measurement-guide-content] p, [data-measurement-guide-content] ul, [data-measurement-guide-content] ol { margin: .25rem 0 0; line-height: 1.55; }
-    [data-measurement-guide-content] ul, [data-measurement-guide-content] ol { padding-left: 1.4rem; }
-    .measurement-guide-important, .health-update-guide-important { border-top: 1px solid var(--cp-border); padding-top: .8rem; color: var(--cp-muted); }
     .health-update-form-grid :focus-visible, .health-update-actions :focus-visible, .health-update-selection :focus-visible { outline: 3px solid var(--cp-primary); outline-offset: 3px; }
     .bp-ocr-panel { display: grid; gap: .65rem; margin: 1rem 0; border: 1px solid var(--cp-border); border-radius: .65rem; padding: 1rem; background: var(--cp-surface); }
     .bp-ocr-panel h4, .bp-ocr-review h4 { margin: 0; color: var(--cp-text); }

@@ -110,7 +110,7 @@ class CdcLifestyleAssessmentTest extends TestCase
             ->assertSee('Not a clinical probability')->assertSee('cannot rule out diabetes')->assertSee('90 min/week')
             ->assertSee('1.64 times/day')->assertDontSee('Strongest upward contributions');
         $this->preview('result', $response->getContent());
-        $this->get(route('dashboard'))->assertOk()->assertSee('Latest CDC assessment')->assertSee('CDC Detailed Lifestyle Random Forest')->assertSee('1.64 times/day')
+        $this->get(route('dashboard'))->assertOk()->assertSee('Latest health assessment')->assertDontSee('CDC Detailed Lifestyle Random Forest')->assertSee('Fruit frequency (including pure juice)')->assertSee('1.64')
             ->assertViewHas('latestCdcAssessment', fn ($item) => $item->id === $saved->id)
             ->assertViewHas('historyRows', fn ($rows) => $rows->every(fn ($row) => $row['selected_probability'] === null));
         $recommendationService = app(PersonalisedRecommendationService::class);

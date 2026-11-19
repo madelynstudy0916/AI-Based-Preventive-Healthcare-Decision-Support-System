@@ -32,6 +32,8 @@ class MyHealthController extends Controller
 
         abort_if($selectedDate !== null && $selectedDate->format('Y-m') !== $month->format('Y-m'), 404);
 
+        $selectedDate ??= $month->format('Y-m') === $currentMonth->format('Y-m') ? $nowLocal->startOfDay() : $month;
+
         $user = $request->user();
         $monthMeasurements = $user->healthMeasurements()
             ->where('measured_at', '>=', DisplayTime::localDayStartUtc($month->format('Y-m-d')))
@@ -91,6 +93,8 @@ class MyHealthController extends Controller
             ->mapWithKeys(fn (string $type): array => [
                 $type => $user->healthMeasurements()
                     ->where('measurement_type', $type)
+                    ->whereNotNull('value_primary')
+                    ->when($type === 'blood_pressure', fn ($query) => $query->whereNotNull('value_secondary'))
                     ->orderByDesc('measured_at')
                     ->orderByDesc('id')
                     ->first(),

@@ -1,4 +1,7 @@
 @import 'tailwindcss';
+@import './dashboard.css';
+@import './my-health.css';
+@import './measurement-guidance.css';
 
 
 /* Page-specific views reuse CarePulse surfaces, controls and status tokens. */

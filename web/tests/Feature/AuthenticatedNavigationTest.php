@@ -113,9 +113,9 @@ class AuthenticatedNavigationTest extends TestCase
         }
         $destination = route('dashboard').'#assessment-history';
         $response->assertSee('href="'.$destination.'"', false)
-            ->assertSee('CDC score history')
-            ->assertSee('Assessment history and trends')
-            ->assertSee('No assessments were found in this date range.');
+            ->assertSee('Past assessment summaries')
+            ->assertSee('Assessment history')
+            ->assertSee('Your assessment history starts here');
 
         $document = new \DOMDocument;
         @$document->loadHTML($response->getContent());
@@ -123,7 +123,7 @@ class AuthenticatedNavigationTest extends TestCase
         $section = $xpath->query('//*[@id="assessment-history"]')->item(0);
         $this->assertNotNull($section);
         $this->assertSame('history-heading', $section->getAttribute('aria-labelledby'));
-        $this->assertSame('Assessment history and trends', trim($xpath->query('//*[@id="history-heading"]')->item(0)->textContent));
+        $this->assertSame('Assessment history', trim($xpath->query('//*[@id="history-heading"]')->item(0)->textContent));
 
         $this->actingAs(User::factory()->create())->get(route('health-trends'))->assertOk()
             ->assertSee('id="health-indicator-trends"', false);
