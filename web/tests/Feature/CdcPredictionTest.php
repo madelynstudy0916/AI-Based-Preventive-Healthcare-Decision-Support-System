@@ -214,7 +214,7 @@ class CdcPredictionTest extends TestCase
         $this->get(route('prediction.show', $second->id))->assertOk()->assertSee('0.6000 → 0.5000')->assertSee('Reported high blood pressure')->assertSee('legacy-pima-1');
         $this->get(route('prediction.show', $legacy->id))->assertOk()->assertSee('Legacy Pima')->assertSee('not stored');
         $this->get(route('health-records.index'))->assertOk()->assertSee('CDC Logistic Regression')->assertSee('Legacy Pima')->assertSee('legacy-pima-1');
-        $this->get(route('dashboard'))->assertOk()->assertSee('Latest CDC assessment')->assertSee('CDC Logistic Regression');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Latest health assessment')->assertDontSee('CDC Logistic Regression');
         $range = ['start_date' => now()->subDay()->toDateString(), 'end_date' => now()->addDay()->toDateString()];
         $this->get(route('health-reports.index', $range))
             ->assertOk()

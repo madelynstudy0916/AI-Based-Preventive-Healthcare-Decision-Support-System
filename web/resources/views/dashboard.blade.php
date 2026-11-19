@@ -1,208 +1,181 @@
-<!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ auth()->user()?->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE }}">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <x-page-title title="Dashboard" />
-    <style>
-        :root {
-            color-scheme: light;
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            color: #18332d;
-            background: #f2f7f4;
-        }
-        * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; }
-        main { width: min(100% - 32px, 1120px); margin: 0 auto; padding: 34px 0 64px; }
-        nav, .heading, .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; }
-        nav { margin-bottom: 36px; }
-        nav a, .button-link { color: #18704f; font-weight: 700; text-decoration: none; }
-        nav form { margin: 0; }
-        nav button { border: 0; padding: 8px 12px; background: transparent; color: #18704f; font: inherit; font-weight: 700; cursor: pointer; }
-        .eyebrow { color: #28745d; font-size: .76rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
-        h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -.04em; }
-        h2 { margin: 0; font-size: 1.18rem; letter-spacing: -.02em; }
-        p { line-height: 1.55; }
-        .muted { color: #62766e; }
-        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 24px; }
-        .card, .panel, .empty { border: 1px solid #dce9e2; border-radius: 15px; background: #fff; box-shadow: 0 10px 30px #194a350a; }
-        .card { padding: 18px; }
-        .card h2 { margin-bottom: 12px; color: #52685f; font-size: .9rem; letter-spacing: 0; }
-        .metric { font-size: 1.5rem; font-weight: 800; }
-        .unit { color: #71827b; font-size: .85rem; }
-        .panel { margin-top: 22px; padding: 22px; }
-        .panel-intro { margin: 7px 0 18px; color: #71827b; font-size: .9rem; }
-        .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-        .result { border: 1px solid #dce9e2; border-radius: 12px; padding: 15px; }
-        .result h3 { margin: 0 0 9px; font-size: .95rem; }
-        .result p { margin: 5px 0; }
-        .tag { display: inline-block; border: 1px solid #b8d8c9; border-radius: 999px; padding: 3px 9px; color: #285d49; font-size: .78rem; font-weight: 700; }
-        .filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0 18px; }
-        .filter label { display: grid; gap: 5px; color: #52685f; font-size: .82rem; font-weight: 700; }
-        .filter input { min-height: 39px; border: 1px solid #cbdad2; border-radius: 8px; padding: 0 9px; font: inherit; }
-        .filter button { min-height: 39px; border: 0; border-radius: 8px; padding: 0 15px; background: #18704f; color: white; font: inherit; font-weight: 700; cursor: pointer; }
-        .table-wrap { overflow-x: auto; }
-        table { width: 100%; min-width: 720px; border-collapse: collapse; text-align: left; }
-        th, td { border-bottom: 1px solid #e6eee9; padding: 11px 10px; vertical-align: top; white-space: nowrap; }
-        th { color: #52685f; font-size: .78rem; }
-        td { font-size: .87rem; }
-        .empty { margin-top: 22px; padding: 26px; }
-        .notice { margin-top: 18px; border-left: 4px solid #52846d; padding: 12px 15px; background: #e9f3ed; color: #40564f; font-size: .88rem; }
-        .health-measurements-overview { margin-top: 22px; padding: 18px; border: 1px solid var(--cp-border); border-radius: 15px; background: var(--cp-surface); color: var(--cp-text); }
-        .health-measurements-overview .cards { margin-top: 14px; }
-        .health-measurements-overview .card { border-color: var(--cp-border); background: var(--cp-surface); color: var(--cp-text); }
-        .health-measurements-overview .card h2, .health-measurements-overview .unit { color: var(--cp-muted); }
-        .error { color: #a33f3f; font-size: .82rem; }
-        @media (max-width: 600px) { main { padding-top: 24px; } .panel { padding: 16px; } }
-    </style>
-    @include('layouts.partials.assets')
-</head>
-<body class="carepulse-authenticated">
-    <x-app-navigation :unread-notification-count="$unreadNotificationCount" />
-<main>
-    @php
-        $cdcHistory = $history->filter(fn ($record) => $record->isCdc());
-        $latestCdcAssessmentIsVisible = $latestCdcAssessment
-            && $latestCdcAssessment->isCdc()
-            && $latestCdcAssessment->healthRecord
-            && $latestCdcAssessment->healthRecord->isCdc();
-    @endphp
-
-    <header class="heading">
+@extends('layouts.experience')
+@section('title', 'Dashboard')
+@section('authenticated-navigation', 'true')
+@section('navigation')
+    <x-app-navigation :unread-notification-count="$unreadNotificationCount" :plain-assessment-history="true" />
+@endsection
+@section('content')
+@php
+    $assessmentHistory = $history->filter(fn ($record) => $record->isCdc())->reverse()->values();
+    $latestAssessment = $latestCdcAssessment?->isCdc() && $latestCdcAssessment->healthRecord?->isCdc()
+        ? $latestCdcAssessment : null;
+    $assessmentRecord = $latestAssessment?->healthRecord ?? ($latestRecord?->isCdc() ? $latestRecord : null);
+    $assessmentDate = $latestAssessment?->assessment_date ?? $assessmentRecord?->measured_at ?? $assessmentRecord?->assessment_date;
+    $measurementIcons = ['blood_glucose' => 'droplet', 'blood_pressure' => 'pulse', 'weight' => 'scale', 'heart_rate' => 'heart'];
+    $measurementTones = ['blood_glucose' => 'tone-blue', 'blood_pressure' => 'tone-lavender', 'weight' => 'tone-teal', 'heart_rate' => 'tone-gold'];
+@endphp
+<div class="user-dashboard">
+    <header class="dashboard-welcome">
         <div>
-            <div class="eyebrow">Personal health overview</div>
+            <p class="eyebrow"><x-icon name="heart-pulse" size="18" /> Your health overview</p>
             <h1>Hello, {{ $user->name }}</h1>
-            <p class="muted">Your independent health measurements and CDC assessment history, saved to your account.</p>
+            <p>Your health information and recent assessments, in one place.</p>
         </div>
-        <a class="button-link" href="{{ route('prediction.create') }}">Enter a new assessment</a>
+        <div class="dashboard-welcome-actions">
+            <a class="button" href="{{ route('prediction.create') }}"><x-icon name="plus" size="18" /> Start a new assessment</a>
+            <a class="text-action" href="{{ route('health-trends') }}"><x-icon name="chart" size="18" /> View health trends</a>
+        </div>
     </header>
 
-    <section class="health-measurements-overview" aria-labelledby="dashboard-health-heading">
-        <div class="section-heading">
-            <h2 id="dashboard-health-heading">Latest Health Measurements</h2>
-            <a class="button-link" href="{{ route('health-trends') }}">View health trends</a>
+    <section class="dashboard-measurements" aria-labelledby="dashboard-health-heading">
+        <div class="dashboard-section-heading">
+            <div>
+                <h2 id="dashboard-health-heading">Latest health measurements</h2>
+                <p>Most recent entries, recorded separately from your assessments.</p>
+            </div>
+            <a class="text-action" href="{{ route('my-health', ['add' => 1]) }}#add-update"><x-icon name="plus" size="18" /> Add a health measurement</a>
         </div>
-        <div class="cards">
+        <div class="dashboard-measurement-grid">
             @foreach (\App\Models\HealthMeasurement::TYPES as $type)
-                @php
-                    $measurement = $latestHealthMeasurements[$type];
-                @endphp
-                <article class="card">
-                    <h2>{{ \App\Models\HealthMeasurement::LABELS[$type] }}</h2>
+                @php($measurement = $latestHealthMeasurements[$type])
+                <article class="dashboard-measurement">
+                    <div class="dashboard-measurement-heading">
+                        <span class="icon-tile {{ $measurementTones[$type] }}"><x-icon :name="$measurementIcons[$type]" size="22" /></span>
+                        <h3>{{ \App\Models\HealthMeasurement::LABELS[$type] }}</h3>
+                    </div>
                     @if ($measurement)
-                        <div class="metric">{{ $measurement->displayValue() }}</div>
-                        <div class="unit">{{ $measurement->unit }} · {{ \App\Support\DisplayTime::format($measurement->measured_at, 'j M Y, g:i A') }} MYT</div>
+                        <p class="dashboard-measurement-value">{{ $measurement->displayValue() }} <span>{{ $measurement->unit }}</span></p>
+                        <time datetime="{{ $measurement->measured_at->format('c') }}">{{ \App\Support\DisplayTime::format($measurement->measured_at, 'j M Y, g:i a') }} MYT</time>
                     @else
-                        <div class="unit">No measurement yet</div>
+                        <p class="dashboard-measurement-missing">No measurement recorded</p>
                     @endif
                 </article>
             @endforeach
         </div>
     </section>
 
-    <div id="latest-assessment-result"></div>
-    @if ($latestCdcAssessmentIsVisible)
-        <section class="panel" aria-labelledby="latest-cdc-heading"><h2 id="latest-cdc-heading">Latest CDC assessment</h2><x-assessment-summary :result="$latestCdcAssessment" /></section>
-    @endif
-    @if ($latestRecord && $latestRecord->isCdc())
-        <section aria-labelledby="latest-heading">
-            <div class="section-heading">
-                <h2 id="latest-heading">Latest CDC assessment measurements</h2>
-                <span class="muted">Measured {{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }} Malaysia time (UTC+08:00)</span>
+    <div class="dashboard-assessment-grid">
+        <section class="dashboard-panel dashboard-latest" id="latest-assessment-result" aria-labelledby="latest-assessment-heading">
+            <div class="dashboard-section-heading">
+                <div>
+                    <p class="eyebrow">Your latest check-in</p>
+                    <h2 id="latest-assessment-heading">Latest health assessment</h2>
+                </div>
+                <span class="icon-tile tone-teal"><x-icon name="assessment" size="24" /></span>
             </div>
-            <div class="cards">
-                <article class="card">
-                    <h2>Body mass index</h2>
-                    <div class="metric">{{ $latestRecord->bmi ?? 'Not recorded' }}</div>
-                    <div class="unit">kg/m²</div>
-                </article>
-            </div>
-        </section>
-
-        @php
-            $latestCdcResults = $latestRecord->predictionResults->filter(fn ($result) => $result->isCdc());
-        @endphp
-        <section class="panel" aria-labelledby="latest-results-heading">
-            <div class="section-heading">
-                <h2 id="latest-results-heading">Latest saved CDC prediction results</h2>
-                <span class="tag">Prototype estimates · not diagnoses</span>
-            </div>
-            <p class="panel-intro">Saved CDC classifications are experimental and are not comparable clinical measurements.</p>
-            @if ($latestCdcResults->isEmpty())
-                <p class="muted">No CDC result is available for the latest assessment.</p>
-            @else
-                <div class="results">
-                    @foreach ($latestCdcResults as $result)
-                        <article class="result">
-                            <x-assessment-summary :result="$result" />
-                        </article>
+            @if ($assessmentRecord)
+                <p class="dashboard-date">
+                    <x-icon name="clock" size="16" />
+                    <time datetime="{{ $assessmentDate->format('c') }}">{{ \App\Support\DisplayTime::format($assessmentDate, 'j M Y, g:i a') }} MYT</time>
+                </p>
+                <h3 class="dashboard-summary-heading">Assessment summary</h3>
+                <x-dashboard-assessment-summary :result="$latestAssessment" class="dashboard-summary" />
+                <div class="dashboard-inputs-heading">
+                    <h3>Measurements from your latest assessment</h3>
+                    <p>Saved with this assessment on {{ \App\Support\DisplayTime::format($assessmentDate, 'j M Y') }}.</p>
+                </div>
+                <dl class="dashboard-inputs">
+                    @foreach (\App\Support\DashboardAssessment::inputs($latestAssessment, $assessmentRecord->bmi) as $label => $input)
+                        <div>
+                            <dt>{{ $label }}</dt>
+                            <dd>{{ $input['value'] }}@if ($input['value'] !== 'Not recorded') <span>{{ $input['unit'] }}</span>@endif</dd>
+                        </div>
                     @endforeach
+                </dl>
+                @if ($latestAssessment)
+                    <a class="text-action dashboard-detail-link" href="{{ route('prediction.show', $latestAssessment->id) }}">View assessment and explanation <x-icon name="arrow" size="18" /></a>
+                @endif
+            @else
+                <div class="dashboard-empty-assessment">
+                    <span class="icon-tile tone-blue"><x-icon name="records" size="24" /></span>
+                    <h3>No saved assessments yet</h3>
+                    <p>Start an assessment using the button above. Your summary and recorded inputs will appear here.</p>
                 </div>
             @endif
         </section>
 
-        <div class="notice">
-            CDC assessments use versioned indicators from a US health survey and are not validated for Malaysia. Each result records its feature configuration. All outputs are experimental, not diagnoses or predictions of future disease onset.
-        </div>
-    @elseif (! $latestCdcAssessmentIsVisible)
-        <x-empty-state id="empty-heading" :title="$latestRecord ? 'No current CDC assessment' : 'No saved assessments yet'" description="Submit a health assessment to see your latest CDC result here.">
-            <a class="button-link" href="{{ route('prediction.create') }}">Start an assessment</a>
-        </x-empty-state>
-    @endif
+        <aside class="dashboard-panel dashboard-quick-actions" aria-labelledby="quick-actions-heading">
+            <p class="eyebrow">Keep everything together</p>
+            <h2 id="quick-actions-heading">Quick actions</h2>
+            <p>Find the details you need, whenever you need them.</p>
+            <ul>
+                <li>
+                    <a href="{{ route('dashboard') }}#assessment-history">
+                        <span class="icon-tile tone-blue"><x-icon name="clock" size="22" /></span>
+                        <span><strong>Assessment history</strong><small>Revisit your saved assessments</small></span>
+                        <x-icon name="arrow" size="18" />
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('health-reports.index') }}">
+                        <span class="icon-tile tone-teal"><x-icon name="document-download" size="22" /></span>
+                        <span><strong>Health reports</strong><small>Review or create a health summary</small></span>
+                        <x-icon name="arrow" size="18" />
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('my-health') }}">
+                        <span class="icon-tile tone-lavender"><x-icon name="records" size="22" /></span>
+                        <span><strong>My health records</strong><small>Manage your recorded measurements</small></span>
+                        <x-icon name="arrow" size="18" />
+                    </a>
+                </li>
+            </ul>
+        </aside>
+    </div>
 
-    <section class="panel" id="assessment-history" aria-labelledby="history-heading">
-        <div class="section-heading">
-            <h2 id="history-heading">Assessment history and trends</h2>
-            <span class="muted">{{ $cdcHistory->count() }} CDC assessment(s) in selected range</span>
+    <section class="dashboard-panel dashboard-history" id="assessment-history" aria-labelledby="history-heading">
+        <div class="dashboard-section-heading">
+            <div>
+                <h2 id="history-heading">Assessment history</h2>
+                <p>Review your previous assessments, with the most recent first.</p>
+            </div>
+            <span class="dashboard-history-count">{{ $assessmentHistory->count() }} {{ $assessmentHistory->count() === 1 ? 'assessment' : 'assessments' }} in this period</span>
         </div>
-        <p class="panel-intro">Saved CDC classifications are experimental and are not medical diagnoses.</p>
-        <form class="filter" method="GET" action="{{ route('dashboard') }}">
-            <label>
-                From date (Malaysia time)
-                <input type="date" name="start_date" value="{{ $filters['start_date'] ?? '' }}">
-                @error('start_date')<span class="error">{{ $message }}</span>@enderror
-            </label>
-            <label>
-                To date (Malaysia time)
-                <input type="date" name="end_date" value="{{ $filters['end_date'] ?? '' }}">
-                @error('end_date')<span class="error">{{ $message }}</span>@enderror
-            </label>
-            <button type="submit">Filter history</button>
-            <a class="button-link" href="{{ route('dashboard') }}">Clear</a>
+        <form class="dashboard-filter" method="GET" action="{{ route('dashboard') }}#assessment-history">
+            <div>
+                <label for="dashboard-start-date">From date</label>
+                <input id="dashboard-start-date" type="date" name="start_date" value="{{ $filters['start_date'] ?? '' }}" aria-describedby="dashboard-timezone @error('start_date') dashboard-start-error @enderror" @error('start_date') aria-invalid="true" @enderror>
+                @error('start_date')<span id="dashboard-start-error" class="dashboard-error" role="alert">{{ $message }}</span>@enderror
+            </div>
+            <div>
+                <label for="dashboard-end-date">To date</label>
+                <input id="dashboard-end-date" type="date" name="end_date" value="{{ $filters['end_date'] ?? '' }}" aria-describedby="dashboard-timezone @error('end_date') dashboard-end-error @enderror" @error('end_date') aria-invalid="true" @enderror>
+                @error('end_date')<span id="dashboard-end-error" class="dashboard-error" role="alert">{{ $message }}</span>@enderror
+            </div>
+            <div class="dashboard-filter-actions">
+                <button type="submit">Apply filters</button>
+                <a class="text-action" href="{{ route('dashboard') }}#assessment-history">Reset</a>
+            </div>
         </form>
-
-        @if ($cdcHistory->isEmpty())
-            <p class="empty">No assessments were found in this date range.</p>
+        <p id="dashboard-timezone" class="dashboard-timezone">Dates and times are shown in Malaysia time (MYT).</p>
+        @if ($assessmentHistory->isEmpty())
+            <div class="dashboard-history-empty">
+                <x-icon name="records" size="28" />
+                <h3>{{ empty($filters['start_date']) && empty($filters['end_date']) ? 'Your assessment history starts here' : 'No assessments in this period' }}</h3>
+                <p>{{ empty($filters['start_date']) && empty($filters['end_date']) ? 'Saved assessments will appear here after you complete one.' : 'Try a different date range or reset the filters to see all your assessments.' }}</p>
+            </div>
         @else
-            <div class="table-wrap" role="region" tabindex="0" aria-label="Scrollable assessment history table">
-                <table>
-                    <caption class="muted" style="text-align:left;padding:0 10px 10px">Chronological CDC assessment classifications and saved results</caption>
+            <div class="dashboard-table-wrap" role="region" tabindex="0" aria-label="Scrollable assessment history">
+                <table class="dashboard-table">
+                    <caption class="sr-only">Saved health assessment summaries, newest first</caption>
                     <thead>
-                    <tr>
-                        <th scope="col">Assessment date and time</th>
-                        <th scope="col">Classification</th>
-                        <th scope="col">Experimental score</th>
-                        <th scope="col">Saved result</th>
-                    </tr>
+                        <tr><th scope="col">Assessment date</th><th scope="col">Assessment summary</th><th scope="col">View details</th></tr>
                     </thead>
                     <tbody>
-                    @foreach ($cdcHistory as $record)
-                        @php
-                            $cdcResults = $record->predictionResults->filter(fn ($result) => $result->isCdc());
-                        @endphp
-                        @forelse ($cdcResults as $savedResult)
+                    @foreach ($assessmentHistory as $record)
+                        @php($savedResults = $record->predictionResults->filter(fn ($result) => $result->isCdc())->sortByDesc('id'))
+                        @forelse ($savedResults as $savedResult)
                             <tr>
-                                <th scope="row"><time datetime="{{ ($record->measured_at ?? $record->assessment_date)->format('c') }}">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i:s A') }} MYT</time></th>
-                                <td>{{ $savedResult->classificationLabel() }}</td>
-                                <td>{{ $savedResult->model_score !== null ? number_format($savedResult->model_score, 4) : 'Unavailable' }}</td>
-                                <td><a href="{{ route('prediction.show', $savedResult->id) }}">{{ $savedResult->modelLabel() }} · {{ $savedResult->model_version }}</a></td>
+                                <th scope="row"><time datetime="{{ ($record->measured_at ?? $record->assessment_date)->format('c') }}">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i a') }} MYT</time></th>
+                                <td><x-dashboard-assessment-summary :result="$savedResult" /></td>
+                                <td><a class="text-action" href="{{ route('prediction.show', $savedResult->id) }}" aria-label="View assessment from {{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i a') }} MYT">View details <x-icon name="arrow" size="16" /></a></td>
                             </tr>
                         @empty
                             <tr>
-                                <th scope="row"><time datetime="{{ ($record->measured_at ?? $record->assessment_date)->format('c') }}">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i:s A') }} MYT</time></th>
-                                <td>Unavailable</td>
-                                <td>Unavailable</td>
-                                <td>No saved CDC result</td>
+                                <th scope="row"><time datetime="{{ ($record->measured_at ?? $record->assessment_date)->format('c') }}">{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date, 'j M Y, g:i a') }} MYT</time></th>
+                                <td>No saved result is available for this assessment.</td>
+                                <td><span class="dashboard-muted">Details unavailable</span></td>
                             </tr>
                         @endforelse
                     @endforeach
@@ -211,7 +184,20 @@
             </div>
         @endif
     </section>
-</main>
-<x-footer />
-</body>
-</html>
+
+    <section class="dashboard-about" aria-label="Assessment limitations">
+        <p>
+            <x-icon name="shield" size="20" />
+            <span>This prototype provides health-awareness support, not a diagnosis. Discuss health concerns with a qualified healthcare professional.</span>
+        </p>
+        <details>
+            <summary>About this assessment</summary>
+            <div>
+                <p>Assessments compare your recorded answers with patterns in a United States health survey. The survey relies on self-reported information. Differences between populations and reporting may introduce bias; this prototype has not been clinically validated or calibrated for Malaysian users.</p>
+                <p>The survey separates reports of diabetes from other included statuses, including no diabetes, prediabetes or borderline diabetes, and diabetes reported only during pregnancy. A result in the other survey-status group does not exclude prediabetes or diabetes reported only during pregnancy. Unknown, refused and missing statuses are excluded. An assessment cannot confirm or rule out diabetes, or show your chance of developing it in the future. Results from different assessment methods are not evidence of improvement or worsening health.</p>
+                <a class="text-action" href="{{ route('public.ai') }}">Learn how assessments work <x-icon name="arrow" size="16" /></a>
+            </div>
+        </details>
+    </section>
+</div>
+@endsection

@@ -1,4 +1,4 @@
-@props(['unreadNotificationCount' => null, 'recentNotifications' => null])
+@props(['unreadNotificationCount' => null, 'recentNotifications' => null, 'plainAssessmentHistory' => false])
 @php
     $member = auth()->user();
     $unread = $unreadNotificationCount ?? $member->inAppNotifications()->whereNull('read_at')->count();
@@ -41,7 +41,7 @@
                 ['New assessment', 'Start a new health assessment', 'pulse', route('prediction.create')],
                 ['Latest assessment result', 'Review the latest record and available result', 'heart', route('dashboard').'#latest-assessment-result'],
                 ['Assessment history', 'Access previous assessments', 'clock', route('dashboard').'#assessment-history'],
-                ['CDC score history', 'Review dated CDC classifications and experimental scores', 'chart', route('dashboard').'#assessment-history'],
+                [$plainAssessmentHistory ? 'Past assessment summaries' : 'CDC score history', $plainAssessmentHistory ? 'Review saved assessment summaries by date' : 'Review dated CDC classifications and experimental scores', 'chart', route('dashboard').'#assessment-history'],
             ],
         ],
         'guidance' => [
