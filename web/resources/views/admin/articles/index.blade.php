@@ -4,33 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <x-page-title title="Manage Education Articles" />
-    <style>
-        * { box-sizing: border-box; }
-        body { margin: 0; background: #f2f7f4; color: #18332d; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
-        main { width: min(100% - 32px, 1040px); margin: 0 auto; padding: 34px 0 64px; }
-        nav, header, .article, .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
-        nav { margin-bottom: 36px; }
-        a { color: #18704f; font-weight: 700; text-decoration: none; }
-        h1 { margin: 8px 0; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -.04em; }
-        h2 { margin: 0; font-size: 1.12rem; }
-        p { line-height: 1.55; }
-        .eyebrow, .muted { color: #62766e; }
-        .eyebrow { color: #28745d; font-size: .76rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
-        .article, .empty { margin-top: 16px; border: 1px solid #dce9e2; border-radius: 14px; background: #fff; padding: 19px; }
-        .actions { justify-content: flex-start; }
-        button, .button { display: inline-block; border: 0; border-radius: 8px; padding: 9px 13px; background: #18704f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-        .secondary { background: #e9f3ed; color: #18704f; }
-        .danger { background: #f7eaea; color: #8b3838; }
-        .flash { margin-top: 16px; padding: 12px 15px; border-radius: 8px; background: #e9f3ed; color: #285d49; }
-        form { margin: 0; }
-        @media (max-width: 600px) { main { padding-top: 24px; } }
-    </style>
     @include('layouts.partials.assets')
 </head>
 <body class="carepulse-authenticated carepulse-admin">
     <x-admin-navigation />
-<main>
-    <header>
+<main class="education-article-list">
+    <header class="education-list-header">
         <div>
             <div class="eyebrow">Administrator tools</div>
             <h1>Education articles</h1>
@@ -43,35 +22,154 @@
         <div class="flash" role="status">{{ session('status') }}</div>
     @endif
 
-    @forelse ($articles as $article)
-        <article class="article">
-            <div>
-                <h2>{{ $article->title }}</h2>
-                <p class="muted">{{ implode(' / ', array_keys($article->preferenceLabels())) ?: (\App\Models\EducationalArticle::CATEGORIES[$article->category] ?? 'No relevance categories selected') }}</p>
-                <p class="muted">{{ $article->isPublished() ? 'Published ' . \App\Support\DisplayTime::format($article->published_at) . ' Malaysia time (UTC+08:00)' : 'Draft' }}</p>
+    @php($activeDateFilters = $filters['from'] !== '' || $filters['to'] !== '')
+    @php($hasActiveFilters = $filters['search'] !== '' || $filters['category'] !== '' || $filters['preference'] !== '' || $filters['status'] !== 'all' || $activeDateFilters)
+    <form class="article-filter-panel" method="GET" action="{{ route('admin.articles.index') }}" aria-label="Filter education articles">
+        <div class="article-filter-grid">
+            <div class="filter-field filter-search">
+                <label for="article-search">Search by article title</label>
+                <input id="article-search" name="search" type="search" maxlength="120" value="{{ $filters['search'] }}" placeholder="Enter title keywords">
             </div>
-            <div class="actions">
-                <a class="button secondary" href="{{ route('admin.articles.edit', $article) }}">Edit</a>
+            <div class="filter-field">
+                <label for="article-category">Main category</label>
+                <select id="article-category" name="category">
+                    <option value="">All categories</option>
+                    @foreach ($preferenceGroups as $key => $group)
+                        <option value="{{ $key }}" @selected($filters['category'] === $key)>{{ $group['label'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="filter-field filter-preference">
+                <label for="article-preference">Subcategory / preference value</label>
+                <select id="article-preference" name="preference">
+                    <option value="">All values</option>
+                    @foreach ($preferenceGroups as $groupKey => $group)
+                        <optgroup label="{{ $group['label'] }}">
+                            @foreach ($group['options'] as $value => $label)
+                                <option value="{{ $groupKey }}:{{ $value }}" @selected($filters['preference'] === ($groupKey.':'.$value))>{{ $label }}</option>
+                            @endforeach
+                        </optgroup>
+                    @endforeach
+                </select>
+            </div>
+            <div class="filter-field filter-status">
+                <label for="article-status">Publication status</label>
+                <select id="article-status" name="status">
+                    <option value="all" @selected($filters['status'] === 'all')>All statuses</option>
+                    <option value="draft" @selected($filters['status'] === 'draft')>Draft</option>
+                    <option value="published" @selected($filters['status'] === 'published')>Published</option>
+                </select>
+            </div>
+        </div>
+
+        <details class="advanced-article-filters" @if ($activeDateFilters || $errors->has('to')) open @endif>
+            <summary>
+                <span>Advanced filters</span>
+                @if ($activeDateFilters)<span class="filter-active-indicator">Date filters active</span>@endif
+            </summary>
+            <div class="advanced-filter-grid">
+                <div class="filter-field">
+                    <label for="article-date-basis">Date basis</label>
+                    <select id="article-date-basis" name="date_basis">
+                        <option value="created_at" @selected($filters['date_basis'] === 'created_at')>Created date (can find drafts)</option>
+                        <option value="updated_at" @selected($filters['date_basis'] === 'updated_at')>Last updated date (can find drafts)</option>
+                        <option value="published_at" @selected($filters['date_basis'] === 'published_at')>Published date (published only)</option>
+                    </select>
+                </div>
+                <div class="filter-field">
+                    <label for="article-date-from">From date (MYT)</label>
+                    <input id="article-date-from" name="from" type="date" value="{{ $filters['from'] }}">
+                </div>
+                <div class="filter-field">
+                    <label for="article-date-to">To date (MYT)</label>
+                    <input id="article-date-to" name="to" type="date" value="{{ $filters['to'] }}">
+                </div>
+            </div>
+            <p class="filter-note">Created and updated date filters can match drafts. Published-date filters require a publication timestamp. There is no separate draft-save date.</p>
+        </details>
+
+        @if ($errors->has('preference'))<p class="filter-error" role="alert">{{ $errors->first('preference') }}</p>@endif
+        @if ($errors->has('to'))<p class="filter-error" role="alert">{{ $errors->first('to') }}</p>@endif
+        <div class="article-filter-actions">
+            <button type="submit">Apply filters</button>
+            <a href="{{ route('admin.articles.index') }}">Clear filters</a>
+        </div>
+    </form>
+
+    <div class="article-results-toolbar" aria-live="polite">
+        <p class="result-count">
+            @if ($articles->total() > 0)
+                Showing {{ $articles->firstItem() }}–{{ $articles->lastItem() }} of {{ number_format($articles->total()) }} articles
+            @else
+                0 articles found
+            @endif
+        </p>
+        @if ($hasActiveFilters)<span class="active-filters-label">Filters applied</span>@endif
+    </div>
+
+    @forelse ($articles as $article)
+        @php($metadata = $article->listingPreferenceMetadata())
+        @php($mappingCategories = array_column($metadata['mappings'], 'category'))
+        @php($unmappedMainCategories = array_values(array_diff($metadata['main_categories'], $mappingCategories)))
+        <article class="article article-card">
+            <div class="article-card-content">
+                <div class="article-card-heading">
+                    <h2>{{ $article->title ?: 'Untitled article' }}</h2>
+                    <span class="publication-badge {{ $article->isPublished() ? 'is-published' : 'is-draft' }}">{{ $article->isPublished() ? 'Published' : 'Draft' }}</span>
+                </div>
+                <div class="article-classifications" aria-label="Article categories and preferences">
+                    @foreach ($unmappedMainCategories as $category)
+                        <span class="article-category-chip">{{ $category }}</span>
+                    @endforeach
+                    @foreach ($metadata['mappings'] as $mapping)
+                        @forelse ($mapping['values'] as $value)
+                            <span class="preference-mapping"><strong>{{ $mapping['category'] }}:</strong> {{ $value }}</span>
+                        @empty
+                            <span class="preference-mapping"><strong>{{ $mapping['category'] }}:</strong> No preference values recorded</span>
+                        @endforelse
+                    @endforeach
+                    @if ($metadata['main_categories'] === [])
+                        <span class="article-category-chip">No category mapping recorded</span>
+                    @endif
+                </div>
+                <div class="article-timestamps">
+                    @if ($article->created_at)<span><strong>Created</strong> <time datetime="{{ $article->created_at->toIso8601String() }}">{{ \App\Support\DisplayTime::format($article->created_at, 'j M Y, g:i A') }} MYT</time></span>@endif
+                    @if ($article->updated_at)<span><strong>Last updated</strong> <time datetime="{{ $article->updated_at->toIso8601String() }}">{{ \App\Support\DisplayTime::format($article->updated_at, 'j M Y, g:i A') }} MYT</time></span>@endif
+                    @if ($article->published_at)<span><strong>Published</strong> <time datetime="{{ $article->published_at->toIso8601String() }}">{{ \App\Support\DisplayTime::format($article->published_at, 'j M Y, g:i A') }} MYT</time></span>@endif
+                </div>
+            </div>
+            <div class="actions article-actions">
+                <a class="button secondary article-edit-action" href="{{ route('admin.articles.edit', ['article' => $article, ...$listingQuery]) }}">Edit</a>
                 @if ($article->isPublished())
-                    <form method="POST" action="{{ route('admin.articles.unpublish', $article) }}">
+                    <form method="POST" action="{{ route('admin.articles.unpublish', ['article' => $article, ...$listingQuery]) }}">
                         @csrf
                         @method('PATCH')
-                        <button class="danger" type="submit">Unpublish</button>
+                        <button class="danger article-unpublish-action" type="submit">Unpublish</button>
                     </form>
                 @else
-                    <form method="POST" action="{{ route('admin.articles.publish', $article) }}">
+                    <form method="POST" action="{{ route('admin.articles.publish', ['article' => $article, ...$listingQuery]) }}">
                         @csrf
                         @method('PATCH')
-                        <button type="submit">Publish</button>
+                        <button class="article-publish-action" type="submit">Publish</button>
                     </form>
                 @endif
             </div>
         </article>
     @empty
-        <p class="empty">No articles yet. Create an article to start the health education library.</p>
+        <section class="empty article-empty" aria-live="polite">
+            @if ($articles->total() === 0 && ! $hasActiveFilters)
+                <h2>No articles yet</h2>
+                <p>Create an article to start the health education library.</p>
+                <a class="button" href="{{ route('admin.articles.create') }}">Create article</a>
+            @else
+                <h2>No articles match these filters</h2>
+                <p>Try changing the search, category, status, or date range.</p>
+                <a class="button secondary" href="{{ route('admin.articles.index') }}">Clear filters</a>
+            @endif
+        </section>
     @endforelse
 
-    {{ $articles->links() }}
+    @if ($articles->hasPages())<div class="pagination-wrap">{{ $articles->links() }}</div>@endif
 </main>
 <x-footer />
 </body>

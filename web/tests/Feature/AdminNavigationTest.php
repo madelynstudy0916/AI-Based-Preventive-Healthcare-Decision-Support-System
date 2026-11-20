@@ -54,7 +54,8 @@ class AdminNavigationTest extends TestCase
                 ->assertSee('Sign out of CarePulse?')
                 ->assertSee('You will need to sign in again to access your account.')
                 ->assertSee('data-logout-dialog', false)
-                ->assertDontSee('cp-account');
+                ->assertSee('aria-label="Open account menu"', false)
+                ->assertSee(route('admin.profile.settings'), false);
 
             $dom = new DOMDocument;
             $dom->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
@@ -82,7 +83,7 @@ class AdminNavigationTest extends TestCase
             ->assertDontSee(route('admin.admins.index'), false);
 
         $normalAdminButtons = $this->topLevelNavigationButtons($normalAdminNavigation);
-        $this->assertSame(['Account Management', 'About CarePulse', 'Education Management'], $normalAdminButtons);
+        $this->assertSame(['Account Management', 'Education Management', 'About CarePulse'], $normalAdminButtons);
         $this->assertTopLevelItemIsActive($normalAdminNavigation, 'Account Management');
         $this->assertSubmenuIsActive($normalAdminNavigation, route('admin.users.index'));
 
@@ -95,7 +96,7 @@ class AdminNavigationTest extends TestCase
             ->assertSee(route('admin.users.index'), false)
             ->assertSee(route('admin.admins.index'), false);
         $this->assertSame(
-            ['Account Management', 'About CarePulse', 'Education Management'],
+            ['Account Management', 'Education Management', 'About CarePulse'],
             $this->topLevelNavigationButtons($superAdminUsersNavigation),
         );
         $this->assertTopLevelItemIsActive($superAdminUsersNavigation, 'Account Management');

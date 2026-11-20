@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Services\AdminDashboardData;
+use App\Support\DisplayTime;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -28,5 +31,28 @@ class AdminDashboardController extends Controller
         }
 
         return view('admin.dashboard', [...$data->overview(), 'activity' => $activity]);
+    }
+
+    public function report(Request $request, AdminDashboardData $data)
+    {
+        $validated = $request->validate([
+            'period' => ['required', 'string', Rule::in(array_keys(AdminDashboardData::PERIODS))],
+        ]);
+        $activity = $data->activity($validated['period']);
+        $dashboard = $data->overview();
+        $generatedAt = Carbon::now(config('app.display_timezone'));
+        $periodLabels = ['today' => 'Today', '7d' => 'Last 7 Days', '30d' => 'Last 30 Days'];
+
+        return Pdf::loadView('admin.dashboard-report', [
+            'overview' => array_intersect_key($dashboard, array_flip([
+                'totalUsers', 'newUsersToday', 'totalArticles', 'publishedArticles', 'draftArticles',
+                'publishedToday', 'engagedUsers', 'categories',
+            ])),
+            'activity' => $activity,
+            'periodLabel' => $periodLabels[$activity['period']],
+            'startDate' => Carbon::parse($activity['start_date'], config('app.display_timezone'))->format('j F Y'),
+            'endDate' => Carbon::parse($activity['end_date'], config('app.display_timezone'))->format('j F Y'),
+            'generatedAtLabel' => DisplayTime::format($generatedAt, 'j F Y, g:i A').' MYT',
+        ])->download('carepulse-admin-report-'.$activity['period'].'-'.$activity['start_date'].'-to-'.$activity['end_date'].'.pdf');
     }
 }

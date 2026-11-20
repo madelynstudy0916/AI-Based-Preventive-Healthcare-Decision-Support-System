@@ -11,6 +11,19 @@
                 ['User Management', 'Search and review basic registered user details', 'users', route('admin.users.index'), request()->routeIs('admin.users.*')],
             ],
         ],
+        'education' => [
+            'title' => 'Education Management',
+            'description' => 'Manage educational content and review the published experience.',
+            'tag' => 'CONTENT MANAGEMENT',
+            'headline' => 'Keep health education clear and well organised.',
+            'small' => 'Manage article content and preview the published experience from the admin side.',
+            'active' => request()->routeIs('admin.articles.*', 'admin.education.*', 'admin.article-feedback.*'),
+            'items' => [
+                ['Education articles', 'Create, edit and organise health education articles', 'records', route('admin.articles.index'), request()->routeIs('admin.articles.*')],
+                ['Article Feedback', 'Review article ratings and written feedback', 'records', route('admin.article-feedback.index'), request()->routeIs('admin.article-feedback.*')],
+                ['View education', 'Preview published education content', 'book', route('admin.education.index'), request()->routeIs('admin.education.*')],
+            ],
+        ],
         'about' => [
             'title' => 'About CarePulse',
             'description' => 'Explore the research and people behind the project.',
@@ -25,20 +38,10 @@
                 ['About Developers', 'Yap Ern Tong & Lee Wei Quan', 'shield', route('admin.about-developers'), request()->routeIs('admin.about-developers')],
             ],
         ],
-        'education' => [
-            'title' => 'Education Management',
-            'description' => 'Manage educational content and review the published experience.',
-            'tag' => 'CONTENT MANAGEMENT',
-            'headline' => 'Keep health education clear and well organised.',
-            'small' => 'Manage article content and preview the published experience from the admin side.',
-            'active' => request()->routeIs('admin.articles.*', 'admin.education.*', 'admin.article-feedback.*'),
-            'items' => [
-                ['Education articles', 'Create, edit and organise health education articles', 'records', route('admin.articles.index'), request()->routeIs('admin.articles.*')],
-                ['Article Feedback', 'Review article ratings and written feedback', 'records', route('admin.article-feedback.index'), request()->routeIs('admin.article-feedback.*')],
-                ['View education', 'Preview published education content', 'book', route('admin.education.index'), request()->routeIs('admin.education.*')],
-            ],
-        ],
     ];
+    $admin = auth()->user();
+    $adminInitials = \Illuminate\Support\Str::of($admin?->name ?? 'Admin')->squish()->explode(' ')
+        ->take(2)->map(fn ($part) => \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($part, 0, 1)))->implode('');
     if (auth()->user()?->isSuperAdmin()) {
         $groups['accounts']['items'][] = ['Admin Management', 'View and manage administrator accounts', 'shield', route('admin.admins.index'), request()->routeIs('admin.admins.*')];
     }
@@ -62,6 +65,9 @@
             <div class="header-actions">
                 <button type="button" class="cp-icon-button cp-mobile-toggle" data-cp-panel="cp-admin-mobile-nav" aria-label="Toggle admin navigation" aria-expanded="false" aria-controls="cp-admin-mobile-nav">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6H20 M4 12H20 M4 18H20" /></svg>
+                </button>
+                <button type="button" class="cp-avatar-button" data-cp-panel="cp-admin-account" aria-label="Open account menu" aria-expanded="false" aria-controls="cp-admin-account">
+                    <span class="cp-avatar" aria-hidden="true">{{ $adminInitials }}</span><span class="cp-chevron" aria-hidden="true">⌄</span>
                 </button>
                 <form method="POST" action="{{ route('logout') }}" data-confirm-logout>
                     @csrf
@@ -106,6 +112,15 @@
             </aside>
         </section>
     @endforeach
+
+    <section class="cp-popover" id="cp-admin-account" data-cp-surface hidden aria-labelledby="cp-admin-account-title">
+        <div class="cp-popover-row cp-account-summary">
+            <span class="cp-avatar" aria-hidden="true">{{ $adminInitials }}</span>
+            <span class="cp-account-copy"><strong id="cp-admin-account-title">{{ $admin?->name }}</strong><span class="cp-notification-text">{{ $admin?->email }}</span></span>
+        </div>
+        <div class="cp-popover-divider"></div>
+        <a class="cp-popover-row" href="{{ route('admin.profile.settings') }}">Admin profile</a>
+    </section>
 
     <nav class="cp-mobile-nav" id="cp-admin-mobile-nav" data-cp-surface hidden aria-label="Mobile administration navigation">
         <div class="cp-mobile-group"><a class="cp-mobile-heading" href="{{ route('admin.dashboard') }}" @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif>Admin Dashboard</a></div>

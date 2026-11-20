@@ -58,6 +58,52 @@ class EducationalArticle extends Model
         return $labels;
     }
 
+    /** @return array{main_categories: list<string>, mappings: list<array{category: string, values: list<string>}>} */
+    public function listingPreferenceMetadata(): array
+    {
+        $preferences = is_array($this->article_preferences) ? $this->article_preferences : [];
+        $groups = self::preferenceGroups();
+        $mainCategories = [];
+        $mappings = [];
+
+        foreach ($groups as $key => $group) {
+            if (! array_key_exists($key, $preferences) || ! is_array($preferences[$key])) {
+                continue;
+            }
+
+            $mainCategories[] = $group['label'];
+            $selected = array_filter($preferences[$key], fn ($value): bool => is_string($value));
+            $values = array_intersect_key($group['options'], array_flip($selected));
+            $mappings[] = ['category' => $group['label'], 'values' => array_values($values)];
+        }
+
+        $legacyGroup = match ($this->category) {
+            'activity' => 'movement_interest',
+            'diet' => 'food_pattern',
+            default => null,
+        };
+
+        // A configured new preference group takes precedence over its legacy fallback.
+        if (isset(self::CATEGORIES[$this->category]) && ($legacyGroup === null || ! array_key_exists($legacyGroup, $preferences))) {
+            $mainCategories[] = self::CATEGORIES[$this->category];
+            $options = self::preferenceOptionsForCategory($this->category);
+            $target = $this->target_preference;
+            if ($target === null) {
+                $values = ['All preferences'];
+            } elseif (is_string($target) && isset($options[$target])) {
+                $values = [$options[$target]];
+            } else {
+                $values = [];
+            }
+            $mappings[] = ['category' => $legacyGroup === null ? self::CATEGORIES[$this->category] : $groups[$legacyGroup]['label'], 'values' => $values];
+        }
+
+        return [
+            'main_categories' => array_values(array_unique($mainCategories)),
+            'mappings' => $mappings,
+        ];
+    }
+
     protected $fillable = [
         'title',
         'summary',

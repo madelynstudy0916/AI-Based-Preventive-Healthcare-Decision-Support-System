@@ -7,6 +7,7 @@ export const initializeGlobalSubmissionProtection = (documentRef, {
         if (event.defaultPrevented) return;
         const form = event.target;
         if (!(form instanceof HTMLFormElementClass) || form.method.toLowerCase() === 'dialog') return;
+        if (form.matches('[data-async-submit]')) return;
         if (form.matches('[data-confirm-logout]') && form.dataset.logoutConfirmed !== 'true') return;
         if (form.matches('[data-confirm-action]') && form.dataset.confirmed !== 'true') return;
 

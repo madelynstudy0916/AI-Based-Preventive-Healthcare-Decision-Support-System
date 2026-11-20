@@ -15,7 +15,7 @@
         <p class="flash" role="status">{{ session('status') }}</p>
     @endif
     <p class="ae-note">{{ $article->isPublished() ? 'This article is published. Saving a draft hides it from readers until you publish again.' : 'This article is a draft. Saving changes does not publish it.' }}</p>
-    @include('admin.articles.form', ['action' => route('admin.articles.update', $article), 'method' => 'PUT'])
+    @include('admin.articles.form', ['action' => route('admin.articles.update', ['article' => $article, ...$listingQuery]), 'method' => 'PUT'])
 </main>
 <x-footer />
 </body>

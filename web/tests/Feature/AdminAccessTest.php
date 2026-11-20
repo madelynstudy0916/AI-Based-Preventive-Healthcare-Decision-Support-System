@@ -19,7 +19,7 @@ class AdminAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Admin Dashboard')
             ->assertSee('Monitor user activity, educational content and platform performance.')
-            ->assertDontSee($admin->email);
+            ->assertSee($admin->email);
 
         $this->get(route('admin.model-evaluation'))
             ->assertOk()
