@@ -70,7 +70,7 @@ class AdminDashboardTest extends TestCase
             ->assertViewHas('totalUsers', 4)->assertViewHas('newUsersToday', 2)
             ->assertViewHas('totalArticles', 5)->assertViewHas('publishedArticles', 4)
             ->assertViewHas('draftArticles', 1)->assertViewHas('publishedToday', 2)
-            ->assertSee('Thursday, 5 November 2026')->assertDontSee($admin->email)
+            ->assertSee('Thursday, 5 November 2026')->assertSee($admin->email)
             ->assertSee(route('admin.articles.create'))->assertSee('Coming Soon');
         Http::assertNothingSent();
     }

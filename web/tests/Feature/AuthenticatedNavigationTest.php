@@ -100,7 +100,9 @@ class AuthenticatedNavigationTest extends TestCase
         }
         $admin = User::factory()->create(['role' => 'admin']);
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
-            ->assertSee('cp-admin-navigation')->assertDontSee('cp-account');
+            ->assertSee('cp-admin-navigation')
+            ->assertSee('id="cp-admin-account"', false)
+            ->assertDontSee('id="cp-account"', false);
         $this->actingAs(User::factory()->create())->get('/')->assertOk()
             ->assertDontSee('data-carepulse-navigation', false);
     }

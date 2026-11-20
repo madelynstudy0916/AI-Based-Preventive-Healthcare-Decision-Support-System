@@ -47,6 +47,8 @@ if (dashboard) {
         const request = new AbortController();
         pending = request;
         const timeout = window.setTimeout(() => request.abort(), 10000);
+        const reportButton = dashboard.querySelector('[data-report-button]');
+        if (reportButton) reportButton.disabled = true;
         const url = new URL(dashboard.dataset.endpoint, window.location.origin);
         url.searchParams.set('period', period);
         dashboard.querySelectorAll('[data-async-region]').forEach((region) => region.setAttribute('aria-busy', 'true'));
@@ -70,6 +72,8 @@ if (dashboard) {
                 assessments.animate([{ opacity: .4, transform: 'translateY(3px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 220 });
             }
             form.querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', String(button.value === data.period)));
+            const reportPeriod = dashboard.querySelector('[data-report-period]');
+            if (reportPeriod) reportPeriod.value = data.period;
             const currentUrl = new URL(window.location.href);
             currentUrl.searchParams.set('period', data.period);
             window.history.replaceState(window.history.state, '', currentUrl);
@@ -82,10 +86,63 @@ if (dashboard) {
             window.clearTimeout(timeout);
             if (pending === request) {
                 dashboard.querySelectorAll('[data-async-region]').forEach((region) => region.removeAttribute('aria-busy'));
+                if (reportButton) reportButton.disabled = false;
                 pending = null;
             }
         }
     }, true);
+
+    const reportForm = dashboard.querySelector('[data-report-form]');
+    const reportButton = reportForm?.querySelector('[data-report-button]');
+    const reportPeriod = reportForm?.querySelector('[data-report-period]');
+    if (reportForm && reportButton && reportPeriod) {
+        document.addEventListener('submit', async (event) => {
+            if (event.target !== reportForm) return;
+            event.preventDefault();
+            const period = reportPeriod.value;
+            if (!['today', '7d', '30d'].includes(period)) {
+                status.textContent = 'Choose a reporting period before generating the report.';
+                status.classList.add('admin-load-error');
+                return;
+            }
+
+            reportButton.disabled = true;
+            reportButton.setAttribute('aria-busy', 'true');
+            status.textContent = 'Generating the selected-period PDF report…';
+            status.classList.remove('admin-load-error');
+            const controller = new AbortController();
+            const timeout = window.setTimeout(() => controller.abort(), 60000);
+            try {
+                const url = new URL(reportForm.action, window.location.origin);
+                url.searchParams.set('period', period);
+                const response = await fetch(url, {
+                    headers: { Accept: 'application/pdf' },
+                    credentials: 'same-origin',
+                    signal: controller.signal,
+                });
+                if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) {
+                    throw new Error('Report unavailable');
+                }
+                const blob = await response.blob();
+                const objectUrl = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = objectUrl;
+                link.download = `carepulse-admin-report-${period}.pdf`;
+                document.body.append(link);
+                link.click();
+                link.remove();
+                window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+                status.textContent = 'Your PDF report is ready and uses the selected reporting period.';
+            } catch {
+                status.textContent = 'Unable to generate the report. Your dashboard data is unchanged. Please try again.';
+                status.classList.add('admin-load-error');
+            } finally {
+                window.clearTimeout(timeout);
+                reportButton.disabled = false;
+                reportButton.removeAttribute('aria-busy');
+            }
+        });
+    }
 
     const hideTooltip = () => dashboard.querySelectorAll('[data-chart-tooltip]').forEach((tooltip) => { tooltip.hidden = true; });
     const showTooltip = (event) => {

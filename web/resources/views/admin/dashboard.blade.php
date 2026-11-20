@@ -15,7 +15,12 @@
             <div><p class="eyebrow admin-eyebrow"><span></span> Platform overview</p><h1>Admin Dashboard</h1><p>Monitor user activity, educational content and platform performance.</p></div>
             <div class="admin-heading-actions">
                 <span class="admin-date"><x-icon name="calendar" size="18" /> {{ $date }} <span class="sr-only">Malaysia time</span></span>
-                <a class="button admin-create" href="{{ route('admin.articles.create') }}"><x-icon name="plus" size="18" /> Create Article</a>
+                <div class="admin-heading-buttons">
+                    <a class="button admin-create" href="{{ route('admin.articles.create') }}"><x-icon name="plus" size="18" /> Create Article</a>
+                    @if (auth()->user()->isSuperAdmin())
+                        <a class="button-secondary admin-create-admin" href="{{ route('admin.admins.create') }}"><x-icon name="user-plus" size="18" /> Create Admin</a>
+                    @endif
+                </div>
             </div>
         </header>
         <section class="admin-stats" aria-label="Platform statistics">
@@ -40,6 +45,10 @@
                 @foreach (['today' => 'Today', '7d' => 'Last 7 Days', '30d' => 'Last 30 Days'] as $key => $label)
                     <button class="secondary" type="submit" name="period" value="{{ $key }}" aria-pressed="{{ $activity['period'] === $key ? 'true' : 'false' }}">{{ $label }}</button>
                 @endforeach
+            </form>
+            <form method="GET" action="{{ route('admin.dashboard.report') }}" class="admin-report-form" data-report-form data-async-submit>
+                <input type="hidden" name="period" value="{{ $activity['period'] }}" data-report-period>
+                <button class="button-secondary" type="submit" data-report-button><x-icon name="document-download" size="18" /> Generate report</button>
             </form>
         </div>
         <p class="admin-loading-message" data-period-status aria-live="polite"></p>

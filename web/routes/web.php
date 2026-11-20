@@ -171,6 +171,10 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
     Route::get('/profile/settings', [ProfileSettingsController::class, 'edit'])
         ->name('profile.settings.edit');
 
+    Route::patch('/profile/name', [ProfileSettingsController::class, 'updateName'])
+        ->middleware('throttle:5,1')
+        ->name('profile.name.update');
+
     Route::patch('/profile/theme', [ProfileSettingsController::class, 'updateTheme'])
         ->name('profile.theme.update');
 
@@ -213,9 +217,30 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
 Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(function () {
     Route::get('/admin', fn () => redirect()->route('admin.dashboard'));
 
+    Route::get('/admin/profile', [ProfileSettingsController::class, 'edit'])
+        ->name('admin.profile.settings');
+    Route::patch('/admin/profile/theme', [ProfileSettingsController::class, 'updateTheme'])
+        ->name('admin.profile.theme.update');
+    Route::patch('/admin/profile/name', [ProfileSettingsController::class, 'updateName'])
+        ->middleware('throttle:5,1')
+        ->name('admin.profile.name.update');
+    Route::post('/admin/profile/email/confirm-password', [ProfileSettingsController::class, 'confirmEmailPassword'])
+        ->middleware('throttle:5,1')
+        ->name('admin.profile.email.confirm-password');
+    Route::put('/admin/profile/email', [ProfileSettingsController::class, 'updateEmail'])
+        ->middleware('throttle:5,1')
+        ->name('admin.profile.email.update');
+    Route::put('/admin/profile/password', [ProfileSettingsController::class, 'updatePassword'])
+        ->middleware('throttle:5,1')
+        ->name('admin.profile.password.update');
+
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])
         ->middleware('cache.headers:private;no_store;max_age=0')
         ->name('admin.dashboard');
+
+    Route::get('/admin/dashboard/report', [AdminDashboardController::class, 'report'])
+        ->middleware('cache.headers:private;no_store;max_age=0')
+        ->name('admin.dashboard.report');
 
     Route::get('/admin/model-evaluation', [ModelEvaluationController::class, 'index'])
         ->name('admin.model-evaluation');

@@ -5,9 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\EducationalArticle;
 use App\Models\User;
 use App\Services\ArticleEditor;
+use App\Support\DisplayTime;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class EducationalArticleController extends Controller
@@ -73,9 +77,39 @@ class EducationalArticleController extends Controller
             ->exists();
     }
 
-    public function manage(): View
+    public function manage(Request $request): View
     {
-        return view('admin.articles.index', ['articles' => EducationalArticle::latest()->paginate(10)]);
+        $filters = $this->validatedListingFilters($request);
+        $articles = EducationalArticle::query()
+            ->when($filters['search'] !== '', fn (Builder $query) => $query->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($filters['search']).'%']))
+            ->when($filters['status'] === 'draft', fn (Builder $query) => $query->whereNull('published_at'))
+            ->when($filters['status'] === 'published', fn (Builder $query) => $query->whereNotNull('published_at'));
+
+        if ($filters['category'] !== '') {
+            $this->filterByPreferenceGroup($articles, $filters['category'], $filters['preference'] ?: null);
+        }
+
+        if ($filters['from'] !== '' || $filters['to'] !== '') {
+            $column = $filters['date_basis'];
+            if ($column === 'published_at') {
+                $articles->whereNotNull('published_at');
+            }
+            if ($filters['from'] !== '') {
+                $articles->where($column, '>=', DisplayTime::localDayStartUtc($filters['from']));
+            }
+            if ($filters['to'] !== '') {
+                $articles->where($column, '<', DisplayTime::localDayEndExclusiveUtc($filters['to']));
+            }
+        }
+
+        $queryFilters = $this->queryFilters($filters);
+
+        return view('admin.articles.index', [
+            'articles' => $articles->orderByDesc('created_at')->orderByDesc('id')->paginate(10)->appends($queryFilters),
+            'filters' => $filters,
+            'listingQuery' => $queryFilters,
+            'preferenceGroups' => EducationalArticle::preferenceGroups(),
+        ]);
     }
 
     public function create(): View
@@ -83,11 +117,12 @@ class EducationalArticleController extends Controller
         return view('admin.articles.create', ['preferenceGroups' => EducationalArticle::preferenceGroups()]);
     }
 
-    public function edit(EducationalArticle $article): View
+    public function edit(Request $request, EducationalArticle $article): View
     {
         return view('admin.articles.edit', [
             'article' => $article,
             'preferenceGroups' => EducationalArticle::preferenceGroups(),
+            'listingQuery' => $this->queryFilters($this->validatedListingFilters($request)),
         ]);
     }
 
@@ -103,6 +138,7 @@ class EducationalArticleController extends Controller
 
     private function save(Request $request, EducationalArticle $article, ArticleEditor $editor): RedirectResponse
     {
+        $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
         $publishing = $request->input('intent') === 'publish';
         $data = $editor->validate($request->all(), $publishing);
 
@@ -117,12 +153,13 @@ class EducationalArticleController extends Controller
         }
 
         return $publishing
-            ? redirect()->route('admin.articles.index')->with('status', 'Article published.')
-            : redirect()->route('admin.articles.edit', $article)->with('status', 'Draft saved. Choose Publish only when the article is ready.');
+            ? redirect()->route('admin.articles.index', $listingQuery)->with('status', 'Article published.')
+            : redirect()->route('admin.articles.edit', ['article' => $article, ...$listingQuery])->with('status', 'Draft saved. Choose Publish only when the article is ready.');
     }
 
     public function publish(Request $request, EducationalArticle $article, ArticleEditor $editor): RedirectResponse
     {
+        $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
         // The index action publishes saved content; the editor submits current inputs via store/update.
         $editor->rejectImages($request->all());
         $data = [
@@ -133,19 +170,113 @@ class EducationalArticleController extends Controller
         ];
         $validator = $editor->validator($data, true);
         if ($validator->fails()) {
-            return redirect()->route('admin.articles.edit', $article)->withErrors($validator);
+            return redirect()->route('admin.articles.edit', ['article' => $article, ...$listingQuery])->withErrors($validator);
         }
 
         $article->forceFill(['published_at' => now()])->save();
 
-        return redirect()->route('admin.articles.index')->with('status', 'Article published.');
+        return redirect()->route('admin.articles.index', $listingQuery)->with('status', 'Article published.');
     }
 
     public function unpublish(Request $request, EducationalArticle $article, ArticleEditor $editor): RedirectResponse
     {
+        $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
         $editor->rejectImages($request->all());
         $article->forceFill(['published_at' => null])->save();
 
-        return redirect()->route('admin.articles.index')->with('status', 'Article unpublished and hidden from readers.');
+        return redirect()->route('admin.articles.index', $listingQuery)->with('status', 'Article unpublished and hidden from readers.');
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedListingFilters(Request $request): array
+    {
+        $groups = EducationalArticle::preferenceGroups();
+        $validator = Validator::make($request->query(), [
+            'search' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'category' => ['sometimes', 'nullable', 'string', Rule::in(array_keys($groups))],
+            'preference' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'status' => ['sometimes', 'string', Rule::in(['all', 'draft', 'published'])],
+            'date_basis' => ['sometimes', 'string', Rule::in(['created_at', 'updated_at', 'published_at'])],
+            'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+        ]);
+        if ($validator->fails()) {
+            abort(422, $validator->errors()->first());
+        }
+        $validated = $validator->validated();
+
+        if (filled($validated['from'] ?? null) && filled($validated['to'] ?? null) && $validated['to'] < $validated['from']) {
+            abort(422, 'The end date must be on or after the start date.');
+        }
+
+        $category = $validated['category'] ?? '';
+        $preference = $validated['preference'] ?? '';
+        if ($preference !== '') {
+            [$preferenceGroup, $preferenceKey] = array_pad(explode(':', $preference, 2), 2, '');
+            if (
+                ! isset($groups[$preferenceGroup]['options'][$preferenceKey])
+                || ($category !== '' && $preferenceGroup !== $category)
+            ) {
+                abort(422, 'Choose a preference value that belongs to the selected main category.');
+            }
+            $category = $category === '' ? $preferenceGroup : $category;
+        }
+
+        return [
+            'search' => trim($validated['search'] ?? ''),
+            'category' => $category,
+            'preference' => $preference,
+            'status' => $validated['status'] ?? 'all',
+            'date_basis' => $validated['date_basis'] ?? 'updated_at',
+            'from' => $validated['from'] ?? '',
+            'to' => $validated['to'] ?? '',
+        ];
+    }
+
+    private function filterByPreferenceGroup(Builder $query, string $group, ?string $preference): void
+    {
+        $legacyCategory = match ($group) {
+            'movement_interest' => 'activity',
+            'food_pattern' => 'diet',
+            default => null,
+        };
+
+        if ($preference !== null && $legacyCategory !== null) {
+            $query->where(fn (Builder $builder) => $builder->forPreference($legacyCategory, substr($preference, strlen($group) + 1)));
+
+            return;
+        }
+
+        if ($preference !== null) {
+            $value = substr($preference, strlen($group) + 1);
+            $query->whereJsonContains('article_preferences->'.$group, $value);
+
+            return;
+        }
+
+        $query->where(function (Builder $builder) use ($group, $legacyCategory): void {
+            $builder->whereJsonContainsKey('article_preferences->'.$group);
+            if ($legacyCategory !== null) {
+                $builder->orWhere(function (Builder $legacy) use ($legacyCategory, $group): void {
+                    $legacy->where('category', $legacyCategory)
+                        ->where(fn (Builder $fallback) => $fallback->whereNull('article_preferences')
+                            ->orWhereJsonDoesntContainKey('article_preferences->'.$group));
+                });
+            }
+        });
+    }
+
+    /** @return array<string, string> */
+    private function queryFilters(array $filters): array
+    {
+        return array_filter([
+            'search' => $filters['search'],
+            'category' => $filters['category'],
+            'preference' => $filters['preference'],
+            'status' => $filters['status'] === 'all' ? '' : $filters['status'],
+            'date_basis' => $filters['date_basis'] === 'updated_at' ? '' : $filters['date_basis'],
+            'from' => $filters['from'],
+            'to' => $filters['to'],
+        ], fn (string $value): bool => $value !== '');
     }
 }

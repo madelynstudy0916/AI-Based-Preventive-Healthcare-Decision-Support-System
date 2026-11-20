@@ -41,6 +41,8 @@ class AdminDashboardData
         return [
             'period' => $period,
             'range' => $start->format('j M').' – '.$today->format('j M Y').' · MYT',
+            'start_date' => $start->toDateString(),
+            'end_date' => $today->toDateString(),
             'trend' => $trend,
             'registrations' => array_sum(array_column($trend, 'count')),
             'assessments' => $this->completedAssessments()

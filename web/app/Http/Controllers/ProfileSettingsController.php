@@ -29,7 +29,25 @@ class ProfileSettingsController extends Controller
         return view('profile.settings', [
             'user' => $request->user(),
             'emailChangeUnlocked' => $this->emailChangeIsConfirmed($request),
+            'adminProfile' => $request->routeIs('admin.profile.*'),
+            'profileRoutePrefix' => $request->routeIs('admin.profile.*') ? 'admin.profile.' : 'profile.',
+            'passwordRouteName' => $request->routeIs('admin.profile.*') ? 'admin.profile.password.update' : 'profile.settings.password.update',
         ]);
+    }
+
+    public function updateName(Request $request): RedirectResponse
+    {
+        $validated = $request->validateWithBag('nameUpdate', [
+            'current_password' => ['bail', 'required', 'string', 'current_password'],
+            'name' => ['required', 'string', 'max:255'],
+        ], [
+            'current_password.required' => 'Enter your current CarePulse password to change your name.',
+            'current_password.current_password' => 'Your current password is incorrect.',
+        ]);
+
+        $request->user()->forceFill(['name' => $validated['name']])->save();
+
+        return redirect()->route($this->settingsRoute($request))->with('status', 'Your name has been updated.');
     }
 
     public function updateTheme(Request $request): JsonResponse
@@ -78,7 +96,7 @@ class ProfileSettingsController extends Controller
         ]);
 
         return redirect()
-            ->route('profile.settings.edit')
+            ->route($this->settingsRoute($request))
             ->with(
                 'status',
                 'Password confirmed. You can now update your email address within five minutes.'
@@ -115,7 +133,7 @@ class ProfileSettingsController extends Controller
 
         if (Str::lower(trim($user->email)) === $validated['email']) {
             return redirect()
-                ->route('profile.settings.edit')
+                ->route($this->settingsRoute($request))
                 ->with('status', 'Your email address has not changed.');
         }
 
@@ -209,8 +227,13 @@ class ProfileSettingsController extends Controller
         ])->save();
 
         return redirect()
-            ->route('profile.settings.edit')
+            ->route($this->settingsRoute($request))
             ->with('status', 'Your password has been changed.');
+    }
+
+    private function settingsRoute(Request $request): string
+    {
+        return $request->routeIs('admin.profile.*') ? 'admin.profile.settings' : 'profile.settings.edit';
     }
 
     private function emailChangeIsConfirmed(Request $request): bool

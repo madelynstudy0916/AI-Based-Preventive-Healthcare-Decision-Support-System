@@ -3,16 +3,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <x-page-title title="Account Settings" />
+    <x-page-title :title="$adminProfile ? 'Admin Profile' : 'Account Settings'" />
     @include('layouts.partials.assets')
 </head>
 <body class="carepulse-authenticated">
-<x-app-navigation />
+@if ($adminProfile)<x-admin-navigation />@else<x-app-navigation />@endif
 
 <main class="profile-preferences profile-settings">
     <header class="page-header settings-page-header">
-        <div class="eyebrow">Account settings</div>
-        <h1>Account Settings</h1>
+        <div class="eyebrow">{{ $adminProfile ? 'Administrator profile' : 'Account settings' }}</div>
+        <h1>{{ $adminProfile ? 'Admin Profile' : 'Account Settings' }}</h1>
         <p>Manage your account information, email address, and sign-in security.</p>
     </header>
 
@@ -41,9 +41,24 @@
                     <dd>{{ $user->email }}</dd>
                 </div>
             </dl>
+            <form class="settings-form settings-name-form" method="POST" action="{{ route($profileRoutePrefix.'name.update') }}">
+                @csrf
+                @method('PATCH')
+                <div class="form-field">
+                    <label for="profile-name">Name</label>
+                    <input id="profile-name" name="name" type="text" value="{{ old('name', $user->name) }}" maxlength="255" required autocomplete="name" @if ($errors->getBag('nameUpdate')->has('name')) aria-invalid="true" @endif>
+                    @error('name', 'nameUpdate')<span class="field-error" role="alert">{{ $message }}</span>@enderror
+                </div>
+                <div class="form-field">
+                    <label for="profile-name-current-password">Current CarePulse password</label>
+                    <input id="profile-name-current-password" name="current_password" type="password" required autocomplete="current-password" @if ($errors->getBag('nameUpdate')->has('current_password')) aria-invalid="true" @endif>
+                    @error('current_password', 'nameUpdate')<span class="field-error" role="alert">{{ $message }}</span>@enderror
+                </div>
+                <button type="submit">Save name</button>
+            </form>
         </section>
 
-        <section class="settings-card panel" aria-labelledby="appearance-heading" data-theme-picker data-theme-update-url="{{ route('profile.theme.update') }}" data-current-theme="{{ $user->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE }}">
+        <section class="settings-card panel" aria-labelledby="appearance-heading" data-theme-picker data-theme-update-url="{{ route($profileRoutePrefix.'theme.update') }}" data-current-theme="{{ $user->theme_preference ?? \App\Models\User::DEFAULT_THEME_PREFERENCE }}">
             <div class="settings-card-header">
                 <div>
                     <div class="settings-card-eyebrow">Appearance</div>
@@ -103,7 +118,7 @@
                         <h3>Confirm your password</h3>
                         <p class="settings-step-description">This is the password you use to sign in to CarePulse, not your email account password.</p>
 
-                        <form class="settings-form" method="POST" action="{{ route('profile.email.confirm-password') }}">
+                        <form class="settings-form" method="POST" action="{{ route($profileRoutePrefix.'email.confirm-password') }}">
                             @csrf
 
                             <div class="form-field">
@@ -162,7 +177,7 @@
                             </p>
                         @endif
 
-                        <form class="settings-form" method="POST" action="{{ route('profile.email.update') }}">
+                        <form class="settings-form" method="POST" action="{{ route($profileRoutePrefix.'email.update') }}">
                             @csrf
                             @method('PUT')
 
@@ -202,7 +217,7 @@
             </div>
             <p class="settings-card-description">Choose a strong password you do not use elsewhere. Your current password is required to make this change.</p>
 
-            <form class="settings-form settings-password-form" method="POST" action="{{ route('profile.settings.password.update') }}">
+            <form class="settings-form settings-password-form" method="POST" action="{{ route($passwordRouteName) }}">
                 @csrf
                 @method('PUT')
 
