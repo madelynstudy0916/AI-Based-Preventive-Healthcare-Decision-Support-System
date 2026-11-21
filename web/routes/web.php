@@ -276,6 +276,7 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
         ->group(function () {
             Route::get('/', 'manage')->name('index');
             Route::get('/create', 'create')->name('create');
+            Route::post('/youtube-title', 'youtubeTitle')->middleware('throttle:30,1')->name('youtube-title');
             Route::post('/', 'store')->name('store');
             Route::get('/{article}/edit', 'edit')->name('edit');
             Route::put('/{article}', 'update')->name('update');

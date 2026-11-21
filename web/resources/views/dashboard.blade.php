@@ -2,7 +2,7 @@
 @section('title', 'Dashboard')
 @section('authenticated-navigation', 'true')
 @section('navigation')
-    <x-app-navigation :unread-notification-count="$unreadNotificationCount" :plain-assessment-history="true" />
+    <x-app-navigation :unread-notification-count="$unreadNotificationCount" />
 @endsection
 @section('content')
 @php

@@ -51,11 +51,13 @@
                 <h2 id="videos-heading">Related videos</h2>
                 @foreach ($article->youtube_urls ?? [] as $index => $url)
                     @php($videoId = $article->youtubeVideoId($url))
+                    @php($savedVideoTitle = is_array($article->youtube_titles) ? ($article->youtube_titles[$index] ?? null) : null)
+                    @php($videoTitle = is_string($savedVideoTitle) && filled($savedVideoTitle) ? trim($savedVideoTitle) : 'Related video '.($index + 1))
                     @if ($videoId)
-                        <button class="video-thumbnail" type="button" data-video-url="https://www.youtube-nocookie.com/embed/{{ $videoId }}" data-video-title="Related video {{ $index + 1 }} for {{ $article->title }}" aria-label="Play related video {{ $index + 1 }} for {{ $article->title }}" aria-haspopup="dialog" aria-controls="video-dialog">
-                            <img src="https://i.ytimg.com/vi/{{ $videoId }}/hqdefault.jpg" alt="YouTube thumbnail for related video {{ $index + 1 }}" loading="lazy">
+                        <button class="video-thumbnail" type="button" data-video-url="https://www.youtube-nocookie.com/embed/{{ $videoId }}" data-video-title="{{ $videoTitle }}" aria-label="Play {{ $videoTitle }}" aria-haspopup="dialog" aria-controls="video-dialog">
+                            <img src="https://i.ytimg.com/vi/{{ $videoId }}/hqdefault.jpg" alt="YouTube thumbnail for {{ $videoTitle }}" loading="lazy">
                             <span class="play-icon" aria-hidden="true">▶</span>
-                            <span class="video-label">Play video {{ $index + 1 }}</span>
+                            <span class="video-label">{{ $videoTitle }}</span>
                         </button>
                     @endif
                 @endforeach

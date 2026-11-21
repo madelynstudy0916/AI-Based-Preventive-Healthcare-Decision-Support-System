@@ -71,7 +71,11 @@ class AdminDashboardTest extends TestCase
             ->assertViewHas('totalArticles', 5)->assertViewHas('publishedArticles', 4)
             ->assertViewHas('draftArticles', 1)->assertViewHas('publishedToday', 2)
             ->assertSee('Thursday, 5 November 2026')->assertSee($admin->email)
-            ->assertSee(route('admin.articles.create'))->assertSee('Coming Soon');
+            ->assertSee(route('admin.articles.create'))->assertSee('View Article Feedback')
+            ->assertDontSee('Coming Soon')->assertViewHas('feedbackSummary', [
+                'reviewCount' => 0, 'averageRating' => null, 'articlesReviewed' => 0,
+                'writtenFeedbackCount' => 0, 'pendingCount' => 0,
+            ]);
         Http::assertNothingSent();
     }
 
@@ -154,10 +158,36 @@ class AdminDashboardTest extends TestCase
             ->assertViewHas('totalUsers', 0)->assertViewHas('totalArticles', 0)->assertViewHas('engagedUsers', 0)
             ->assertSee('No registrations during this period')->assertSee('No articles yet.')
             ->assertSee('Everything is up to date. No outstanding content tasks.')
-            ->assertSee('No published articles yet')->assertSee('Coming Soon');
+            ->assertSee('No published articles yet')->assertSee('No feedback submissions yet')
+            ->assertDontSee('Average Rating');
         $this->article(['category' => null, 'title' => str_repeat('Long title ', 15), 'published_at' => now()]);
         $this->get(route('admin.dashboard'))->assertOk()->assertSee('Uncategorised')
             ->assertDontSee('Everything is up to date. No outstanding content tasks.');
+    }
+
+    public function test_dashboard_feedback_summary_uses_saved_ratings_and_links_to_authorised_management(): void
+    {
+        $admin = $this->admin();
+        $firstArticle = $this->article(['title' => 'First feedback article']);
+        $secondArticle = $this->article(['title' => 'Second feedback article']);
+        $author = User::factory()->create();
+        $firstArticle->reviews()->create(['user_id' => $author->id, 'rating' => 5, 'feedback_text' => 'Private written feedback']);
+        $secondArticle->reviews()->create(['user_id' => User::factory()->create()->id, 'rating' => 3]);
+
+        $response = $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
+            ->assertViewHas('feedbackSummary', [
+                'reviewCount' => 2, 'averageRating' => 4.0, 'articlesReviewed' => 2,
+                'writtenFeedbackCount' => 1, 'pendingCount' => 2,
+            ])
+            ->assertSee('Total Feedback')->assertSee('Articles Reviewed')->assertSee('4.0')
+            ->assertSee('View Article Feedback')->assertSee(route('admin.article-feedback.index'), false)
+            ->assertDontSee('Private written feedback');
+
+        $dom = new \DOMDocument;
+        $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//a[contains(@class,"admin-feedback-link") and @href="'.route('admin.article-feedback.index').'"]')->length);
+        $this->actingAs(User::factory()->create())->get(route('admin.article-feedback.index'))->assertForbidden();
     }
 
     public function test_html_and_async_data_require_verified_administrator_access(): void

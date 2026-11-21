@@ -21,22 +21,26 @@ export function referenceIssues(rows) {
     return [...new Set(issues)];
 }
 
-function youtubeUrl(value) {
+function youtubeVideoId(value) {
     const url = httpUrl(value);
-    if (!url) return false;
+    if (!url) return null;
     let id = '';
     if (url.hostname === 'youtu.be') id = url.pathname.replace(/^\/+|\/+$/g, '');
     if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(url.hostname)) {
         const path = url.pathname.replace(/^\/+|\/+$/g, '');
         id = path === 'watch' ? url.searchParams.get('v') : /^(?:embed|shorts)\/([\w-]{11})$/.exec(path)?.[1];
     }
-    return /^[\w-]{11}$/.test(id ?? '');
+    return /^[\w-]{11}$/.test(id ?? '') ? id : null;
+}
+
+function youtubeUrl(value) {
+    return youtubeVideoId(value) !== null;
 }
 
 export function errorSection(field) {
     if (/^(title|summary|body|takeaways|practical_example)(\.|$)/.test(field)) return 0;
     if (/^(preference_categories|article_preferences)(\.|$)/.test(field)) return 1;
-    if (/^(references|youtube_urls)(\.|$)/.test(field)) return 2;
+    if (/^(references|youtube_urls|youtube_titles)(\.|$)/.test(field)) return 2;
     return 3;
 }
 
@@ -87,7 +91,10 @@ function setupEditor(form) {
         });
         const references = referenceIssues(referenceValues());
         all('input[name="youtube_urls[]"]').forEach(input => {
-            if (input.value.trim() && (!youtubeUrl(input.value.trim()) || input.value.length > 2048)) references.push('Check the optional YouTube links.');
+            const entry = input.closest('[data-youtube-entry]');
+            const titleInput = entry?.querySelector('[data-youtube-title]');
+            if (input.value.trim() && (!youtubeUrl(input.value.trim()) || input.value.length > 2048)) references.push('Check the YouTube video link.');
+            else if (input.value.trim() && !titleInput?.value.trim()) references.push('Enter a title for each video link.');
         });
         return [content, category, [...new Set(references)]];
     }
@@ -151,6 +158,94 @@ function setupEditor(form) {
             } else updateGroup();
         }));
         updateGroup();
+    });
+
+    all('[data-youtube-entry]').forEach(entry => {
+        const urlInput = entry.querySelector('[data-youtube-url]');
+        const titleInput = entry.querySelector('[data-youtube-title]');
+        const status = entry.querySelector('[data-youtube-title-status]');
+        const thumbnailPreview = entry.querySelector('[data-youtube-thumbnail-preview]');
+        const thumbnail = thumbnailPreview.querySelector('img');
+        const removeButton = entry.querySelector('[data-remove-video]');
+        let lookupTimer;
+        let lookupSequence = 0;
+
+        function updateThumbnail() {
+            const videoId = youtubeVideoId(urlInput.value.trim());
+            thumbnailPreview.hidden = true;
+            thumbnail.removeAttribute('src');
+            if (!videoId) return;
+
+            const thumbnailUrl = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+            thumbnail.onload = () => {
+                if (thumbnail.src === thumbnailUrl) thumbnailPreview.hidden = false;
+            };
+            thumbnail.onerror = () => {
+                if (thumbnail.src === thumbnailUrl) thumbnailPreview.hidden = true;
+            };
+            thumbnail.src = thumbnailUrl;
+        }
+
+        async function lookupTitle(sequence) {
+            const url = urlInput.value.trim();
+            if (!url || titleInput.value.trim()) return;
+            if (!youtubeUrl(url)) {
+                status.textContent = 'Enter a valid YouTube link to look up its title.';
+                return;
+            }
+
+            status.textContent = 'Looking up video title…';
+            try {
+                const response = await fetch(form.dataset.youtubeTitleEndpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    },
+                    body: JSON.stringify({ url }),
+                });
+                const result = await response.json();
+                if (sequence !== lookupSequence || urlInput.value.trim() !== url) return;
+                if (response.ok && typeof result.title === 'string' && result.title.trim()) {
+                    titleInput.value = result.title.trim();
+                    titleInput.dispatchEvent(new Event('change', { bubbles: true }));
+                    status.textContent = 'Title loaded from YouTube. You can edit it.';
+                } else {
+                    status.textContent = 'We could not retrieve the title. Please enter it here.';
+                }
+            } catch {
+                if (sequence === lookupSequence) status.textContent = 'We could not retrieve the title. Please enter it here.';
+            }
+        }
+
+        urlInput.addEventListener('input', () => {
+            lookupSequence++;
+            window.clearTimeout(lookupTimer);
+            titleInput.value = '';
+            status.textContent = '';
+            removeButton.hidden = !urlInput.value.trim();
+            updateThumbnail();
+            const sequence = lookupSequence;
+            if (urlInput.value.trim()) lookupTimer = window.setTimeout(() => lookupTitle(sequence), 500);
+        });
+        titleInput.addEventListener('input', () => {
+            status.textContent = titleInput.value.trim() ? 'Manual title will be saved.' : '';
+            removeButton.hidden = !urlInput.value.trim() && !titleInput.value.trim();
+        });
+        removeButton.addEventListener('click', () => {
+            urlInput.value = '';
+            titleInput.value = '';
+            urlInput.dispatchEvent(new Event('input', { bubbles: true }));
+            status.textContent = 'Video removed.';
+            titleInput.focus();
+        });
+
+        updateThumbnail();
+        if (urlInput.value.trim() && !titleInput.value.trim()) {
+            const sequence = lookupSequence;
+            lookupTimer = window.setTimeout(() => lookupTitle(sequence), 0);
+        }
     });
 
     function renumberReferences() {
@@ -219,8 +314,10 @@ function setupEditor(form) {
         });
         const links = referenceValues().filter(row => row.url.trim() || row.label.trim());
         if (links.length) { append(preview, 'h4', 'References'); const list = append(preview, 'ol', ''); links.forEach(row => addLink(list, row.url, row.label)); }
-        const videos = all('input[name="youtube_urls[]"]').filter(input => input.value.trim());
-        if (videos.length) { append(preview, 'h4', 'Optional videos'); const list = append(preview, 'ul', ''); videos.forEach(input => addLink(list, input.value, '')); }
+        const videos = all('input[name="youtube_urls[]"]');
+        const videoTitles = all('input[name="youtube_titles[]"]');
+        const availableVideos = videos.map((input, index) => ({ input, title: videoTitles[index]?.value.trim() || '' })).filter(video => video.input.value.trim());
+        if (availableVideos.length) { append(preview, 'h4', 'Optional videos'); const list = append(preview, 'ul', ''); availableVideos.forEach(video => addLink(list, video.input.value, video.title)); }
     }
     function addLink(list, value, label) {
         const li = append(list, 'li', '');
@@ -235,6 +332,7 @@ function setupEditor(form) {
         if (key.startsWith('preference_categories')) return groups[0].querySelector('legend input');
         if (key.startsWith('references.')) return rows()[Number(key.split('.')[1])]?.querySelector('[data-reference-url]') || rows()[0].querySelector('input');
         if (key.startsWith('youtube_urls')) return find('input[name="youtube_urls[]"]');
+        if (key.startsWith('youtube_titles')) return find('input[name="youtube_titles[]"]');
         return sections[errorSection(key)].querySelector('input:not(:disabled), textarea, h2');
     }
     errors.forEach(key => { const target = errorTarget(key); target?.setAttribute('aria-invalid', 'true'); });

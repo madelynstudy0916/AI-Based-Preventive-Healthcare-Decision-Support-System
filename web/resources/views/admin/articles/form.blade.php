@@ -7,7 +7,7 @@
     $references = is_array($references) && count($references) ? $references : [['url' => '', 'label' => '']];
     $text = static fn ($value) => is_string($value) ? $value : '';
 @endphp
-<form class="article-editor-form ae-form" method="POST" action="{{ $action }}" novalidate data-article-editor data-errors="{{ json_encode($errors->keys()) }}">
+<form class="article-editor-form ae-form" method="POST" action="{{ $action }}" novalidate data-article-editor data-errors="{{ json_encode($errors->keys()) }}" data-youtube-title-endpoint="{{ route('admin.articles.youtube-title') }}">
     @csrf
     @if ($method !== 'POST') @method($method) @endif
     @if ($errors->any())
@@ -42,7 +42,7 @@
                 <h2 id="article-content-heading" tabindex="-1">1 — Article content</h2>
                 <p class="ae-help">Required before publishing: title, summary and content. You can save an incomplete draft at any time.</p>
                 <label for="title">Title <span>(required to publish)</span></label>
-                <input id="title" name="title" maxlength="180" value="{{ $text(old('title', $article?->title)) }}" aria-describedby="error-title">
+                <input id="title" name="title" maxlength="180" value="{{ $text(old('title', $article?->title)) }}" aria-describedby="error-title" @if ($errors->has('title')) aria-invalid="true" @endif>
                 @include('admin.articles.field-errors', ['field' => 'title'])
                 <label for="summary">Short article summary <span>(required to publish)</span></label>
                 <textarea id="summary" name="summary" maxlength="500" rows="3" aria-describedby="error-summary">{{ $text(old('summary', $article?->summary)) }}</textarea>
@@ -126,10 +126,26 @@
                 <h3>YouTube videos <span>(optional)</span></h3>
                 <p class="ae-help">Up to three links. Readers choose when to play a video.</p>
                 @php($youtubeUrls = old('youtube_urls', $article?->youtube_urls ?? []))
+                @php($youtubeTitles = old('youtube_titles', $article?->youtube_titles ?? []))
+                <p class="ae-help" id="youtube-title-help">Enter a YouTube link to look up its title. If we cannot retrieve it, enter a title yourself. A title is required when a link is provided.</p>
                 @for ($i = 0; $i < 3; $i++)
-                    <label for="youtube-url-{{ $i }}">YouTube link {{ $i + 1 }}</label>
-                    <input id="youtube-url-{{ $i }}" name="youtube_urls[]" type="url" maxlength="2048" value="{{ $text(is_array($youtubeUrls) ? ($youtubeUrls[$i] ?? '') : '') }}" aria-describedby="error-youtube_urls-{{ $i }}">
-                    @include('admin.articles.field-errors', ['field' => "youtube_urls.$i"])
+                    @php($youtubeUrl = $text(is_array($youtubeUrls) ? ($youtubeUrls[$i] ?? '') : ''))
+                    @php($youtubeTitle = $text(is_array($youtubeTitles) ? ($youtubeTitles[$i] ?? '') : ''))
+                    <div class="ae-video-entry" data-youtube-entry>
+                        <h4>YouTube Video {{ $i + 1 }}</h4>
+                        <label for="youtube-url-{{ $i }}">YouTube link {{ $i + 1 }}</label>
+                        <input id="youtube-url-{{ $i }}" name="youtube_urls[]" type="url" maxlength="2048" placeholder="Enter YouTube URL" value="{{ $youtubeUrl }}" aria-describedby="youtube-title-help youtube-title-status-{{ $i }} error-youtube_urls-{{ $i }}" data-youtube-url>
+                        @include('admin.articles.field-errors', ['field' => "youtube_urls.$i"])
+                        <label for="youtube-title-{{ $i }}">Video title {{ $i + 1 }}</label>
+                        <input id="youtube-title-{{ $i }}" name="youtube_titles[]" type="text" maxlength="300" placeholder="Enter video title" value="{{ $youtubeTitle }}" aria-describedby="youtube-title-help youtube-title-status-{{ $i }} error-youtube_titles-{{ $i }}" data-youtube-title>
+                        @include('admin.articles.field-errors', ['field' => "youtube_titles.$i"])
+                        <p class="ae-help ae-video-status" id="youtube-title-status-{{ $i }}" data-youtube-title-status aria-live="polite"></p>
+                        <div class="ae-video-thumbnail-preview" data-youtube-thumbnail-preview hidden>
+                            <img alt="Thumbnail preview for video {{ $i + 1 }}" loading="lazy">
+                            <span>Thumbnail preview</span>
+                        </div>
+                        <button class="secondary ae-video-remove" type="button" data-remove-video @if (! filled($youtubeUrl) && ! filled($youtubeTitle)) hidden @endif aria-label="Remove video {{ $i + 1 }}">Remove video</button>
+                    </div>
                 @endfor
                 @include('admin.articles.field-errors', ['field' => 'youtube_urls'])
             </section>

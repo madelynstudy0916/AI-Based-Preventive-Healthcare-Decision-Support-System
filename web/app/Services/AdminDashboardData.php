@@ -51,7 +51,7 @@ class AdminDashboardData
         ];
     }
 
-    public function overview(): array
+    public function overview(EducationalArticleReviewSummary $feedbackSummary): array
     {
         $today = CarbonImmutable::now('Asia/Kuala_Lumpur')->startOfDay();
         $start = $today->utc();
@@ -114,6 +114,7 @@ class AdminDashboardData
             ))),
             'emptyCategories' => $categories->where('count', 0)->pluck('label')->all(),
             'engagedUsers' => $this->completedAssessments()->distinct()->count('user_id'),
+            'feedbackSummary' => $feedbackSummary->get(),
             'recentArticles' => EducationalArticle::query()->orderByDesc('updated_at')->orderByDesc('id')
                 ->limit(5)->get(['id', 'title', 'category', 'published_at', 'updated_at']),
         ];

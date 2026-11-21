@@ -195,6 +195,71 @@ class EducationPreferenceFilterTest extends TestCase
         $this->assertNotContains($walking->title, $matchedCards);
     }
 
+    public function test_public_article_pagination_has_one_styled_navigation_preserves_query_and_handles_empty_and_short_libraries(): void
+    {
+        $user = User::factory()->create();
+        $response = $this->actingAs($user)->get(route('education.index'))->assertOk()
+            ->assertSee('0 results')->assertSee('No published articles yet');
+        $this->assertSame(0, $this->paginationXpath($response->getContent())->query('//nav[@aria-label="Education articles pages"]')->length);
+
+        foreach (range(1, 5) as $number) {
+            $this->createArticle('Education page article '.$number, 'diet', null, true);
+        }
+        $short = $this->get(route('education.index'))->assertOk()
+            ->assertSee('Showing 1 to 5 of 5 results')->assertSee('5 articles available');
+        $this->assertSame(0, $this->paginationXpath($short->getContent())->query('//nav[@aria-label="Education articles pages"]')->length);
+
+        foreach (range(6, 13) as $number) {
+            $this->createArticle('Education page article '.$number, 'diet', null, true);
+        }
+
+        $query = ['campaign' => 'education-test'];
+        $first = $this->get(route('education.index', $query))->assertOk()
+            ->assertSee('13 articles available')->assertSee('Showing 1 to 10 of 13 results');
+        $firstXpath = $this->paginationXpath($first->getContent());
+        $this->assertSame(1, $firstXpath->query('//nav[@aria-label="Education articles pages"]')->length);
+        $this->assertSame('1', trim($firstXpath->query('//nav[@aria-label="Education articles pages"]//*[@aria-current="page"]')->item(0)->textContent));
+        $this->assertSame(1, $firstXpath->query('//nav[@aria-label="Education articles pages"]//*[@aria-label="Previous page" and @aria-disabled="true"]')->length);
+        $this->assertSame(10, $firstXpath->query('//*[@id="all-articles-heading"]/ancestor::section[contains(concat(" ", normalize-space(@class), " "), " cp-education-library ")]//article[contains(concat(" ", normalize-space(@class), " "), " cp-education-article-card ")]')->length);
+
+        $nextUrl = $firstXpath->query('//nav[@aria-label="Education articles pages"]//a[@rel="next"]')->item(0)->getAttribute('href');
+        parse_str(parse_url($nextUrl, PHP_URL_QUERY), $nextQuery);
+        $this->assertSame(['campaign' => 'education-test', 'page' => '2'], $nextQuery);
+        $pageTwoUrl = $firstXpath->query('//nav[@aria-label="Education articles pages"]//a[@aria-label="Go to page 2"]')->item(0)->getAttribute('href');
+        $this->assertSame($nextUrl, $pageTwoUrl);
+
+        $last = $this->get($nextUrl)->assertOk()
+            ->assertSee('Showing 11 to 13 of 13 results')->assertSee('13 articles available');
+        $lastXpath = $this->paginationXpath($last->getContent());
+        $this->assertSame('2', trim($lastXpath->query('//nav[@aria-label="Education articles pages"]//*[@aria-current="page"]')->item(0)->textContent));
+        $this->assertSame(3, $lastXpath->query('//*[@id="all-articles-heading"]/ancestor::section[contains(concat(" ", normalize-space(@class), " "), " cp-education-library ")]//article[contains(concat(" ", normalize-space(@class), " "), " cp-education-article-card ")]')->length);
+        $this->assertSame(1, $lastXpath->query('//nav[@aria-label="Education articles pages"]//a[@rel="prev"]')->length);
+        $this->assertSame(1, $lastXpath->query('//nav[@aria-label="Education articles pages"]//*[@aria-label="Next page" and @aria-disabled="true"]')->length);
+
+        $previousUrl = $lastXpath->query('//nav[@aria-label="Education articles pages"]//a[@rel="prev"]')->item(0)->getAttribute('href');
+        parse_str(parse_url($previousUrl, PHP_URL_QUERY), $previousQuery);
+        $this->assertSame(['campaign' => 'education-test', 'page' => '1'], $previousQuery);
+        $this->get($previousUrl)->assertOk()->assertSee('Showing 1 to 10 of 13 results');
+    }
+
+    public function test_admin_education_library_stays_transparent_while_article_cards_keep_their_surface(): void
+    {
+        $appCss = file_get_contents(resource_path('css/app.css'));
+        $educationCss = file_get_contents(resource_path('css/education.css'));
+
+        $this->assertStringContainsString('.carepulse-admin main > section:not(.cp-education-library)', $appCss);
+        $this->assertStringContainsString('.cp-education-article-card { display: flex;', $educationCss);
+        $this->assertStringContainsString('background: var(--cp-surface); box-shadow: 0 .35rem 1rem', $educationCss);
+    }
+
+    private function paginationXpath(string $html): \DOMXPath
+    {
+        $document = new \DOMDocument;
+        $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return new \DOMXPath($document);
+    }
+
     public function test_missing_matching_published_content_shows_clear_empty_states(): void
     {
         $user = User::factory()->create([

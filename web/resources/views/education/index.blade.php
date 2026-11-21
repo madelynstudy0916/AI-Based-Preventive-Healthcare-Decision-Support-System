@@ -109,7 +109,18 @@
             @empty
                 <div class="cp-education-empty"><strong>No published articles yet</strong><p>Published health education articles will appear here.</p></div>
             @endforelse
-            <nav class="cp-education-pagination" aria-label="Education articles pages">{{ $articles->links() }}</nav>
+            <div class="cp-education-results-pagination" aria-live="polite">
+                <p class="cp-education-result-count">
+                    @if ($articles->total() > 0)
+                        Showing {{ $articles->firstItem() }} to {{ $articles->lastItem() }} of {{ number_format($articles->total()) }} results
+                    @else
+                        0 results
+                    @endif
+                </p>
+                @if ($articles->hasPages())
+                    <div class="cp-education-pagination">{{ $articles->withQueryString()->links('admin.articles.pagination', ['paginationLabel' => 'Education articles pages']) }}</div>
+                @endif
+            </div>
         </section>
     </main>
     <x-footer />

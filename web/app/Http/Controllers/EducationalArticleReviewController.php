@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\EducationalArticle;
 use App\Models\EducationalArticleReview;
 use App\Services\EducationalArticleReplyService;
+use App\Services\EducationalArticleReviewSummary;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -59,7 +60,7 @@ class EducationalArticleReviewController extends Controller
         return redirect()->route('education.show', $article)->with('review_status', 'Thank you for reviewing this article. Your review has been submitted successfully.');
     }
 
-    public function index(Request $request): View
+    public function index(Request $request, EducationalArticleReviewSummary $summary): View
     {
         $filters = $request->validate([
             'article' => ['nullable', 'integer', Rule::exists('educational_articles', 'id')],
@@ -83,10 +84,8 @@ class EducationalArticleReviewController extends Controller
         }
 
         $reviews = $query->latest()->paginate(20)->withQueryString();
-        $reviewCount = EducationalArticleReview::count();
-        $averageRating = EducationalArticleReview::avg('rating');
-        $writtenFeedbackCount = EducationalArticleReview::whereNotNull('feedback_text')->where('feedback_text', '<>', '')->count();
-        $pendingCount = EducationalArticleReview::whereNull('reviewed_at')->count();
+        ['reviewCount' => $reviewCount, 'averageRating' => $averageRating,
+            'writtenFeedbackCount' => $writtenFeedbackCount, 'pendingCount' => $pendingCount] = $summary->get();
         $articles = EducationalArticle::query()->orderBy('title')->get(['id', 'title']);
         $selectedArticle = ! empty($filters['article'])
             ? EducationalArticle::withCount('reviews')->withAvg('reviews', 'rating')->find($filters['article'])

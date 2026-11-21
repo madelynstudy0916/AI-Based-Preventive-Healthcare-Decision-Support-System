@@ -246,7 +246,9 @@ class AdminManagementTest extends TestCase
 
     public function test_super_admin_can_edit_normal_admin_details_but_not_role_or_password(): void
     {
-        $admin = $this->account(User::ROLE_ADMIN);
+        Notification::fake();
+        $admin = $this->account(User::ROLE_ADMIN, ['email_verified_at' => now()]);
+        $originalPassword = $admin->getRawOriginal('password');
         $conflictingUser = $this->account(User::ROLE_USER, ['email' => 'existing-user@example.test']);
         $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
             ->patch(route('admin.admins.update', $admin), [
@@ -263,7 +265,128 @@ class AdminManagementTest extends TestCase
         $this->assertSame('Updated Admin', $admin->name);
         $this->assertSame('updated@example.test', $admin->email);
         $this->assertSame(User::ROLE_ADMIN, $admin->role);
-        $this->assertTrue(Hash::check('password', $admin->getRawOriginal('password')));
+        $this->assertNull($admin->email_verified_at);
+        $this->assertSame($originalPassword, $admin->getRawOriginal('password'));
+        Notification::assertSentTo($admin, VerifyEmail::class, function (VerifyEmail $notification) use ($admin): bool {
+            $verificationPath = parse_url($notification->toMail($admin)->actionUrl, PHP_URL_PATH);
+
+            return is_string($verificationPath)
+                && str_ends_with($verificationPath, '/'.sha1('updated@example.test'));
+        });
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_super_admin_can_change_own_email_through_verified_admin_profile(): void
+    {
+        Notification::fake();
+        $superAdmin = $this->account(User::ROLE_SUPER_ADMIN, ['email' => 'superadmin@example.test']);
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.profile.settings'))
+            ->assertOk()
+            ->assertSee('Change Email Address')
+            ->assertSee('id="email-change-password"', false);
+
+        $this->post(route('admin.profile.email.confirm-password'), ['password' => 'password'])
+            ->assertRedirect(route('admin.profile.settings'))
+            ->assertSessionHasNoErrors();
+        $this->put(route('admin.profile.email.update'), ['email' => '  NEW.SUPERADMIN@example.test  '])
+            ->assertRedirect(route('verification.notice'));
+
+        $superAdmin->refresh();
+        $this->assertSame('new.superadmin@example.test', $superAdmin->email);
+        $this->assertNull($superAdmin->email_verified_at);
+        Notification::assertSentToTimes($superAdmin, VerifyEmail::class, 1);
+    }
+
+    public function test_normal_admin_profile_shows_email_read_only_and_rejects_email_change_requests(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, ['email' => 'normal.admin@example.test']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.profile.settings'))
+            ->assertOk()
+            ->assertSee('Email address')
+            ->assertSee('normal.admin@example.test')
+            ->assertSee('Managed by Superadmin. Contact the Superadmin if your email address needs to be changed.')
+            ->assertSee(route('admin.profile.password.update'), false)
+            ->assertSee('Change Password')
+            ->assertDontSee('Change Email Address')
+            ->assertDontSee('name="email"', false)
+            ->assertDontSee('email-change-password');
+
+        $this->post(route('admin.profile.email.confirm-password'), ['password' => 'password'])
+            ->assertForbidden()
+            ->assertDontSee('Whoops')
+            ->assertDontSee('Ignition');
+        $this->put(route('admin.profile.email.update'), ['email' => 'blocked@example.test'])
+            ->assertForbidden()
+            ->assertDontSee('Whoops')
+            ->assertDontSee('Ignition');
+
+        $this->assertSame('normal.admin@example.test', $admin->fresh()->email);
+    }
+
+    public function test_normal_admin_and_superadmin_can_still_change_their_own_password(): void
+    {
+        foreach ([User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN] as $role) {
+            $account = $this->account($role);
+
+            $this->actingAs($account)
+                ->put(route('admin.profile.password.update'), [
+                    'current_password' => 'password',
+                    'password' => 'ChangedPassword456!',
+                    'password_confirmation' => 'ChangedPassword456!',
+                ])
+                ->assertRedirect(route('admin.profile.settings'))
+                ->assertSessionHasNoErrors();
+
+            $this->assertTrue(Hash::check('ChangedPassword456!', $account->fresh()->getRawOriginal('password')));
+        }
+    }
+
+    public function test_keeping_an_admin_email_does_not_reset_verification_or_send_another_notice(): void
+    {
+        Notification::fake();
+        $verifiedAt = now()->subDay()->startOfSecond();
+        $admin = $this->account(User::ROLE_ADMIN, [
+            'email' => 'unchanged.admin@example.test',
+            'email_verified_at' => $verifiedAt,
+        ]);
+
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->patch(route('admin.admins.update', $admin), [
+                'name' => $admin->name,
+                'email' => '  UNCHANGED.ADMIN@example.test  ',
+            ])
+            ->assertRedirect(route('admin.admins.index'))
+            ->assertSessionHas('status', 'Admin updated successfully.');
+
+        $admin->refresh();
+        $this->assertSame('unchanged.admin@example.test', $admin->email);
+        $this->assertSame($verifiedAt->toISOString(), $admin->email_verified_at->toISOString());
+        Notification::assertNothingSent();
+    }
+
+    public function test_super_admin_admin_screens_do_not_expose_passwords_or_hashes(): void
+    {
+        $admin = $this->account(User::ROLE_ADMIN, ['password' => 'PrivateAdminPassword123!']);
+        $passwordHash = $admin->getRawOriginal('password');
+
+        $this->actingAs($this->account(User::ROLE_SUPER_ADMIN))
+            ->get(route('admin.admins.index'))
+            ->assertOk()
+            ->assertDontSee('PrivateAdminPassword123!')
+            ->assertDontSee($passwordHash);
+
+        $this->get(route('admin.admins.edit', $admin))
+            ->assertOk()
+            ->assertDontSee('PrivateAdminPassword123!')
+            ->assertDontSee($passwordHash)
+            ->assertDontSee('name="password"', false)
+            ->assertDontSee('name="password_confirmation"', false);
     }
 
     public function test_admin_can_be_deactivated_and_cannot_log_in_or_use_admin_area(): void

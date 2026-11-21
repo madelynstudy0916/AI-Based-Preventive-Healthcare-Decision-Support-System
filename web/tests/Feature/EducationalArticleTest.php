@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -47,6 +48,7 @@ class EducationalArticleTest extends TestCase
             'references' => [['url' => 'https://example.org/learning', 'label' => 'Education source']],
             'takeaways' => ['A short takeaway'], 'practical_example' => "Everyday example.\nAnother line.",
             'youtube_urls' => ['https://youtu.be/abcdefghijk'],
+            'youtube_titles' => ['A helpful video'],
         ];
     }
 
@@ -89,6 +91,196 @@ class EducationalArticleTest extends TestCase
         $this->assertNotNull($article->fresh()->published_at);
         $this->patch(route('admin.articles.unpublish', $article))->assertRedirect(route('admin.articles.index'));
         $this->assertNull($article->fresh()->published_at);
+    }
+
+    public function test_duplicate_article_titles_are_rejected_after_trim_and_case_normalization(): void
+    {
+        $this->admin();
+        $draft = EducationalArticle::create(['title' => '  Benefits of Walking  ', 'summary' => 'Draft', 'body' => 'Content']);
+        $published = EducationalArticle::create(['title' => 'Managing Blood Pressure', 'summary' => 'Published', 'body' => 'Content', 'published_at' => now()]);
+        $this->assertSame('Benefits of Walking', $draft->title);
+
+        $duplicateDraft = $this->articleData();
+        $duplicateDraft['title'] = " \tbenefits of walking \n";
+        $duplicateDraft['summary'] = 'Keep this submitted summary';
+        $this->from(route('admin.articles.create'))
+            ->post(route('admin.articles.store'), [...$duplicateDraft, 'intent' => 'draft'])
+            ->assertRedirect(route('admin.articles.create'))
+            ->assertSessionHasErrors(['title' => 'An article with this title already exists. Please use a different title.'])
+            ->assertSessionHasInput('summary', 'Keep this submitted summary')
+            ->assertSessionHasInput('title', 'benefits of walking');
+        $this->assertDatabaseCount('educational_articles', 2);
+        $this->assertSame('Draft', $draft->fresh()->summary);
+        $this->post(route('admin.articles.store'), [...$this->articleData(), 'title' => ' managing blood pressure ', 'intent' => 'draft'])
+            ->assertSessionHasErrors('title');
+        $this->post(route('admin.articles.store'), [...$this->articleData(), 'title' => 'Benefits of Walking', 'intent' => 'publish'])
+            ->assertSessionHasErrors('title');
+        $this->assertDatabaseCount('educational_articles', 2);
+        $this->assertSame('Published', $published->fresh()->summary);
+
+        $this->post(route('admin.articles.store'), [...$this->articleData(), 'title' => '  A New Education Topic  ', 'intent' => 'draft'])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('educational_articles', 3);
+        $this->assertDatabaseHas('educational_articles', ['title' => 'A New Education Topic']);
+    }
+
+    public function test_duplicate_title_error_is_rendered_beneath_and_associated_with_title_input(): void
+    {
+        $this->admin();
+        EducationalArticle::create(['title' => 'Existing title', 'summary' => 'Draft', 'body' => 'Content']);
+        $response = $this->from(route('admin.articles.create'))->followingRedirects()
+            ->post(route('admin.articles.store'), ['title' => 'existing TITLE', 'summary' => 'Retained summary', 'intent' => 'draft'])
+            ->assertOk()->assertSee('An article with this title already exists. Please use a different title.')
+            ->assertSee('Retained summary');
+
+        $dom = new \DOMDocument;
+        $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(1, $xpath->query('//input[@id="title" and @aria-invalid="true" and contains(@aria-describedby, "error-title")]')->length);
+        $this->assertStringContainsString('An article with this title already exists. Please use a different title.', $xpath->query('//div[@id="error-title"]')->item(0)->textContent);
+        $this->assertSame(1, EducationalArticle::count());
+    }
+
+    public function test_article_title_validation_excludes_own_record_and_rejects_other_record_edits_and_publish(): void
+    {
+        $this->admin();
+        $article = EducationalArticle::create([
+            'title' => 'Walking Every Day', 'summary' => 'Draft', 'body' => 'Content',
+            'article_preferences' => ['food_pattern' => ['vegan']],
+            'references' => [['url' => 'https://example.org/walking', 'label' => 'Source']],
+        ]);
+        $other = EducationalArticle::create(['title' => 'Balanced Meals', 'summary' => 'Published', 'body' => 'Content', 'published_at' => now()]);
+
+        $this->put(route('admin.articles.update', $article), [
+            'title' => ' Walking Every Day ', 'summary' => 'Updated summary', 'body' => 'Updated content', 'intent' => 'draft',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('Walking Every Day', $article->fresh()->title);
+        $this->assertSame('Updated summary', $article->fresh()->summary);
+        $this->from(route('admin.articles.edit', $article))
+            ->put(route('admin.articles.update', $article), [
+                'title' => ' BALANCED MEALS ', 'summary' => 'Should not save', 'body' => 'Should not save', 'intent' => 'draft',
+            ])->assertSessionHasErrors('title');
+        $this->assertSame('Updated summary', $article->fresh()->summary);
+        $this->assertSame('Balanced Meals', $other->fresh()->title);
+
+        $this->put(route('admin.articles.update', $other), [
+            ...$this->articleData(), 'title' => 'Balanced Meals', 'intent' => 'publish',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('Balanced Meals', $other->fresh()->title);
+        $this->assertNotNull($other->fresh()->published_at);
+
+        $article->forceFill(['title' => 'Balanced Meals', 'published_at' => null])->save();
+        $this->patch(route('admin.articles.publish', $article))
+            ->assertRedirect(route('admin.articles.edit', $article))->assertSessionHasErrors('title');
+        $this->assertNull($article->fresh()->published_at);
+        $this->assertSame(2, EducationalArticle::count());
+    }
+
+    public function test_filtered_article_empty_state_places_clear_action_after_description_and_resets_filters(): void
+    {
+        $this->admin();
+        EducationalArticle::create(['title' => 'Existing article', 'summary' => 'Summary', 'body' => 'Content']);
+        $response = $this->get(route('admin.articles.index', ['search' => 'no match']))
+            ->assertOk()->assertSee('0 articles found')->assertSee('No articles match these filters')
+            ->assertSee('Try changing the search, category, status, or date range.');
+
+        $dom = new \DOMDocument;
+        $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $this->assertSame(0, $xpath->query('//nav[@aria-label="Article pages"]')->length);
+        $elements = $xpath->query('//section[contains(concat(" ", normalize-space(@class), " "), " article-empty ")]/*');
+        $this->assertSame(['h2', 'p', 'a'], array_map(fn ($node) => $node->nodeName, iterator_to_array($elements)));
+        $this->assertSame(route('admin.articles.index'), $elements->item(2)->getAttribute('href'));
+
+        $css = file_get_contents(resource_path('css/app.css'));
+        $this->assertStringContainsString('.education-article-list .article-empty { display: grid;', $css);
+        $this->assertStringContainsString('.education-article-list .article-empty .button { display: inline-flex;', $css);
+        $this->get($elements->item(2)->getAttribute('href'))->assertOk()->assertSee('Existing article')->assertSee('Showing 1');
+    }
+
+    public function test_mismatched_or_unknown_listing_preference_is_cleared_without_rejecting_the_filter_page(): void
+    {
+        $this->admin();
+        EducationalArticle::create([
+            'title' => 'Walking education', 'summary' => 'Summary', 'body' => 'Content',
+            'published_at' => now(), 'article_preferences' => ['movement_interest' => ['walking']],
+        ]);
+        EducationalArticle::create([
+            'title' => 'Vegan education', 'summary' => 'Summary', 'body' => 'Content',
+            'published_at' => now(), 'article_preferences' => ['food_pattern' => ['vegan']],
+        ]);
+
+        foreach (['food_pattern:vegan', 'invented:value'] as $preference) {
+            $response = $this->get(route('admin.articles.index', [
+                'category' => 'movement_interest', 'preference' => $preference,
+            ]))->assertOk()->assertSee('Walking education')->assertDontSee('Vegan education');
+
+            $dom = new \DOMDocument;
+            $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new \DOMXPath($dom);
+            $this->assertSame(1, $xpath->query('//select[@id="article-category"]/option[@value="movement_interest" and @selected]')->length);
+            $this->assertSame(1, $xpath->query('//select[@id="article-preference"]/option[@value="" and @selected]')->length);
+        }
+    }
+
+    public function test_article_preference_filter_options_are_grouped_for_dependent_selection(): void
+    {
+        $this->admin();
+        $response = $this->get(route('admin.articles.index'))->assertOk();
+
+        $dom = new \DOMDocument;
+        $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        foreach (array_keys(EducationalArticle::preferenceGroups()) as $group) {
+            $this->assertSame(1, $xpath->query('//select[@id="article-preference"]/optgroup[@data-preference-group="'.$group.'"]')->length);
+        }
+    }
+
+    public function test_article_pagination_keeps_filters_and_marks_first_middle_and_last_pages(): void
+    {
+        $this->admin();
+        foreach (range(1, 21) as $number) {
+            EducationalArticle::create([
+                'title' => 'Filtered result '.$number, 'summary' => 'Summary', 'body' => 'Content',
+                'published_at' => now(), 'article_preferences' => ['food_pattern' => ['vegan']],
+            ]);
+        }
+        $filters = ['search' => 'Filtered result', 'category' => 'food_pattern', 'preference' => 'food_pattern:vegan'];
+
+        $first = $this->get(route('admin.articles.index', $filters))->assertOk()->assertSee('Showing 1')->assertSee('of 21 articles');
+        $firstDom = new \DOMDocument;
+        $firstDom->loadHTML($first->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $firstXpath = new \DOMXPath($firstDom);
+        $this->assertSame('1', trim($firstXpath->query('//nav[@aria-label="Article pages"]//*[@aria-current="page"]')->item(0)->textContent));
+        $this->assertSame(1, $firstXpath->query('//nav[@aria-label="Article pages"]//*[@aria-label="Previous page" and @aria-disabled="true"]')->length);
+        $nextUrl = $firstXpath->query('//nav[@aria-label="Article pages"]//a[@rel="next"]')->item(0)->getAttribute('href');
+        parse_str(parse_url($nextUrl, PHP_URL_QUERY), $nextQuery);
+        $this->assertSame([...$filters, 'page' => '2'], $nextQuery);
+
+        $middle = $this->get(route('admin.articles.index', [...$filters, 'page' => 2]))->assertOk()->assertSee('Showing 11')->assertSee('of 21 articles');
+        $middleDom = new \DOMDocument;
+        $middleDom->loadHTML($middle->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $middleXpath = new \DOMXPath($middleDom);
+        $this->assertSame('2', trim($middleXpath->query('//nav[@aria-label="Article pages"]//*[@aria-current="page"]')->item(0)->textContent));
+        $this->assertSame(1, $middleXpath->query('//nav[@aria-label="Article pages"]//a[@rel="prev"]')->length);
+        $this->assertSame(1, $middleXpath->query('//nav[@aria-label="Article pages"]//a[@rel="next"]')->length);
+        $previousUrl = $middleXpath->query('//nav[@aria-label="Article pages"]//a[@rel="prev"]')->item(0)->getAttribute('href');
+        parse_str(parse_url($previousUrl, PHP_URL_QUERY), $previousQuery);
+        $this->assertSame([...$filters, 'page' => '1'], $previousQuery);
+        $middleNextUrl = $middleXpath->query('//nav[@aria-label="Article pages"]//a[@rel="next"]')->item(0)->getAttribute('href');
+        parse_str(parse_url($middleNextUrl, PHP_URL_QUERY), $middleNextQuery);
+        $this->assertSame([...$filters, 'page' => '3'], $middleNextQuery);
+
+        $last = $this->get(route('admin.articles.index', [...$filters, 'page' => 3]))->assertOk()->assertSee('Showing 21')->assertSee('of 21 articles');
+        $lastDom = new \DOMDocument;
+        $lastDom->loadHTML($last->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $lastXpath = new \DOMXPath($lastDom);
+        $this->assertSame('3', trim($lastXpath->query('//nav[@aria-label="Article pages"]//*[@aria-current="page"]')->item(0)->textContent));
+        $this->assertSame(1, $lastXpath->query('//nav[@aria-label="Article pages"]//*[@aria-label="Next page" and @aria-disabled="true"]')->length);
+
+        $css = file_get_contents(resource_path('css/app.css'));
+        $this->assertStringContainsString('.education-article-list .article-pagination-list, .cp-education-pagination .article-pagination-list { display: flex; flex-wrap: wrap;', $css);
+        $this->assertStringContainsString('.education-article-list .pagination-wrap, .cp-education-pagination { justify-content: center; }', $css);
     }
 
     public static function categoryFailures(): array
@@ -136,12 +328,14 @@ class EducationalArticleTest extends TestCase
         $this->admin();
         foreach ([1, 2, 3] as $count) {
             $data = $this->articleData();
+            $data['title'] = 'Published preference groups '.$count;
             $data['article_preferences'] = array_slice($data['article_preferences'], 0, $count);
             $data['preference_categories'] = array_keys($data['article_preferences']);
             $this->post(route('admin.articles.store'), [...$data, 'intent' => 'publish'])->assertSessionHasNoErrors();
         }
         foreach ([1, 2, 3] as $count) {
             $data = $this->articleData();
+            $data['title'] = 'Published food selections '.$count;
             $data['article_preferences']['food_pattern'] = array_slice(['plant_forward', 'vegetarian', 'vegan'], 0, $count);
             $this->post(route('admin.articles.store'), [...$data, 'intent' => 'publish'])->assertSessionHasNoErrors();
         }
@@ -296,7 +490,7 @@ class EducationalArticleTest extends TestCase
         $this->post(route('admin.articles.store'), [...$this->articleData(), 'intent' => 'publish']);
         $article = EducationalArticle::firstOrFail();
         $this->actingAs(User::factory()->create());
-        $this->get(route('education.show', $article))->assertOk()->assertSee('<script>alert(\'text only\')</script>')->assertDontSee("<script>alert('text only')</script>", false)->assertSee('References')->assertSee('noopener noreferrer')->assertSee('www.youtube-nocookie.com/embed/abcdefghijk')->assertSee('videoDialog.showModal()', false)->assertSee('general education, not a diagnosis')->assertSee('CarePulse')->assertDontSee('Supporting images');
+        $this->get(route('education.show', $article))->assertOk()->assertSee('<script>alert(\'text only\')</script>')->assertDontSee("<script>alert('text only')</script>", false)->assertSee('References')->assertSee('noopener noreferrer')->assertSee('www.youtube-nocookie.com/embed/abcdefghijk')->assertSee('A helpful video')->assertSee('videoDialog.showModal()', false)->assertSee('general education, not a diagnosis')->assertSee('CarePulse')->assertDontSee('Supporting images');
         $this->get(route('education.index'))->assertOk()->assertSee('Everyday learning');
         $article->forceFill(['published_at' => null])->save();
         $this->get(route('education.show', $article))->assertNotFound();
@@ -326,6 +520,85 @@ class EducationalArticleTest extends TestCase
         $this->get(route('admin.articles.create'))->assertOk()->assertSee('The article was not saved or published.');
     }
 
+    public function test_youtube_metadata_is_retrieved_for_supported_urls_and_saved_with_manual_titles(): void
+    {
+        $this->admin();
+        Http::fake(['www.youtube.com/oembed*' => Http::response(['title' => 'Retrieved title'], 200)]);
+
+        $this->post(route('admin.articles.store'), [
+            ...$this->articleData(),
+            'title' => 'YouTube metadata article',
+            'youtube_urls' => ['https://www.youtube.com/watch?v=abcdefghijk', 'https://youtu.be/123456789ab', 'https://youtube.com/shorts/ABCDEFGHIJK'],
+            'youtube_titles' => ['', 'A manually entered title', ''],
+            'intent' => 'draft',
+        ])->assertSessionHasNoErrors();
+
+        $article = EducationalArticle::firstOrFail();
+        $this->assertSame(['Retrieved title', 'A manually entered title', 'Retrieved title'], $article->youtube_titles);
+        Http::assertSentCount(2);
+    }
+
+    public function test_youtube_title_lookup_endpoint_returns_metadata_and_rejects_invalid_hosts(): void
+    {
+        $this->admin();
+        Http::fake(['www.youtube.com/oembed*' => Http::response(['title' => 'Endpoint title'], 200)]);
+
+        $this->postJson(route('admin.articles.youtube-title'), ['url' => 'https://youtube.com/shorts/abcdefghijk'])
+            ->assertOk()->assertJson(['title' => 'Endpoint title']);
+        $this->postJson(route('admin.articles.youtube-title'), ['url' => 'https://example.org/watch?v=abcdefghijk'])
+            ->assertUnprocessable()->assertJsonPath('title', null);
+    }
+
+    public function test_youtube_metadata_failure_is_non_blocking_and_empty_optional_fields_are_saved_empty(): void
+    {
+        $this->admin();
+        Http::fake(['www.youtube.com/oembed*' => Http::response([], 404)]);
+
+        $this->post(route('admin.articles.store'), [
+            ...$this->articleData(),
+            'title' => 'Metadata failure article',
+            'youtube_urls' => ['https://youtu.be/abcdefghijk', '', ''],
+            'youtube_titles' => ['', '', ''],
+            'intent' => 'draft',
+        ])->assertSessionHasErrors('youtube_titles.0');
+
+        $this->post(route('admin.articles.store'), [
+            ...$this->articleData(),
+            'title' => 'Metadata failure article',
+            'youtube_urls' => ['https://youtu.be/abcdefghijk', '', ''],
+            'youtube_titles' => ['A title entered manually', '', ''],
+            'intent' => 'draft',
+        ])->assertSessionHasNoErrors();
+        $article = EducationalArticle::firstOrFail();
+        $this->assertSame(['https://youtu.be/abcdefghijk'], $article->youtube_urls);
+        $this->assertSame(['A title entered manually'], $article->youtube_titles);
+
+        $this->put(route('admin.articles.update', $article), [
+            'title' => 'Metadata failure article', 'summary' => 'Summary', 'body' => 'Body',
+            'preference_categories' => [], 'youtube_urls' => ['', '', ''], 'youtube_titles' => ['', '', ''], 'intent' => 'draft',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame([], $article->fresh()->youtube_urls);
+        $this->assertSame([], $article->fresh()->youtube_titles);
+    }
+
+    public function test_youtube_titles_are_prepopulated_on_edit_and_legacy_video_titles_fall_back_safely(): void
+    {
+        $this->admin();
+        $article = EducationalArticle::create([
+            'title' => 'Video edit article', 'summary' => 'Summary', 'body' => 'Body',
+            'youtube_urls' => ['https://youtu.be/abcdefghijk'], 'youtube_titles' => ['Existing saved title'],
+        ]);
+        $this->get(route('admin.articles.edit', $article))->assertOk()->assertSee('value="Existing saved title"', false);
+
+        $legacy = EducationalArticle::create([
+            'title' => 'Legacy untitled video', 'summary' => 'Summary', 'body' => 'Body',
+            'youtube_urls' => ['https://youtu.be/123456789ab'],
+        ]);
+        $legacy->forceFill(['published_at' => now()])->save();
+        $this->actingAs(User::factory()->create());
+        $this->get(route('education.show', $legacy))->assertOk()->assertSee('Related video 1')->assertSee('data-video-url="https://www.youtube-nocookie.com/embed/123456789ab"', false);
+    }
+
     public function test_regular_users_and_guests_cannot_manage_articles(): void
     {
         $this->get(route('education.index'))->assertRedirect(route('login'));
@@ -337,6 +610,7 @@ class EducationalArticleTest extends TestCase
         $this->get(route('admin.articles.edit', $article))->assertForbidden();
         $this->post(route('admin.articles.store'), $this->articleData())->assertForbidden();
         $this->put(route('admin.articles.update', $article), $this->articleData())->assertForbidden();
+        $this->postJson(route('admin.articles.youtube-title'), ['url' => 'https://youtu.be/abcdefghijk'])->assertForbidden();
         $this->patch(route('admin.articles.publish', $article))->assertForbidden();
         $this->patch(route('admin.articles.unpublish', $article))->assertForbidden();
     }

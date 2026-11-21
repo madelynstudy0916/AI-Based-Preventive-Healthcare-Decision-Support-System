@@ -1,4 +1,5 @@
 import './navigation';
+import './admin-article-filters';
 import './assessment';
 import './lifestyle-assessment';
 import './admin-dashboard';
