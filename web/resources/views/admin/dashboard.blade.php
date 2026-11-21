@@ -116,7 +116,20 @@
         </div>
         <x-card class="admin-feedback admin-entrance" aria-labelledby="feedback-heading">
             <span class="admin-feedback-icon"><x-icon name="message" size="28" /></span>
-            <div><div class="admin-feedback-heading"><h2 id="feedback-heading">Article Feedback</h2><x-badge>Coming Soon</x-badge></div><p>Reader feedback and article helpfulness insights will appear here once feedback collection is enabled.</p></div>
+            <div class="admin-feedback-content">
+                <div class="admin-feedback-heading"><h2 id="feedback-heading">Article Feedback</h2></div>
+                <p>Monitor reader ratings, article helpfulness and feedback activity.</p>
+                @if ($feedbackSummary['reviewCount'] > 0)
+                    <dl class="admin-feedback-stats" aria-label="Article feedback summary">
+                        <div><dt>Total Feedback</dt><dd>{{ number_format($feedbackSummary['reviewCount']) }}</dd></div>
+                        <div><dt>Average Rating</dt><dd>{{ number_format($feedbackSummary['averageRating'], 1) }} <span>/ 5</span></dd></div>
+                        <div><dt>Articles Reviewed</dt><dd>{{ number_format($feedbackSummary['articlesReviewed']) }}</dd></div>
+                    </dl>
+                @else
+                    <p class="admin-feedback-empty" role="status">No feedback submissions yet.</p>
+                @endif
+                <a class="admin-feedback-link" href="{{ route('admin.article-feedback.index') }}">View Article Feedback <x-icon name="arrow" size="16" /></a>
+            </div>
         </x-card>
     </main>
     <x-footer />

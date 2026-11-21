@@ -118,6 +118,7 @@ class EducationalArticle extends Model
         'article_preferences',
         'references',
         'youtube_urls',
+        'youtube_titles',
     ];
 
     protected function casts(): array
@@ -129,6 +130,7 @@ class EducationalArticle extends Model
             'article_preferences' => 'array',
             'references' => 'array',
             'youtube_urls' => 'array',
+            'youtube_titles' => 'array',
         ];
     }
 
@@ -182,6 +184,11 @@ class EducationalArticle extends Model
     public function isPublished(): bool
     {
         return $this->published_at !== null;
+    }
+
+    public function setTitleAttribute(?string $value): void
+    {
+        $this->attributes['title'] = trim($value ?? '');
     }
 
     public function reviews(): HasMany

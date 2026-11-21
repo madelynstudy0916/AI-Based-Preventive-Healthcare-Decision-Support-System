@@ -13,7 +13,7 @@
     <header class="page-header settings-page-header">
         <div class="eyebrow">{{ $adminProfile ? 'Administrator profile' : 'Account settings' }}</div>
         <h1>{{ $adminProfile ? 'Admin Profile' : 'Account Settings' }}</h1>
-        <p>Manage your account information, email address, and sign-in security.</p>
+        <p>{{ $emailChangeAllowed ? 'Manage your account information, email address, and sign-in security.' : 'Manage your account information and sign-in security. Your email address is managed by Superadmin.' }}</p>
     </header>
 
     @if (session('status'))
@@ -36,10 +36,12 @@
                     <dt>Name</dt>
                     <dd>{{ $user->name }}</dd>
                 </div>
-                <div>
-                    <dt>Current email</dt>
-                    <dd>{{ $user->email }}</dd>
-                </div>
+                @if ($emailChangeAllowed)
+                    <div>
+                        <dt>Current email</dt>
+                        <dd>{{ $user->email }}</dd>
+                    </div>
+                @endif
             </dl>
             <form class="settings-form settings-name-form" method="POST" action="{{ route($profileRoutePrefix.'name.update') }}">
                 @csrf
@@ -105,13 +107,14 @@
             <div class="settings-card-header">
                 <div>
                     <div class="settings-card-eyebrow">Account access</div>
-                    <h2 id="email-heading">Change Email Address</h2>
+                    <h2 id="email-heading">{{ $emailChangeAllowed ? 'Change Email Address' : 'Email address' }}</h2>
                 </div>
                 <span class="settings-card-index" aria-hidden="true">03</span>
             </div>
-            <p class="settings-card-description">Confirm your current password first. Your new address must be verified before you continue using CarePulse.</p>
+            @if ($emailChangeAllowed)
+                <p class="settings-card-description">Confirm your current password first. Your new address must be verified before you continue using CarePulse.</p>
 
-            <div class="settings-flow">
+                <div class="settings-flow">
                 <div class="settings-step">
                     <div class="settings-step-marker" aria-hidden="true">1</div>
                     <div class="settings-step-content">
@@ -204,7 +207,16 @@
                         </form>
                     </div>
                 </div>
-            </div>
+                </div>
+            @else
+                <p class="settings-card-description">Managed by Superadmin. Contact the Superadmin if your email address needs to be changed.</p>
+                <dl class="profile-details settings-details">
+                    <div>
+                        <dt>Email address</dt>
+                        <dd>{{ $user->email }}</dd>
+                    </div>
+                </dl>
+            @endif
         </section>
 
         <section class="settings-card panel" aria-labelledby="password-heading">

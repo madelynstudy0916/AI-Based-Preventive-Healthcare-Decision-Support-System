@@ -115,8 +115,9 @@ class AuthenticatedNavigationTest extends TestCase
         }
         $destination = route('dashboard').'#assessment-history';
         $response->assertSee('href="'.$destination.'"', false)
-            ->assertSee('Past assessment summaries')
             ->assertSee('Assessment history')
+            ->assertDontSee('Past assessment summaries')
+            ->assertDontSee('Review saved assessment summaries by date')
             ->assertSee('Your assessment history starts here');
 
         $document = new \DOMDocument;
@@ -126,6 +127,19 @@ class AuthenticatedNavigationTest extends TestCase
         $this->assertNotNull($section);
         $this->assertSame('history-heading', $section->getAttribute('aria-labelledby'));
         $this->assertSame('Assessment history', trim($xpath->query('//*[@id="history-heading"]')->item(0)->textContent));
+
+        $assessmentItems = $xpath->query('//*[@id="cp-menu-assessments"]//a[contains(concat(" ", normalize-space(@class), " "), " cp-menu-item ")]');
+        $this->assertSame(3, $assessmentItems->length);
+        $this->assertSame(
+            ['New assessment', 'Latest assessment result', 'Assessment history'],
+            array_map(fn ($item) => trim($xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " cp-menu-item-title ")]', $item)->item(0)->textContent), iterator_to_array($assessmentItems)),
+        );
+        $this->assertSame(
+            [route('prediction.create'), route('dashboard').'#latest-assessment-result', $destination],
+            array_map(fn ($item) => $item->getAttribute('href'), iterator_to_array($assessmentItems)),
+        );
+        $this->assertSame(1, $xpath->query('//button[@data-cp-panel="cp-menu-assessments" and @aria-expanded="false"]')->length);
+        $this->get(route('prediction.create'))->assertOk();
 
         $this->actingAs(User::factory()->create())->get(route('health-trends'))->assertOk()
             ->assertSee('id="health-indicator-trends"', false);

@@ -23,28 +23,44 @@ class ArticleEditor
         ])->validate();
     }
 
-    public function validate(array $input, bool $publishing = false): array
+    public function validate(array $input, bool $publishing = false, ?EducationalArticle $article = null): array
     {
-        $data = $this->validator($input, $publishing)->validate();
+        $data = $this->validator($input, $publishing, $article)->validate();
         $preferences = [];
         foreach ($data['preference_categories'] ?? [] as $group) {
             $preferences[$group] = $data['article_preferences'][$group] ?? [];
         }
 
-        return [
+        $validated = [
             'title' => $data['title'] ?? '',
             'summary' => $data['summary'] ?? '',
             'body' => $data['body'] ?? '',
             'takeaways' => array_values(array_filter($data['takeaways'] ?? [], fn ($value) => filled($value))),
             'practical_example' => $data['practical_example'] ?? null,
-            'youtube_urls' => array_values(array_filter($data['youtube_urls'] ?? [], fn ($value) => filled($value))),
+            'youtube_urls' => [],
+            'youtube_titles' => [],
             'article_preferences' => $preferences,
             'references' => array_values(array_filter($data['references'] ?? [], fn ($row) => filled($row['url'] ?? null) || filled($row['label'] ?? null))),
         ];
+        foreach ($data['youtube_urls'] ?? [] as $index => $url) {
+            if (! filled($url)) {
+                continue;
+            }
+            $validated['youtube_urls'][] = trim($url);
+            $submittedVideoTitle = $data['youtube_titles'][$index] ?? null;
+            $videoTitle = trim(is_string($submittedVideoTitle) ? $submittedVideoTitle : '');
+            $validated['youtube_titles'][] = $videoTitle !== '' ? $videoTitle : null;
+        }
+
+        return $validated;
     }
 
-    public function validator(array $input, bool $publishing = false): ValidatorContract
+    public function validator(array $input, bool $publishing = false, ?EducationalArticle $article = null): ValidatorContract
     {
+        if (is_string($input['title'] ?? null)) {
+            $input['title'] = trim($input['title']);
+        }
+
         $groups = EducationalArticle::preferenceGroups();
         $required = $publishing ? 'required' : 'nullable';
         $rules = [
@@ -64,6 +80,8 @@ class ArticleEditor
             'references.*.label' => ['nullable', 'string', 'max:180'],
             'youtube_urls' => ['nullable', 'array', 'list', 'max:3'],
             'youtube_urls.*' => ['nullable', 'string', 'url:http,https', 'max:2048'],
+            'youtube_titles' => ['nullable', 'array', 'list', 'max:3'],
+            'youtube_titles.*' => ['nullable', 'string', 'max:300'],
             ...array_fill_keys(self::IMAGE_FIELDS, ['missing']),
             // Legacy metadata is read-only. It must never overwrite the new selections.
             'category' => ['missing'], 'target_preference' => ['missing'],
@@ -80,7 +98,20 @@ class ArticleEditor
             'references.*.url.url' => 'Enter a valid HTTP or HTTPS reference URL.',
             'references.*.array' => 'Each reference must contain only a URL and an optional label.',
         ]);
-        $validator->after(function ($validator) use ($input, $groups, $publishing): void {
+        $validator->after(function ($validator) use ($input, $groups, $publishing, $article): void {
+            $title = $input['title'] ?? null;
+            if (is_string($title) && $title !== '' && ! $validator->errors()->has('title')) {
+                $normalizedTitle = mb_strtolower($title);
+                $duplicate = EducationalArticle::query()
+                    ->when($article?->exists, fn ($query) => $query->where('id', '<>', $article->getKey()))
+                    ->get(['id', 'title'])
+                    ->contains(fn (EducationalArticle $existing): bool => mb_strtolower(trim($existing->title)) === $normalizedTitle);
+
+                if ($duplicate) {
+                    $validator->errors()->add('title', 'An article with this title already exists. Please use a different title.');
+                }
+            }
+
             $selected = is_array($input['preference_categories'] ?? null) ? $input['preference_categories'] : [];
             foreach ($groups as $key => $group) {
                 $values = $input['article_preferences'][$key] ?? [];
@@ -120,9 +151,12 @@ class ArticleEditor
             if ($count > 10 || ($publishing && $count < 1)) {
                 $validator->errors()->add('references', 'Publishing requires between one and ten distinct reference URLs. Drafts may leave references blank.');
             }
+            $videoTitles = is_array($input['youtube_titles'] ?? null) ? $input['youtube_titles'] : [];
             foreach (is_array($input['youtube_urls'] ?? null) ? $input['youtube_urls'] : [] as $index => $url) {
                 if (is_string($url) && filled($url) && (new EducationalArticle)->youtubeVideoId($url) === null) {
                     $validator->errors()->add("youtube_urls.$index", 'Enter a valid YouTube video link.');
+                } elseif (is_string($url) && filled($url) && ! $validator->errors()->has('youtube_urls') && ! $validator->errors()->has("youtube_urls.$index") && blank($videoTitles[$index] ?? null)) {
+                    $validator->errors()->add("youtube_titles.$index", 'Enter a title for this video.');
                 }
             }
         });

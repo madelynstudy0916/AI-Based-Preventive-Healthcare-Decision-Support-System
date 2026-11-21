@@ -26,12 +26,16 @@ class ProfileSettingsController extends Controller
 
     public function edit(Request $request): View
     {
+        $adminProfile = $request->routeIs('admin.profile.*');
+        $emailChangeAllowed = ! $adminProfile || $request->user()->isSuperAdmin();
+
         return view('profile.settings', [
             'user' => $request->user(),
-            'emailChangeUnlocked' => $this->emailChangeIsConfirmed($request),
-            'adminProfile' => $request->routeIs('admin.profile.*'),
-            'profileRoutePrefix' => $request->routeIs('admin.profile.*') ? 'admin.profile.' : 'profile.',
-            'passwordRouteName' => $request->routeIs('admin.profile.*') ? 'admin.profile.password.update' : 'profile.settings.password.update',
+            'emailChangeUnlocked' => $emailChangeAllowed && $this->emailChangeIsConfirmed($request),
+            'emailChangeAllowed' => $emailChangeAllowed,
+            'adminProfile' => $adminProfile,
+            'profileRoutePrefix' => $adminProfile ? 'admin.profile.' : 'profile.',
+            'passwordRouteName' => $adminProfile ? 'admin.profile.password.update' : 'profile.settings.password.update',
         ]);
     }
 
@@ -68,6 +72,8 @@ class ProfileSettingsController extends Controller
 
     public function confirmEmailPassword(Request $request): RedirectResponse
     {
+        $this->authorizeEmailChange($request);
+
         // An unsuccessful confirmation must not leave an earlier unlock active.
         $request->session()->forget(self::EMAIL_CONFIRMATION_KEY);
 
@@ -105,6 +111,8 @@ class ProfileSettingsController extends Controller
 
     public function updateEmail(Request $request): RedirectResponse
     {
+        $this->authorizeEmailChange($request);
+
         if (! $this->emailChangeIsConfirmed($request)) {
             throw ValidationException::withMessages([
                 'password' => 'Confirm your current CarePulse password first. Confirmation expires after five minutes.',
@@ -234,6 +242,13 @@ class ProfileSettingsController extends Controller
     private function settingsRoute(Request $request): string
     {
         return $request->routeIs('admin.profile.*') ? 'admin.profile.settings' : 'profile.settings.edit';
+    }
+
+    private function authorizeEmailChange(Request $request): void
+    {
+        if ($request->routeIs('admin.profile.email.*')) {
+            abort_unless($request->user()?->isSuperAdmin(), 403);
+        }
     }
 
     private function emailChangeIsConfirmed(Request $request): bool

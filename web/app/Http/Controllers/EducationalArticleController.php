@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\EducationalArticle;
 use App\Models\User;
 use App\Services\ArticleEditor;
+use App\Services\YouTubeVideoMetadata;
 use App\Support\DisplayTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -126,21 +128,47 @@ class EducationalArticleController extends Controller
         ]);
     }
 
-    public function store(Request $request, ArticleEditor $editor): RedirectResponse
+    public function store(Request $request, ArticleEditor $editor, YouTubeVideoMetadata $videoMetadata): RedirectResponse
     {
-        return $this->save($request, new EducationalArticle, $editor);
+        return $this->save($request, new EducationalArticle, $editor, $videoMetadata);
     }
 
-    public function update(Request $request, EducationalArticle $article, ArticleEditor $editor): RedirectResponse
+    public function update(Request $request, EducationalArticle $article, ArticleEditor $editor, YouTubeVideoMetadata $videoMetadata): RedirectResponse
     {
-        return $this->save($request, $article, $editor);
+        return $this->save($request, $article, $editor, $videoMetadata);
     }
 
-    private function save(Request $request, EducationalArticle $article, ArticleEditor $editor): RedirectResponse
+    public function youtubeTitle(Request $request, YouTubeVideoMetadata $videoMetadata): JsonResponse
+    {
+        $data = $request->validate(['url' => ['required', 'string', 'url:http,https', 'max:2048']]);
+        if ((new EducationalArticle)->youtubeVideoId($data['url']) === null) {
+            return response()->json(['title' => null, 'message' => 'Enter a valid YouTube video link.'], 422);
+        }
+
+        return response()->json(['title' => $videoMetadata->titleFor($data['url'])]);
+    }
+
+    private function save(Request $request, EducationalArticle $article, ArticleEditor $editor, YouTubeVideoMetadata $videoMetadata): RedirectResponse
     {
         $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
         $publishing = $request->input('intent') === 'publish';
-        $data = $editor->validate($request->all(), $publishing);
+        $input = $request->all();
+        $videoValidator = Validator::make($input, [
+            'youtube_urls' => ['nullable', 'array', 'list', 'max:3'],
+            'youtube_urls.*' => ['nullable', 'string', 'url:http,https', 'max:2048'],
+            'youtube_titles' => ['nullable', 'array', 'list', 'max:3'],
+            'youtube_titles.*' => ['nullable', 'string', 'max:300'],
+        ]);
+        if ($videoValidator->fails()) {
+            $data = $editor->validate($input, $publishing, $article->exists ? $article : null);
+        } else {
+            $videoInput = $videoValidator->validated();
+            $input['youtube_titles'] = $videoMetadata->resolveTitles(
+                $videoInput['youtube_urls'] ?? [],
+                $videoInput['youtube_titles'] ?? [],
+            );
+            $data = $editor->validate($input, $publishing, $article->exists ? $article : null);
+        }
 
         try {
             $article->fill($data)->forceFill(['published_at' => $publishing ? now() : null])->save();
@@ -157,18 +185,19 @@ class EducationalArticleController extends Controller
             : redirect()->route('admin.articles.edit', ['article' => $article, ...$listingQuery])->with('status', 'Draft saved. Choose Publish only when the article is ready.');
     }
 
-    public function publish(Request $request, EducationalArticle $article, ArticleEditor $editor): RedirectResponse
+    public function publish(Request $request, EducationalArticle $article, ArticleEditor $editor, YouTubeVideoMetadata $videoMetadata): RedirectResponse
     {
         $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
         // The index action publishes saved content; the editor submits current inputs via store/update.
         $editor->rejectImages($request->all());
         $data = [
-            ...$article->only(['title', 'summary', 'body', 'takeaways', 'practical_example', 'youtube_urls']),
+            ...$article->only(['title', 'summary', 'body', 'takeaways', 'practical_example', 'youtube_urls', 'youtube_titles']),
             'preference_categories' => array_keys($article->article_preferences ?? []),
             'article_preferences' => $article->article_preferences ?? [],
             'references' => $article->referenceEntries(),
         ];
-        $validator = $editor->validator($data, true);
+        $data['youtube_titles'] = $videoMetadata->resolveTitles($data['youtube_urls'] ?? [], $data['youtube_titles'] ?? []);
+        $validator = $editor->validator($data, true, $article);
         if ($validator->fails()) {
             return redirect()->route('admin.articles.edit', ['article' => $article, ...$listingQuery])->withErrors($validator);
         }
@@ -217,9 +246,10 @@ class EducationalArticleController extends Controller
                 ! isset($groups[$preferenceGroup]['options'][$preferenceKey])
                 || ($category !== '' && $preferenceGroup !== $category)
             ) {
-                abort(422, 'Choose a preference value that belongs to the selected main category.');
+                $preference = '';
+            } else {
+                $category = $category === '' ? $preferenceGroup : $category;
             }
-            $category = $category === '' ? $preferenceGroup : $category;
         }
 
         return [

@@ -39,6 +39,14 @@
 .cp-article-editor .ae-options:not([hidden]), .cp-article-editor .ae-reference, .cp-article-editor.ae-enhanced [data-editor-section]:not([hidden]) { animation: ae-reveal 180ms ease-out; }
 .cp-article-editor .ae-reference { margin-top: 1rem; padding: 1rem; background: var(--cp-page); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); }
 .cp-article-editor .ae-reference button { margin-top: 1rem; }
+.cp-article-editor .ae-video-entry { display: grid; gap: .25rem; margin-top: .75rem; padding: 1rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); background: var(--cp-page); }
+.cp-article-editor .ae-video-entry label { margin: .25rem 0; }
+.cp-article-editor .ae-video-status { min-height: 0; margin: .25rem 0; }
+.cp-article-editor .ae-video-status:empty { display: none; }
+.cp-article-editor .ae-video-thumbnail-preview { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); align-items: center; gap: .75rem; max-width: 100%; margin-top: .5rem; color: var(--cp-muted); font-size: .875rem; }
+.cp-article-editor .ae-video-thumbnail-preview[hidden] { display: none; }
+.cp-article-editor .ae-video-thumbnail-preview img { display: block; width: 100%; max-width: 18rem; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); }
+.cp-article-editor .ae-video-remove { justify-self: start; margin-top: .25rem; }
 .cp-article-editor .ae-field-error:empty { display: none; }
 .cp-article-editor [data-selection-limit]:empty, .cp-article-editor [data-reference-announcement]:empty { display: none; }
 .cp-article-editor .ae-field-error { font-size: .875rem; color: var(--cp-danger); }
@@ -64,5 +72,6 @@
     .cp-article-editor.ae-enhanced .ae-mobile-menu { display: block; }
     .cp-article-editor .ae-workspace { padding: 1rem; }
 }
+@media (max-width: 480px) { .cp-article-editor .ae-video-thumbnail-preview { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 400px) { .cp-article-editor .ae-actions { align-items: stretch; flex-direction: column; } .cp-article-editor .ae-pagination { justify-content: space-between; } }
 @media (prefers-reduced-motion: reduce) { .cp-article-editor *, .cp-article-editor *::before, .cp-article-editor *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

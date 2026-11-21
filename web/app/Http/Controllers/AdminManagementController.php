@@ -151,7 +151,35 @@ class AdminManagementController extends Controller
             ],
         ]);
 
-        $admin->forceFill($validated)->save();
+        $emailChanged = Str::lower(trim($admin->email)) !== $validated['email'];
+        $admin->forceFill([
+            ...$validated,
+            ...($emailChanged ? ['email_verified_at' => null] : []),
+        ])->save();
+
+        if ($emailChanged) {
+            RateLimiter::hit('email-verification:'.$admin->getAuthIdentifier(), 60);
+
+            try {
+                $admin->sendEmailVerificationNotification();
+            } catch (Throwable $exception) {
+                Log::warning('Admin email-change verification delivery failed.', [
+                    'admin_id' => $admin->getKey(),
+                    'exception' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
+
+                return redirect()->route('admin.admins.index')->with(
+                    'error',
+                    'Admin details were updated, but the verification email could not be sent. The Admin can request another verification email after signing in.'
+                );
+            }
+
+            return redirect()->route('admin.admins.index')->with(
+                'status',
+                'Admin details were updated. A verification email was sent to the new address.'
+            );
+        }
 
         return redirect()->route('admin.admins.index')->with('status', 'Admin updated successfully.');
     }

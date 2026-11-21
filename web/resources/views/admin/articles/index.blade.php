@@ -42,9 +42,9 @@
             <div class="filter-field filter-preference">
                 <label for="article-preference">Subcategory / preference value</label>
                 <select id="article-preference" name="preference">
-                    <option value="">All values</option>
+                    <option value="" @selected($filters['preference'] === '')>All values</option>
                     @foreach ($preferenceGroups as $groupKey => $group)
-                        <optgroup label="{{ $group['label'] }}">
+                        <optgroup label="{{ $group['label'] }}" data-preference-group="{{ $groupKey }}">
                             @foreach ($group['options'] as $value => $label)
                                 <option value="{{ $groupKey }}:{{ $value }}" @selected($filters['preference'] === ($groupKey.':'.$value))>{{ $label }}</option>
                             @endforeach
@@ -169,7 +169,7 @@
         </section>
     @endforelse
 
-    @if ($articles->hasPages())<div class="pagination-wrap">{{ $articles->links() }}</div>@endif
+    @if ($articles->hasPages())<div class="pagination-wrap">{{ $articles->links('admin.articles.pagination') }}</div>@endif
 </main>
 <x-footer />
 </body>

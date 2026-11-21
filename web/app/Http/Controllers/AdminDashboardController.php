@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\AdminDashboardData;
+use App\Services\EducationalArticleReviewSummary;
 use App\Support\DisplayTime;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
@@ -13,7 +14,7 @@ use Illuminate\View\View;
 
 class AdminDashboardController extends Controller
 {
-    public function index(Request $request, AdminDashboardData $data): View|JsonResponse
+    public function index(Request $request, AdminDashboardData $data, EducationalArticleReviewSummary $feedback): View|JsonResponse
     {
         $validated = $request->validate([
             'period' => ['sometimes', 'string', Rule::in(array_keys(AdminDashboardData::PERIODS))],
@@ -30,16 +31,16 @@ class AdminDashboardController extends Controller
             ])->header('Cache-Control', 'private, no-store');
         }
 
-        return view('admin.dashboard', [...$data->overview(), 'activity' => $activity]);
+        return view('admin.dashboard', [...$data->overview($feedback), 'activity' => $activity]);
     }
 
-    public function report(Request $request, AdminDashboardData $data)
+    public function report(Request $request, AdminDashboardData $data, EducationalArticleReviewSummary $feedback)
     {
         $validated = $request->validate([
             'period' => ['required', 'string', Rule::in(array_keys(AdminDashboardData::PERIODS))],
         ]);
         $activity = $data->activity($validated['period']);
-        $dashboard = $data->overview();
+        $dashboard = $data->overview($feedback);
         $generatedAt = Carbon::now(config('app.display_timezone'));
         $periodLabels = ['today' => 'Today', '7d' => 'Last 7 Days', '30d' => 'Last 30 Days'];
 
