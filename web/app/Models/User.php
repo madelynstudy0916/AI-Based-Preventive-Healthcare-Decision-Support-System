@@ -7,6 +7,7 @@ use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -26,6 +27,11 @@ use RuntimeException;
     'exercise_ability',
     'health_update_reminders_enabled',
     'health_update_reminder_interval_days',
+    'daily_activity_reminders_enabled',
+    'daily_activity_reminder_time',
+    'monthly_summaries_enabled',
+    'education_notifications_enabled',
+    'assessment_followups_enabled',
     'theme_preference',
 ])]
 #[Hidden(['password', 'remember_token'])]
@@ -107,6 +113,15 @@ class User extends Authenticatable implements MustVerifyEmail
             'exercise_ability' => 'string',
             'health_update_reminders_enabled' => 'boolean',
             'health_update_reminder_interval_days' => 'integer',
+            'daily_activity_reminders_enabled' => 'boolean',
+            'daily_activity_reminders_enabled_at' => 'datetime',
+            'daily_activity_reminder_time' => 'string',
+            'monthly_summaries_enabled' => 'boolean',
+            'monthly_summaries_enabled_at' => 'datetime',
+            'education_notifications_enabled' => 'boolean',
+            'education_notifications_enabled_at' => 'datetime',
+            'assessment_followups_enabled' => 'boolean',
+            'assessment_followups_enabled_at' => 'datetime',
             'theme_preference' => 'string',
             'is_active' => 'boolean',
         ];
@@ -120,6 +135,17 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isSuperAdmin(): bool
     {
         return $this->role === self::ROLE_SUPER_ADMIN;
+    }
+
+    protected function dailyActivityReminderTime(): Attribute
+    {
+        // PostgreSQL TIME is a local wall-clock value, not a timezone-aware date.
+        return Attribute::make(
+            get: static fn (?string $value): ?string => $value === null ? null : substr($value, 0, 5),
+            set: static fn (?string $value): ?string => $value !== null && strlen($value) === 5
+                ? $value.':00'
+                : $value,
+        );
     }
 
     public function sendEmailVerificationNotification(): void

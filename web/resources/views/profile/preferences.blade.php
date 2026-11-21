@@ -144,7 +144,47 @@
                 </select>
                 @error('health_update_reminder_interval_days') <p class="field-error" id="health_update_reminder_interval_days-error">{{ $message }}</p> @enderror
             </div>
+
+            <x-preference-toggle
+                name="daily_activity_reminders_enabled"
+                label="Daily activity reminders"
+                :value="$user->daily_activity_reminders_enabled"
+                description="Remind me to make time for general everyday activity."
+            />
+
+            <div class="form-field">
+                <label for="daily_activity_reminder_time">Preferred daily reminder time (Malaysia time)</label>
+                <input id="daily_activity_reminder_time" name="daily_activity_reminder_time" type="time" step="60"
+                    value="{{ old('daily_activity_reminder_time', $user->daily_activity_reminder_time) }}"
+                    aria-describedby="daily_activity_reminder_time-help{{ $errors->has('daily_activity_reminder_time') ? ' daily_activity_reminder_time-error' : '' }}"
+                    @if ($errors->has('daily_activity_reminder_time')) aria-invalid="true" @endif>
+                <span class="field-help" id="daily_activity_reminder_time-help">Choose a time when enabling daily reminders. Use 24-hour time, such as 08:30 or 18:45.</span>
+                @error('daily_activity_reminder_time') <p class="field-error" id="daily_activity_reminder_time-error" role="alert">{{ $message }}</p> @enderror
+            </div>
+
+            <x-preference-toggle
+                name="monthly_summaries_enabled"
+                label="Monthly health summaries"
+                :value="$user->monthly_summaries_enabled"
+                description="Notify me when a monthly summary of my saved health information is available."
+            />
+            <x-preference-toggle
+                name="education_notifications_enabled"
+                label="Health education updates"
+                :value="$user->education_notifications_enabled"
+                description="Notify me about published health education that matches my saved preferences."
+            />
+            @if (config('notifications.routine_delivery_enabled', false))
+                <x-preference-toggle
+                    name="assessment_followups_enabled"
+                    label="Assessment follow-up notices (in app only)"
+                    :value="$user->assessment_followups_enabled"
+                    description="For future assessments with a saved higher estimated likelihood alert, remind me in CarePulse about seven days later to review the result. This is optional and does not send follow-up emails."
+                />
+            @endif
         </section>
+
+        <p class="field-help" id="routine-delivery-description">Daily reminders, monthly summaries and education updates are not active yet. Saving preferences does not send a notification.</p>
 
         <button type="submit">Save preferences</button>
     </form>
