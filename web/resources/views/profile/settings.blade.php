@@ -51,11 +51,6 @@
                     <input id="profile-name" name="name" type="text" value="{{ old('name', $user->name) }}" maxlength="255" required autocomplete="name" @if ($errors->getBag('nameUpdate')->has('name')) aria-invalid="true" @endif>
                     @error('name', 'nameUpdate')<span class="field-error" role="alert">{{ $message }}</span>@enderror
                 </div>
-                <div class="form-field">
-                    <label for="profile-name-current-password">Current CarePulse password</label>
-                    <input id="profile-name-current-password" name="current_password" type="password" required autocomplete="current-password" @if ($errors->getBag('nameUpdate')->has('current_password')) aria-invalid="true" @endif>
-                    @error('current_password', 'nameUpdate')<span class="field-error" role="alert">{{ $message }}</span>@enderror
-                </div>
                 <button type="submit">Save name</button>
             </form>
         </section>

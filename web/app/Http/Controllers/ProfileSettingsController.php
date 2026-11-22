@@ -45,11 +45,7 @@ class ProfileSettingsController extends Controller
     public function updateName(Request $request): RedirectResponse
     {
         $validated = $request->validateWithBag('nameUpdate', [
-            'current_password' => ['bail', 'required', 'string', 'current_password'],
             'name' => ['required', 'string', 'max:255'],
-        ], [
-            'current_password.required' => 'Enter your current CarePulse password to change your name.',
-            'current_password.current_password' => 'Your current password is incorrect.',
         ]);
 
         $request->user()->forceFill(['name' => $validated['name']])->save();
