@@ -36,7 +36,7 @@
                     <p class="cp-education-eyebrow">Selected for your interests</p>
                     <h2 id="recommendations-heading">Recommended Education</h2>
                 </div>
-                <p>Recommendations use configured article preference tags when available, with legacy category and target preferences retained for older articles. Dietary restriction tags do not currently drive matching.</p>
+                <p>Recommendations are based on your saved food pattern and activity interest when available. Dietary restrictions do not currently affect article matching.</p>
             </div>
 
             <div class="cp-recommendation-grid">

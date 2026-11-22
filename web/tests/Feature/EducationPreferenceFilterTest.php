@@ -55,8 +55,8 @@ class EducationPreferenceFilterTest extends TestCase
             ->assertSee('Vegan card')
             ->assertSee('General diet card')
             ->assertSee('Cycling card')
-            ->assertSee('Recommendations use configured article preference tags when available, with legacy category and target preferences retained for older articles.')
-            ->assertSee('Dietary restriction tags do not currently drive matching.')
+            ->assertSee('Recommendations are based on your saved food pattern and activity interest when available.')
+            ->assertSee('Dietary restrictions do not currently affect article matching.')
             ->assertSee('Legacy article')
             ->assertDontSee('Unpublished vegan card');
 
