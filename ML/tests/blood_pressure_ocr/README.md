@@ -1,5 +1,9 @@
 # Blood pressure OCR evaluation set
 
+See [setup, verified results and limitations](../../../docs/blood-pressure-ocr.md)
+before acceptance testing. Keep additional local photos/manifests in the ignored
+`local/` subdirectory and pass `--manifest` to the evaluator.
+
 Keep only consented, non-identifiable monitor-display photos in this local
 folder. Do not include faces, names, room backgrounds, or other unnecessary
 personal details. Photos are processed by the local Flask service and are not
@@ -19,13 +23,12 @@ allowed when the monitor does not display pulse. These are OCR extraction
 metrics, not clinical accuracy. Keep sensitive photos and their manifest out of
 version control unless each participant has consented to sharing them.
 
-The initial mapping targets the common Omron M3 Comfort result layout. The
-seven-segment fallback assumes the uploaded image is tightly framed around the
-LCD and selects SYS, DIA, and PULSE areas by relative position; it does not yet
-find the LCD inside a full-device photograph. EasyOCR is tried first, then a
-strict seven-segment template recognizer. It does not claim support for all
-monitor models. Compare actual results with a manually verified dataset before
-drawing FYP conclusions.
+The specialised local reader now locates backlit LCDs and uses a pinned,
+synthetic-trained digit model with agreement checks. The original template
+regions and EasyOCR remain fallbacks. Gray non-backlit screens and genuine
+Omron M3 Comfort accuracy still require target photographs. See the linked
+report for held-out complete-reading results, separate digit results and the
+Node runtime requirement. It does not claim support for all monitor models.
 
 For local-only debugging, start Flask with `APP_ENV=local` and
 `BP_OCR_DEBUG=1`. The service logs raw OCR text, confidence, bounding boxes,
@@ -34,6 +37,6 @@ overwritable intermediate images to `ML/debug/`, which is ignored by Git.
 Keep debug mode disabled for normal use because logs contain displayed health
 readings.
 
-Recognizer unit tests use generated seven-segment masks, not captured patient
-photos. They verify the template and field-region logic but are not an OCR
-accuracy benchmark.
+Recognizer tests use generated masks and, when the optional dataset is present,
+three real dev photos. Those regression tests are not an accuracy benchmark;
+run the separate evaluator against a verified, held-out manifest.

@@ -54,8 +54,7 @@ class BloodPressureOcrService
             || ($result['success'] ?? null) !== true
             || ($result['needs_review'] ?? null) !== true
             || ! $this->isReading($result['systolic'] ?? null)
-            || ! $this->isReading($result['diastolic'] ?? null)
-            || ! $this->isOptionalReading($result['pulse'] ?? null)) {
+            || ! $this->isReading($result['diastolic'] ?? null)) {
             return ['status' => 422, 'payload' => ['success' => false, 'message' => self::UNREADABLE]];
         }
 
@@ -65,7 +64,7 @@ class BloodPressureOcrService
                 'success' => true,
                 'systolic' => $result['systolic'],
                 'diastolic' => $result['diastolic'],
-                'pulse' => $result['pulse'],
+                'pulse' => $this->isReading($result['pulse'] ?? null) ? $result['pulse'] : null,
                 'needs_review' => true,
             ],
         ];
@@ -74,11 +73,6 @@ class BloodPressureOcrService
     private function isReading(mixed $value): bool
     {
         return is_int($value) && $value >= 0 && $value <= 400;
-    }
-
-    private function isOptionalReading(mixed $value): bool
-    {
-        return $value === null || $this->isReading($value);
     }
 
     /** @return array{status:int,payload:array<string,mixed>} */
