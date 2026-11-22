@@ -190,6 +190,10 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
         ->middleware('throttle:5,1')
         ->name('profile.settings.password.update');
 
+    Route::delete('/profile/settings/account', [ProfileSettingsController::class, 'deleteAccount'])
+        ->middleware('throttle:5,1')
+        ->name('profile.settings.account.destroy');
+
     Route::get('/recommendations', [RecommendationController::class, 'index'])
         ->name('recommendations.index');
     Route::get('/notifications', [NotificationController::class, 'index'])

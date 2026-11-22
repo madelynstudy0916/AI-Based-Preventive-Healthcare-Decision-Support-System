@@ -21,6 +21,9 @@
 @endsection
 
 @section('content')
+    @if (session('account_deleted'))
+        <p class="account-deletion-confirmation" role="status">Your CarePulse account and associated personal data have been deleted.</p>
+    @endif
     <section class="landing-hero" aria-labelledby="hero-heading">
         <div class="hero-ambient" aria-hidden="true"></div>
         <div class="hero-copy">

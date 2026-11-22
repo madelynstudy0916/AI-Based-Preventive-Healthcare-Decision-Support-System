@@ -1313,6 +1313,37 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .settings-success-icon { flex: 0 0 auto; font-weight: 850; }
 .settings-lock-icon { flex: 0 0 auto; font-size: 1rem; line-height: 1.45; }
 .settings-password-form { margin-top: 0; }
+.settings-delete-account { margin-top: var(--cp-space-4); }
+.account-deletion-confirmation { width: min(52rem, calc(100% - 2rem)); margin: var(--cp-space-5) auto 0; padding: var(--cp-space-4); border: 1px solid var(--cp-success-border); border-radius: var(--cp-radius-control); background: var(--cp-success-bg); color: var(--cp-success); font-weight: 650; }
+.settings-delete-warning { margin-top: var(--cp-space-5); padding: var(--cp-space-4); border: 1px solid var(--cp-danger-border); border-left: .25rem solid var(--cp-danger); border-radius: var(--cp-radius-control); background: color-mix(in srgb, var(--cp-danger-bg) 72%, var(--cp-surface)); color: var(--cp-text); }
+.settings-delete-warning h3 { margin: 0; color: var(--cp-danger); font-size: .9375rem; }
+.settings-delete-warning p { margin: var(--cp-space-2) 0 0; color: var(--cp-muted); line-height: 1.55; }
+.settings-danger-button { min-height: 2.75rem; margin-top: var(--cp-space-4); padding: .65rem 1rem; border: 1px solid var(--cp-danger) !important; border-radius: var(--cp-radius-control); background: var(--cp-danger) !important; color: #fff !important; font: inherit; font-weight: 700; cursor: pointer; }
+.settings-danger-button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cp-danger) 82%, #000) !important; background: color-mix(in srgb, var(--cp-danger) 82%, #000) !important; }
+.settings-danger-button:disabled { border-color: var(--cp-border) !important; background: var(--cp-surface-alt) !important; color: var(--cp-muted) !important; cursor: not-allowed; }
+.settings-danger-button:focus-visible, .account-delete-cancel:focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 3px; }
+.account-delete-open { overflow: hidden; }
+.account-delete-dialog { position: fixed; inset: 0; box-sizing: border-box; width: min(28.75rem, calc(100vw - 2rem)); max-width: none; max-height: min(90vh, 48rem); max-height: min(90dvh, 48rem); margin: auto; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 0; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); color: var(--cp-text); box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 28%); }
+.account-delete-dialog::backdrop { background: rgb(9 19 18 / 68%); }
+.account-delete-dialog-content { display: grid; gap: var(--cp-space-5); min-width: 0; padding: clamp(1.25rem, 4vw, 1.75rem); }
+.account-delete-dialog-header { display: grid; justify-items: center; gap: var(--cp-space-2); text-align: center; }
+.account-delete-dialog h2 { margin: 0; color: var(--cp-text); font-size: 1.4rem; }
+.account-delete-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--cp-danger-border); border-radius: 50%; background: color-mix(in srgb, var(--cp-danger-bg) 68%, var(--cp-surface)); color: var(--cp-danger); }
+.account-delete-icon svg { width: 1.35rem; height: 1.35rem; }
+.account-delete-subtitle { margin: 0; color: var(--cp-muted); font-size: .9375rem; }
+.account-delete-warning-message { margin: 0; padding: var(--cp-space-3) var(--cp-space-4); border: 1px solid var(--cp-danger-border); border-radius: var(--cp-radius-control); background: color-mix(in srgb, var(--cp-danger-bg) 72%, var(--cp-surface)); color: var(--cp-text); line-height: 1.5; }
+.account-delete-dialog .field-error { margin: 0; }
+.account-delete-dialog form { display: grid; gap: var(--cp-space-4); min-width: 0; }
+.account-delete-dialog .form-field { min-width: 0; }
+.account-delete-dialog input { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: .65rem .75rem; border: 1px solid var(--cp-input-border); border-radius: var(--cp-radius-control); background: var(--cp-surface); color: var(--cp-text); font: inherit; }
+.account-delete-dialog input:focus-visible { border-color: var(--cp-primary); outline: 3px solid var(--cp-focus); outline-offset: 2px; }
+.account-delete-dialog input[aria-invalid="true"] { border-color: var(--cp-danger); }
+.account-delete-dialog .field-help { margin: 0; }
+.account-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cp-space-3); margin-top: var(--cp-space-2); }
+.account-delete-actions .settings-danger-button { margin-top: 0; }
+.account-delete-actions .account-delete-cancel { min-height: 2.75rem; padding: .65rem 1rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); background: var(--cp-surface); color: var(--cp-text); font: inherit; font-weight: 650; cursor: pointer; }
+.account-delete-actions .account-delete-cancel:hover { border-color: var(--cp-input-border); background: var(--cp-surface-alt); }
+@media (max-width: 520px) { .account-delete-actions { flex-direction: column-reverse; } .account-delete-actions > button { width: 100%; } }
 .settings-password-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-6); }
 .settings-password-grid > .form-field { min-width: 0; }
 .profile-settings .password-input-wrap { position: relative; }
