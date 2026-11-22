@@ -7,6 +7,7 @@ import './recommendation-methodology';
 import './model-evaluation';
 import './developer-profiles';
 import './logout-confirmation';
+import './account-deletion';
 import './confirmation-dialog';
 import { initializeGlobalSubmissionProtection } from './form-submission-protection';
 import './measurement-guidance';

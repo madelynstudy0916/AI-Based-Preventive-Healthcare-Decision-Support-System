@@ -20,7 +20,10 @@ class ProfileSettingsTest extends TestCase
             ->assertOk()
             ->assertSee('Account Settings')
             ->assertSee('Account Information')
+            ->assertSee($user->name)
             ->assertSee($user->email)
+            ->assertSee('id="profile-name"', false)
+            ->assertSee('Save name')
             ->assertSee('Change Email Address')
             ->assertSee('Change Password')
             ->assertSee('id="new_password"', false)
@@ -45,8 +48,84 @@ class ProfileSettingsTest extends TestCase
         $this->get(route('profile.settings.edit'))
             ->assertRedirect(route('login'));
 
+        $this->patch(route('profile.name.update'), ['name' => 'Guest Name'])
+            ->assertRedirect(route('login'));
+
         $this->put(route('profile.settings.password.update'), [])
             ->assertRedirect(route('login'));
+    }
+
+    public function test_authenticated_user_can_update_name_without_password_and_sensitive_fields_are_unchanged(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Before Name',
+            'email' => 'before@example.test',
+            'password' => Hash::make('CurrentPass123!'),
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('profile.name.update'), ['name' => 'Updated Name'])
+            ->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHas('status', 'Your name has been updated.');
+
+        $updated = $user->fresh();
+        $this->assertSame('Updated Name', $updated->name);
+        $this->assertSame('before@example.test', $updated->email);
+        $this->assertTrue(Hash::check('CurrentPass123!', $updated->password));
+    }
+
+    public function test_name_update_only_changes_the_authenticated_users_own_account(): void
+    {
+        $user = User::factory()->create(['name' => 'Signed In User']);
+        $otherUser = User::factory()->create(['name' => 'Other User']);
+
+        $this->actingAs($user)
+            ->patch(route('profile.name.update'), [
+                'name' => 'Updated Signed In User',
+                'user_id' => $otherUser->id,
+                'email' => 'other-updated@example.test',
+            ])
+            ->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHas('status', 'Your name has been updated.');
+
+        $this->assertSame('Updated Signed In User', $user->fresh()->name);
+        $this->assertSame('Other User', $otherUser->fresh()->name);
+        $this->assertSame($otherUser->email, $otherUser->fresh()->email);
+    }
+
+    public function test_empty_or_oversized_names_are_rejected_with_name_update_errors(): void
+    {
+        $user = User::factory()->create(['name' => 'Original Name']);
+        $this->actingAs($user);
+
+        $this->from(route('profile.settings.edit'))
+            ->patch(route('profile.name.update'), ['name' => ''])
+            ->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHasErrors(['name'], null, 'nameUpdate');
+        $this->assertSame(
+            'The name field is required.',
+            session('errors')->getBag('nameUpdate')->first('name')
+        );
+
+        $this->from(route('profile.settings.edit'))
+            ->patch(route('profile.name.update'), ['name' => str_repeat('n', 256)])
+            ->assertRedirect(route('profile.settings.edit'))
+            ->assertSessionHasErrors(['name'], null, 'nameUpdate');
+
+        $this->assertSame('Original Name', $user->fresh()->name);
+    }
+
+    public function test_name_settings_form_has_no_password_field_and_keeps_csrf_and_patch_method(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('profile.settings.edit'))
+            ->assertOk()
+            ->assertSee('name="_token"', false)
+            ->assertSee('name="_method" value="PATCH"', false)
+            ->assertSee('id="profile-name"', false)
+            ->assertDontSee('profile-name-current-password');
     }
 
     public function test_admins_are_redirected_from_settings(): void

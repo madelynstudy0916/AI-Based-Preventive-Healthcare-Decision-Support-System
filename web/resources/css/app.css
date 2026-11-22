@@ -516,8 +516,19 @@ html[data-theme="dark"] .recommendation-methodology .methodology-cta { color: va
 .lifestyle-timeline h3 { margin: .25rem 0; }
 .lifestyle-timeline p { margin: .25rem 0; }
 .lifestyle-next, .lifestyle-interpretation { padding: 1.25rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); }
-.lifestyle-primary-action { display: block; padding: .75rem 1rem; border-radius: var(--cp-radius-control); background: var(--cp-primary); color: white; text-align: center; font-weight: 700; }
-.lifestyle-next hr { border: 0; border-top: 1px solid var(--cp-border); }
+.lifestyle-next { display: grid; align-content: start; gap: 1rem; }
+.lifestyle-next-heading h2 { margin: 0; }
+.lifestyle-next-heading p { margin: .3rem 0 0; color: var(--cp-muted); }
+.lifestyle-next-primary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.lifestyle-result a.lifestyle-primary-action { display: inline-flex; align-items: center; justify-content: center; width: auto; max-width: 100%; min-height: 2.75rem; text-align: center; text-decoration: none; }
+.lifestyle-next-education-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem .25rem; border-radius: var(--cp-radius-control); font-weight: 650; text-decoration: none; }
+.lifestyle-next-navigation { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: .25rem .5rem; margin: 0; padding-top: .75rem; border-top: 1px solid var(--cp-border); }
+.lifestyle-next-navigation a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: .35rem .5rem; border-radius: var(--cp-radius-control); text-decoration: none; }
+.lifestyle-next-navigation a:hover, .lifestyle-next-education-link:hover { background: var(--cp-selected); }
+.lifestyle-next-link-icon { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; color: var(--cp-primary); }
+.lifestyle-health-reminder { margin: 0; padding-top: .75rem; border-top: 1px solid var(--cp-border); color: var(--cp-muted); font-size: .9375rem; }
+.lifestyle-interpretation h2 { margin: 0 0 .35rem; }
+.lifestyle-interpretation p { margin: 0; color: var(--cp-muted); }
 .lifestyle-disclosure { border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); padding: .25rem 1rem; }
 .lifestyle-disclosure summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; min-height: 3rem; cursor: pointer; font-weight: 700; }
 .lifestyle-disclosure summary span { color: var(--cp-muted); font-size: .875rem; font-weight: 400; }
@@ -528,8 +539,8 @@ html[data-theme="dark"] .recommendation-methodology .methodology-cta { color: va
 .lifestyle-comparison th, .lifestyle-comparison td { padding: .6rem; border: 1px solid var(--cp-border); text-align: left; }
 .lifestyle-comparison th { background: var(--cp-selected); }
 @media (max-width: 900px) { .lifestyle-glance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .lifestyle-attention-grid, .lifestyle-glance-grid, .lifestyle-history-layout { grid-template-columns: minmax(0, 1fr); } .lifestyle-outcome-mark { flex-basis: 3.5rem; height: 3.5rem; font-size: 1.5rem; } .lifestyle-bar-row { grid-template-columns: minmax(6rem, 1fr) minmax(3rem, 1fr) auto; } }
-@media print { .lifestyle-result { gap: .7rem; } .lifestyle-outcome, .lifestyle-panel, .lifestyle-attention-card, .lifestyle-next, .lifestyle-interpretation { break-inside: avoid; print-color-adjust: exact; } .lifestyle-attention-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lifestyle-glance-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lifestyle-history-layout { grid-template-columns: 1fr; } .lifestyle-result .lifestyle-disclosure:not([open]) > :not(summary) { display: none; } .lifestyle-result a { color: #111; text-decoration: underline; } .lifestyle-result .lifestyle-primary-action { background: none; color: #111; padding: 0; text-align: left; } .skip-link { display: none !important; } }
+@media (max-width: 640px) { .lifestyle-attention-grid, .lifestyle-glance-grid, .lifestyle-history-layout { grid-template-columns: minmax(0, 1fr); } .lifestyle-outcome-mark { flex-basis: 3.5rem; height: 3.5rem; font-size: 1.5rem; } .lifestyle-bar-row { grid-template-columns: minmax(6rem, 1fr) minmax(3rem, 1fr) auto; } .lifestyle-next { padding: 1rem; } .lifestyle-next-primary-actions { align-items: stretch; flex-direction: column; } .lifestyle-result a.lifestyle-primary-action { width: 100%; } .lifestyle-next-education-link { align-self: flex-start; } .lifestyle-next-navigation { gap: .25rem; } }
+@media print { .lifestyle-result { gap: .7rem; } .lifestyle-outcome, .lifestyle-panel, .lifestyle-attention-card, .lifestyle-next, .lifestyle-interpretation { break-inside: avoid; print-color-adjust: exact; } .lifestyle-attention-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lifestyle-glance-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lifestyle-history-layout { grid-template-columns: 1fr; } .lifestyle-result .lifestyle-disclosure:not([open]) > :not(summary) { display: none; } .lifestyle-result a { color: #111; text-decoration: underline; } .lifestyle-result a.lifestyle-primary-action { border: 0 !important; background: none !important; color: #111 !important; padding: 0 !important; text-align: left; } .skip-link { display: none !important; } }
 .lifestyle-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
 .lifestyle-result .lifestyle-icon-heading { display: flex; align-items: center; gap: .75rem; font-size: 1.25rem; line-height: 1.4; margin: 0 0 1rem; }
 .lifestyle-profile > h2 { margin: 0; }
@@ -1313,6 +1324,37 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .settings-success-icon { flex: 0 0 auto; font-weight: 850; }
 .settings-lock-icon { flex: 0 0 auto; font-size: 1rem; line-height: 1.45; }
 .settings-password-form { margin-top: 0; }
+.settings-delete-account { margin-top: var(--cp-space-4); }
+.account-deletion-confirmation { width: min(52rem, calc(100% - 2rem)); margin: var(--cp-space-5) auto 0; padding: var(--cp-space-4); border: 1px solid var(--cp-success-border); border-radius: var(--cp-radius-control); background: var(--cp-success-bg); color: var(--cp-success); font-weight: 650; }
+.settings-delete-warning { margin-top: var(--cp-space-5); padding: var(--cp-space-4); border: 1px solid var(--cp-danger-border); border-left: .25rem solid var(--cp-danger); border-radius: var(--cp-radius-control); background: color-mix(in srgb, var(--cp-danger-bg) 72%, var(--cp-surface)); color: var(--cp-text); }
+.settings-delete-warning h3 { margin: 0; color: var(--cp-danger); font-size: .9375rem; }
+.settings-delete-warning p { margin: var(--cp-space-2) 0 0; color: var(--cp-muted); line-height: 1.55; }
+.settings-danger-button { min-height: 2.75rem; margin-top: var(--cp-space-4); padding: .65rem 1rem; border: 1px solid var(--cp-danger) !important; border-radius: var(--cp-radius-control); background: var(--cp-danger) !important; color: #fff !important; font: inherit; font-weight: 700; cursor: pointer; }
+.settings-danger-button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--cp-danger) 82%, #000) !important; background: color-mix(in srgb, var(--cp-danger) 82%, #000) !important; }
+.settings-danger-button:disabled { border-color: var(--cp-border) !important; background: var(--cp-surface-alt) !important; color: var(--cp-muted) !important; cursor: not-allowed; }
+.settings-danger-button:focus-visible, .account-delete-cancel:focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 3px; }
+.account-delete-open { overflow: hidden; }
+.account-delete-dialog { position: fixed; inset: 0; box-sizing: border-box; width: min(28.75rem, calc(100vw - 2rem)); max-width: none; max-height: min(90vh, 48rem); max-height: min(90dvh, 48rem); margin: auto; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 0; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); color: var(--cp-text); box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 28%); }
+.account-delete-dialog::backdrop { background: rgb(9 19 18 / 68%); }
+.account-delete-dialog-content { display: grid; gap: var(--cp-space-5); min-width: 0; padding: clamp(1.25rem, 4vw, 1.75rem); }
+.account-delete-dialog-header { display: grid; justify-items: center; gap: var(--cp-space-2); text-align: center; }
+.account-delete-dialog h2 { margin: 0; color: var(--cp-text); font-size: 1.4rem; }
+.account-delete-icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--cp-danger-border); border-radius: 50%; background: color-mix(in srgb, var(--cp-danger-bg) 68%, var(--cp-surface)); color: var(--cp-danger); }
+.account-delete-icon svg { width: 1.35rem; height: 1.35rem; }
+.account-delete-subtitle { margin: 0; color: var(--cp-muted); font-size: .9375rem; }
+.account-delete-warning-message { margin: 0; padding: var(--cp-space-3) var(--cp-space-4); border: 1px solid var(--cp-danger-border); border-radius: var(--cp-radius-control); background: color-mix(in srgb, var(--cp-danger-bg) 72%, var(--cp-surface)); color: var(--cp-text); line-height: 1.5; }
+.account-delete-dialog .field-error { margin: 0; }
+.account-delete-dialog form { display: grid; gap: var(--cp-space-4); min-width: 0; }
+.account-delete-dialog .form-field { min-width: 0; }
+.account-delete-dialog input { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: .65rem .75rem; border: 1px solid var(--cp-input-border); border-radius: var(--cp-radius-control); background: var(--cp-surface); color: var(--cp-text); font: inherit; }
+.account-delete-dialog input:focus-visible { border-color: var(--cp-primary); outline: 3px solid var(--cp-focus); outline-offset: 2px; }
+.account-delete-dialog input[aria-invalid="true"] { border-color: var(--cp-danger); }
+.account-delete-dialog .field-help { margin: 0; }
+.account-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cp-space-3); margin-top: var(--cp-space-2); }
+.account-delete-actions .settings-danger-button { margin-top: 0; }
+.account-delete-actions .account-delete-cancel { min-height: 2.75rem; padding: .65rem 1rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); background: var(--cp-surface); color: var(--cp-text); font: inherit; font-weight: 650; cursor: pointer; }
+.account-delete-actions .account-delete-cancel:hover { border-color: var(--cp-input-border); background: var(--cp-surface-alt); }
+@media (max-width: 520px) { .account-delete-actions { flex-direction: column-reverse; } .account-delete-actions > button { width: 100%; } }
 .settings-password-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-6); }
 .settings-password-grid > .form-field { min-width: 0; }
 .profile-settings .password-input-wrap { position: relative; }

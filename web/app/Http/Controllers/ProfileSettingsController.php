@@ -9,6 +9,9 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -42,11 +45,7 @@ class ProfileSettingsController extends Controller
     public function updateName(Request $request): RedirectResponse
     {
         $validated = $request->validateWithBag('nameUpdate', [
-            'current_password' => ['bail', 'required', 'string', 'current_password'],
             'name' => ['required', 'string', 'max:255'],
-        ], [
-            'current_password.required' => 'Enter your current CarePulse password to change your name.',
-            'current_password.current_password' => 'Your current password is incorrect.',
         ]);
 
         $request->user()->forceFill(['name' => $validated['name']])->save();
@@ -237,6 +236,89 @@ class ProfileSettingsController extends Controller
         return redirect()
             ->route($this->settingsRoute($request))
             ->with('status', 'Your password has been changed.');
+    }
+
+    public function deleteAccount(Request $request): RedirectResponse
+    {
+        $validated = $request->validateWithBag('accountDeletion', [
+            'current_password' => ['bail', 'required', 'string', 'current_password'],
+            'confirmation' => ['bail', 'required', 'string', Rule::in(['DELETE'])],
+        ], [
+            'current_password.required' => 'Enter your current CarePulse password to delete your account.',
+            'current_password.current_password' => 'Your current password is incorrect.',
+            'confirmation.in' => 'Type DELETE exactly to confirm account deletion.',
+        ]);
+
+        $user = $request->user();
+        abort_unless($user instanceof User && ! $user->isAdmin(), 403);
+
+        $sessionConnectionName = config('session.connection') ?: config('database.default');
+        $databaseSessions = config('session.driver') === 'database';
+        $sessionCleanupIsAtomic = $databaseSessions
+            && $sessionConnectionName === config('database.default');
+
+        try {
+            DB::transaction(function () use ($user, $databaseSessions, $sessionCleanupIsAtomic, $sessionConnectionName): void {
+                $account = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+
+                if ($account->isAdmin()) {
+                    throw new \RuntimeException('Administrator accounts cannot be removed through user settings.');
+                }
+
+                DB::table('password_reset_tokens')->where('email', $account->email)->delete();
+
+                if ($databaseSessions && $sessionCleanupIsAtomic) {
+                    DB::connection($sessionConnectionName)
+                        ->table(config('session.table', 'sessions'))
+                        ->where('user_id', $account->getAuthIdentifier())
+                        ->delete();
+                }
+
+                // User-owned foreign keys cascade to health data, assessment history,
+                // recommendation items, reports, reminders, notifications and feedback.
+                // Shared articles, rules, models and other users' rows have no such path.
+                $account->delete();
+            });
+        } catch (Throwable $exception) {
+            Log::error('Account deletion database transaction failed.', [
+                'exception' => $exception::class,
+            ]);
+
+            return redirect()
+                ->route($this->settingsRoute($request))
+                ->withErrors(['account' => 'We could not delete your account. No database changes were saved.'], 'accountDeletion');
+        }
+
+        // If sessions use another database connection, delete those session rows
+        // after the account transaction; separate connections cannot share its rollback.
+        if ($databaseSessions && ! $sessionCleanupIsAtomic) {
+            try {
+                DB::connection($sessionConnectionName)
+                    ->table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->getAuthIdentifier())
+                    ->delete();
+            } catch (Throwable $exception) {
+                Log::warning('Account was deleted, but cleanup of sessions on a separate connection failed.', [
+                    'exception' => $exception::class,
+                ]);
+            }
+        }
+
+        try {
+            $recallerCookie = Auth::guard()->getRecallerName();
+            Cookie::queue(Cookie::forget($recallerCookie));
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            Auth::forgetGuards();
+        } catch (Throwable $exception) {
+            // The account transaction already committed. Do not report a failed
+            // deletion when only session finalization had a problem.
+            Log::warning('Account was deleted, but session finalization failed.', [
+                'exception' => $exception::class,
+            ]);
+        }
+
+        return redirect('/')->with('account_deleted', true);
     }
 
     private function settingsRoute(Request $request): string

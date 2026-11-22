@@ -51,11 +51,6 @@
                     <input id="profile-name" name="name" type="text" value="{{ old('name', $user->name) }}" maxlength="255" required autocomplete="name" @if ($errors->getBag('nameUpdate')->has('name')) aria-invalid="true" @endif>
                     @error('name', 'nameUpdate')<span class="field-error" role="alert">{{ $message }}</span>@enderror
                 </div>
-                <div class="form-field">
-                    <label for="profile-name-current-password">Current CarePulse password</label>
-                    <input id="profile-name-current-password" name="current_password" type="password" required autocomplete="current-password" @if ($errors->getBag('nameUpdate')->has('current_password')) aria-invalid="true" @endif>
-                    @error('current_password', 'nameUpdate')<span class="field-error" role="alert">{{ $message }}</span>@enderror
-                </div>
                 <button type="submit">Save name</button>
             </form>
         </section>
@@ -370,6 +365,67 @@
             </form>
         </section>
     </div>
+
+    @unless ($adminProfile)
+        <section class="settings-card panel settings-delete-account" aria-labelledby="delete-account-heading">
+            <div class="settings-card-header">
+                <div>
+                    <div class="settings-card-eyebrow">Account management</div>
+                    <h2 id="delete-account-heading">Delete Account</h2>
+                </div>
+                <span class="settings-card-index" aria-hidden="true">05</span>
+            </div>
+            <p class="settings-card-description">Permanently delete your CarePulse account and its associated personal health information.</p>
+
+            <div class="settings-delete-warning" role="note" aria-labelledby="delete-warning-heading">
+                <h3 id="delete-warning-heading">Permanent account removal</h3>
+                <p>Your profile, health records, prediction history, recommendations, reports and other associated personal data will be permanently removed.</p>
+            </div>
+
+            <button class="settings-danger-button" type="button" data-account-delete-open aria-haspopup="dialog" aria-controls="account-delete-dialog">Delete My Account</button>
+        </section>
+
+        <dialog class="account-delete-dialog" id="account-delete-dialog" aria-labelledby="account-delete-title" aria-describedby="account-delete-warning" data-account-delete-dialog @if ($errors->getBag('accountDeletion')->any()) data-open-on-load @endif>
+            <div class="account-delete-dialog-content">
+                <header class="account-delete-dialog-header">
+                    <span class="account-delete-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 3.5 21 20H3L12 3.5Z"></path>
+                            <path d="M12 9v5"></path>
+                            <path d="M12 17.5h.01"></path>
+                        </svg>
+                    </span>
+                    <h2 id="account-delete-title">Delete your account?</h2>
+                    <p class="account-delete-subtitle">This action is permanent and cannot be undone.</p>
+                </header>
+                <p id="account-delete-warning" class="account-delete-warning-message">Your account and associated personal health information will be deleted.</p>
+
+                @error('account', 'accountDeletion')
+                    <p class="field-error" role="alert">{{ $message }}</p>
+                @enderror
+
+                <form method="POST" action="{{ route('profile.settings.account.destroy') }}" data-account-delete-form>
+                    @csrf
+                    @method('DELETE')
+                    <div class="form-field">
+                        <label for="delete-account-password">Current CarePulse password</label>
+                        <input id="delete-account-password" name="current_password" type="password" required autocomplete="current-password" data-account-delete-password @if ($errors->getBag('accountDeletion')->has('current_password')) aria-invalid="true" @endif>
+                        @error('current_password', 'accountDeletion')<span class="field-error" role="alert">{{ $message }}</span>@enderror
+                    </div>
+                    <div class="form-field">
+                        <label for="delete-account-confirmation">Type <strong>DELETE</strong> to confirm</label>
+                        <input id="delete-account-confirmation" name="confirmation" type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="delete-account-confirmation-help" data-account-delete-confirmation @if ($errors->getBag('accountDeletion')->has('confirmation')) aria-invalid="true" @endif>
+                        <span class="field-help" id="delete-account-confirmation-help">Enter DELETE in uppercase.</span>
+                        @error('confirmation', 'accountDeletion')<span class="field-error" role="alert">{{ $message }}</span>@enderror
+                    </div>
+                    <div class="account-delete-actions">
+                        <button class="account-delete-cancel" type="button" data-account-delete-cancel>Cancel</button>
+                        <button class="settings-danger-button" type="submit" disabled data-account-delete-submit data-loading-label="Deleting account">Delete Account</button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+    @endunless
 </main>
 <x-footer />
 </body>

@@ -71,11 +71,21 @@
             @else<p class="lifestyle-neutral-note">No previous compatible detailed assessment is available. A second compatible assessment will enable comparison.</p>@endif
             <a href="{{ route('dashboard') }}#assessment-history"><span class="lifestyle-icon-holder"><x-icon name="calendar" size="26" /></span> View assessment history</a>
         </section>
-        <aside class="lifestyle-next"><h2>Your next step</h2><p>Check the answers saved with this assessment.</p>
-            @if ($resultData['hasMissing'])<a class="lifestyle-primary-action" href="#original-answers">Review assessment answers</a>@else<a class="lifestyle-primary-action" href="{{ route('education.index') }}">Explore health guidance</a>@endif
-            <p><a href="{{ route('education.index') }}">Explore health education</a></p><p><a href="{{ route('dashboard') }}#assessment-history"><span class="lifestyle-icon-holder"><x-icon name="calendar" size="26" /></span> View assessment history</a></p><p><a href="{{ route('health-records.index') }}">View health records</a></p>
-            @if ($latestReport)<p><a href="{{ route('health-reports.pdf', $latestReport->id) }}"><span class="lifestyle-icon-holder"><x-icon name="document-download" size="26" /></span> Download report</a></p>@endif
-            <hr><p>Concerned about your health? Speak with a healthcare professional.</p>
+        <aside class="lifestyle-next" aria-labelledby="next-step-heading">
+            <header class="lifestyle-next-heading">
+                <h2 id="next-step-heading">Your next step</h2>
+                <p>Check the answers saved with this assessment.</p>
+            </header>
+            <div class="lifestyle-next-primary-actions" aria-label="Recommended next steps">
+                @if ($resultData['hasMissing'])<a class="button lifestyle-primary-action" href="#original-answers">Review assessment answers</a>@else<a class="button lifestyle-primary-action" href="{{ route('education.index') }}">Explore health guidance</a>@endif
+                <a class="lifestyle-next-education-link" href="{{ route('education.index') }}">Explore health education</a>
+            </div>
+            <nav class="lifestyle-next-navigation" aria-label="Related health account links">
+                <a href="{{ route('dashboard') }}#assessment-history"><span class="lifestyle-next-link-icon" aria-hidden="true"><x-icon name="calendar" size="18" /></span>View assessment history</a>
+                <a href="{{ route('health-records.index') }}">View health records</a>
+                @if ($latestReport)<a href="{{ route('health-reports.pdf', $latestReport->id) }}"><span class="lifestyle-next-link-icon" aria-hidden="true"><x-icon name="document-download" size="18" /></span>Download report</a>@endif
+            </nav>
+            <p class="lifestyle-health-reminder">Concerned about your health? Speak with a healthcare professional.</p>
         </aside>
     </div>
 

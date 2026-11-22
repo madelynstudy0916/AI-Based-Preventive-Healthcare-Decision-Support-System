@@ -6,7 +6,7 @@
     <x-page-title title="Personalised Recommendations" />
     @include('layouts.partials.assets')
     <style>
-        .recommendations-page { --rec-ink: var(--cp-text, #20302e); --rec-muted: var(--cp-muted, #596763); --rec-border: var(--cp-border, #dce5e1); --rec-surface: var(--cp-surface, #fff); --rec-soft: var(--cp-surface-alt, #f4f8f5); --rec-teal: var(--cp-primary, #32756f); width: min(calc(100% - 2rem), 75rem); margin: 0 auto; padding: 1.5rem 0 3rem; color: var(--rec-ink); }
+        .recommendations-page { --rec-ink: var(--cp-text, #20302e); --rec-muted: var(--cp-muted, #596763); --rec-border: var(--cp-border, #dce5e1); --rec-surface: var(--cp-surface, #fff); --rec-soft: var(--cp-surface-alt, #f4f8f5); --rec-teal: var(--cp-primary, #32756f); width: min(calc(100% - 2rem), 75rem); margin: 0 auto; padding: 2rem 0 3rem; color: var(--rec-ink); }
         .recommendations-page *, .recommendations-page *::before, .recommendations-page *::after { box-sizing: border-box; }
         .recommendations-page a { color: var(--rec-teal); }
         .recommendations-page a:focus-visible, .recommendations-page button:focus-visible, .recommendations-page summary:focus-visible { outline: 3px solid var(--cp-focus, #5580ac); outline-offset: 3px; }
@@ -70,21 +70,25 @@
         .rec-education-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .8rem; }
         .rec-education-heading p { margin: .25rem 0 0; color: var(--rec-muted); }
         .rec-education-panel { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid var(--rec-border); border-radius: .9rem; padding: 1.2rem; background: linear-gradient(110deg, var(--rec-soft), var(--rec-surface)); }
+        .rec-education-panel > div { flex: 1 1 auto; min-width: 0; }
         .rec-education-panel h3 { margin-bottom: .35rem; }
         .rec-education-panel p { margin: 0; color: var(--rec-muted); line-height: 1.5; }
-        .rec-safety-notice { margin: 1.2rem 0 0; border-left: 4px solid var(--rec-teal); border-radius: .25rem .7rem .7rem .25rem; padding: .85rem 1rem; background: var(--rec-soft); color: var(--rec-muted); line-height: 1.55; }
+        .recommendations-page .rec-education-panel .rec-primary-link { flex: 0 0 auto; white-space: nowrap; }
+        .rec-safety-notice { width: 100%; margin: 1.2rem 0 0; border-left: 4px solid var(--rec-teal); border-radius: .25rem .7rem .7rem .25rem; padding: .85rem 1rem; background: var(--rec-soft); color: var(--rec-muted); }
+        .rec-safety-notice p { max-width: 75ch; margin: 0; color: inherit; line-height: 1.55; }
         .rec-empty-overview { background: linear-gradient(120deg, var(--rec-soft), var(--rec-surface)); }
         .rec-empty-recommendations { margin-top: 1.2rem; }
         @media (max-width: 58rem) { .rec-layout { grid-template-columns: minmax(0, 1fr); } .rec-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 46rem) { .rec-intro { align-items: flex-start; flex-direction: column; } .rec-overview { grid-template-columns: minmax(0, 1fr); } .rec-context { order: 2; } .rec-card-grid { grid-template-columns: minmax(0, 1fr); } .rec-card--feature { grid-column: auto; } .rec-sidebar { grid-template-columns: minmax(0, 1fr); } .rec-section-heading, .rec-education-heading, .rec-education-panel { align-items: flex-start; flex-direction: column; } .rec-count { white-space: normal; } }
+        @media (max-width: 46rem) { .rec-intro { align-items: flex-start; flex-direction: column; } .rec-overview { grid-template-columns: minmax(0, 1fr); } .rec-context { order: 2; } .rec-card-grid { grid-template-columns: minmax(0, 1fr); } .rec-card--feature { grid-column: auto; } .rec-sidebar { grid-template-columns: minmax(0, 1fr); } .rec-section-heading, .rec-education-heading, .rec-education-panel { align-items: flex-start; flex-direction: column; } .recommendations-page .rec-education-panel .rec-primary-link { align-self: flex-start; } .rec-count { white-space: normal; } }
         @media (max-width: 22rem) { .recommendations-page { width: min(calc(100% - 1.25rem), 75rem); } .rec-panel, .rec-card, .rec-sidebar-card { padding: .85rem; } .rec-link-button, .rec-primary-link { width: 100%; } }
         @media (prefers-reduced-motion: no-preference) { .rec-card, .rec-filter { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; } .rec-card:hover { box-shadow: 0 .35rem 1rem rgb(32 48 46 / 8%); } }
-        @media print { .recommendations-page { width: 100%; padding: 0; } .rec-intro .rec-link-button, .rec-filters, .rec-results-status, .rec-sidebar, .rec-education-heading a, .rec-education-panel a { display: none !important; } .rec-layout, .rec-overview { display: block; } .rec-panel, .rec-card, .rec-education-panel { break-inside: avoid; box-shadow: none; margin-bottom: .6rem; } .rec-model-details > *, .rec-why > * { display: block !important; } .rec-model-details summary, .rec-why summary { list-style: none; } [data-rec-cards] > [hidden] { display: block !important; } .rec-safety-notice { break-inside: avoid; } }
+        @media print { .recommendations-page { width: 100%; padding: 0; } .rec-intro .rec-link-button, .rec-filters, .rec-results-status, .rec-sidebar, .rec-education-panel a { display: none !important; } .rec-layout, .rec-overview { display: block; } .rec-panel, .rec-card, .rec-education-panel { break-inside: avoid; box-shadow: none; margin-bottom: .6rem; } .rec-model-details > *, .rec-why > * { display: block !important; } .rec-model-details summary, .rec-why summary { list-style: none; } [data-rec-cards] > [hidden] { display: block !important; } .rec-safety-notice { break-inside: avoid; } }
     </style>
 </head>
-<body>
-<main>
-    <x-app-navigation :unread-notification-count="$unreadNotificationCount" />
+<body class="carepulse-experience carepulse-authenticated">
+<a class="skip-link" href="#main-content">Skip to content</a>
+<x-app-navigation :unread-notification-count="$unreadNotificationCount" />
+<main id="main-content" class="experience-main">
 
     @php
         $items = $recommendation?->items ?? collect();
@@ -260,12 +264,12 @@
         @endif
 
         <section class="rec-education" aria-labelledby="rec-education-heading">
-            <div class="rec-education-heading"><div><h2 id="rec-education-heading">Keep learning, in your own way</h2><p>Explore supporting health education.</p></div><a href="{{ route('education.index') }}">Browse Health Education ↗</a></div>
+            <div class="rec-education-heading"><div><h2 id="rec-education-heading">Keep learning, in your own way</h2><p>Explore supporting health education.</p></div></div>
             <article class="rec-education-panel"><div><h3>Explore Health Education</h3><p>Browse the existing collection of published general health education articles.</p></div><a class="rec-primary-link" href="{{ route('education.index') }}">Browse articles <span aria-hidden="true">↗</span></a></article>
         </section>
 
         @if ($recommendation)
-            <p class="rec-safety-notice" role="note">CarePulse provides general preventive health guidance based on your saved preferences and model classification. These suggestions are for health-awareness and educational purposes only and do not constitute a medical diagnosis, treatment plan or substitute for advice from a qualified healthcare professional.</p>
+            <aside class="rec-safety-notice" role="note"><p>CarePulse provides general preventive health guidance based on your saved preferences and model classification. These suggestions are for health-awareness and educational purposes only and do not constitute a medical diagnosis, treatment plan or substitute for advice from a qualified healthcare professional.</p></aside>
         @endif
     </div>
 </main>
