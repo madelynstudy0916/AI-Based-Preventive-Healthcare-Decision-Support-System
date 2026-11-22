@@ -1,5 +1,7 @@
 ﻿.cp-article-rating { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .5rem 0; color: var(--cp-muted); font-size: .9rem; }
 .cp-article-rating > span:first-child { color: #b98516; font-size: 1.1rem; }
+.cp-article-rating.is-unrated { gap: .25rem; color: var(--cp-muted); }
+.cp-article-rating.is-unrated > span:first-child { color: var(--cp-muted); font-size: .9em; }
 .cp-article-rating strong { color: var(--cp-text); }
 .cp-article-feedback { margin-top: 1.5rem; padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); }
 .cp-feedback-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 1rem; }

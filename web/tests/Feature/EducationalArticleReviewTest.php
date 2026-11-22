@@ -204,10 +204,10 @@ class EducationalArticleReviewTest extends TestCase
         $article->reviews()->create(['user_id' => $secondUser->id, 'rating' => 5]);
 
         $this->actingAs(User::factory()->create())->get(route('education.index'))
-            ->assertOk()->assertSee('4.5 / 5.0')->assertSee('2 ratings')->assertSee('Not yet rated');
+            ->assertOk()->assertSee('4.5 / 5.0')->assertSee('2 ratings')->assertSee('No ratings yet');
         $this->get(route('education.show', $article))->assertOk()->assertSee('4.5 / 5.0')->assertSee('2 ratings')
             ->assertDontSee('Private feedback');
-        $this->get(route('education.show', $unrated))->assertOk()->assertSee('Not yet rated');
+        $this->get(route('education.show', $unrated))->assertOk()->assertSee('No ratings yet');
         $this->assertSame(2, $article->reviews()->count());
         $this->assertSame(4.5, (float) $article->reviews()->avg('rating'));
     }

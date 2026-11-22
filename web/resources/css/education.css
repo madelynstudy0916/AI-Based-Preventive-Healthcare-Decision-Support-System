@@ -26,8 +26,8 @@
 .cp-recommendation-copy h4 a { color: var(--cp-text); text-decoration: none; }
 .cp-recommendation-copy h4 a:hover { color: var(--cp-link); text-decoration: underline; }
 .cp-recommendation-copy > p { display: -webkit-box; overflow: hidden; margin: .3rem 0; color: var(--cp-muted); font-size: .85rem; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.cp-education-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; color: var(--cp-muted); font-size: .78rem; }
-.cp-education-card-meta .cp-article-rating { margin: 0; font-size: .78rem; }
+.cp-education-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .75rem; color: var(--cp-muted); font-size: .8125rem; line-height: 1.45; }
+.cp-education-card-meta .cp-article-rating { margin: 0; font-size: .8125rem; }
 .cp-text-link { flex: 0 0 auto; color: var(--cp-link); font-size: .82rem; font-weight: 750; text-decoration: none; white-space: nowrap; }
 .cp-text-link:hover, .cp-education-read-action:hover { text-decoration: underline; }
 .cp-recommendation-empty { border-top: 1px solid var(--cp-border); padding: 1rem .1rem .1rem; }
@@ -48,8 +48,8 @@
 .cp-education-article-card h3 a { color: var(--cp-text); text-decoration: none; }
 .cp-education-article-card h3 a:hover { color: var(--cp-link); text-decoration: underline; }
 .cp-education-article-summary { display: -webkit-box; overflow: hidden; margin: 0; color: var(--cp-muted); font-size: .9rem; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.cp-education-article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .9rem; margin-top: .8rem; color: var(--cp-muted); font-size: .78rem; }
-.cp-education-article-meta .cp-article-rating { margin: 0; font-size: .8rem; }
+.cp-education-article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-top: .8rem; color: var(--cp-muted); font-size: .8125rem; line-height: 1.45; }
+.cp-education-article-meta .cp-article-rating { margin: 0; font-size: .8125rem; }
 .cp-education-read-action { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; border-radius: .5rem; padding: .55rem .85rem; background: var(--cp-primary); color: var(--cp-on-primary); font-size: .85rem; font-weight: 750; text-decoration: none; }
 .cp-education-page a.cp-education-read-action,
 .cp-education-page a.cp-education-read-action:hover,

@@ -1,4 +1,10 @@
 <x-card class="admin-management-form-card">
+    @if ($admin)
+        <header class="admin-edit-form-heading">
+            <h2>Account Information</h2>
+            <p>Update the administrator’s basic account details.</p>
+        </header>
+    @endif
     <form class="admin-management-form" method="POST" action="{{ $action }}">
         @csrf
         @if ($method !== 'POST')@method($method)@endif
