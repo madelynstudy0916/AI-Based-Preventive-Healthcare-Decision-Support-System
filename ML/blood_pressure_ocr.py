@@ -1,7 +1,7 @@
 """OCR support for a limited Omron M3 Comfort-style upper-arm monitor layout.
 
-EasyOCR labels are preferred. If labels or digits cannot be mapped reliably,
-the relative SYS/DIA/PULSE regions use a strict seven-segment template reader.
+A local specialised LCD/digit reader is corroborated by the existing strict
+segment readers. EasyOCR remains a fallback; uncertain Pulse stays optional.
 """
 
 from __future__ import annotations
@@ -13,8 +13,14 @@ import os
 import re
 import threading
 from collections import Counter
+from itertools import product
 from pathlib import Path
 from typing import Any
+
+try:
+    from .bp_display_reader import read_specialized_display
+except ImportError:
+    from bp_display_reader import read_specialized_display
 
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
 MAX_IMAGE_PIXELS = 24_000_000
@@ -246,14 +252,24 @@ def recognize_seven_segment_digit(segment_scores: dict[str, float]) -> int | Non
         return None
 
     active = set()
+    uncertain = []
     for segment in SEGMENTS:
         score = segment_scores[segment]
         if 0.20 <= score <= 0.30:
-            return None
-        if score > 0.30:
+            uncertain.append(segment)
+        elif score > 0.30:
             active.add(segment)
 
-    return SEGMENT_DIGITS.get(frozenset(active))
+    # Omron 7 has two supported forms differing only at F. An uncertain F
+    # need not reject a 7 when *every* possible pattern still means 7. Never
+    # choose a best-fit digit or invent a missing segment.
+    possibilities = {
+        SEGMENT_DIGITS.get(frozenset(active | {
+            segment for segment, enabled in zip(uncertain, flags) if enabled
+        }))
+        for flags in product((False, True), repeat=len(uncertain))
+    }
+    return possibilities.pop() if len(possibilities) == 1 else None
 
 
 def _segment_occupancy(mask: Any, bounds: tuple[float, float, float, float]) -> float:
@@ -284,7 +300,9 @@ def _recognize_digit_mask_with_pattern(mask: Any) -> tuple[int | None, str]:
     }
     height = len(mask)
     width = len(mask[0]) if height else 0
-    target_width = max(width, round(height * 0.60))
+    # Only 1 needs an inferred cell width. Padding every other glyph moves its
+    # bars into the wrong probe zones on narrow photographed LCD fonts.
+    target_width = round(height * 0.60) if width < height * 0.35 else width
     if target_width > width:
         # A seven-segment 1 consists of the right-hand bars only; preserve its
         # right alignment when adding horizontal analysis padding.
@@ -293,15 +311,10 @@ def _recognize_digit_mask_with_pattern(mask: Any) -> tuple[int | None, str]:
         right_pad = target_width - width - left_pad
         mask = [([0] * left_pad) + list(row) + ([0] * right_pad) for row in mask]
     scores = {segment: _segment_occupancy(mask, zone) for segment, zone in segment_zones.items()}
-    active = []
-    for segment in SEGMENTS:
-        score = scores[segment]
-        if 0.20 <= score <= 0.30:
-            return None, "AMBIGUOUS"
-        if score > 0.30:
-            active.append(segment)
+    digit = recognize_seven_segment_digit(scores)
+    active = [segment for segment in SEGMENTS if scores[segment] > 0.30]
     pattern = "".join(active) or "EMPTY"
-    return SEGMENT_DIGITS.get(frozenset(active)), pattern
+    return digit, pattern if digit is not None else "AMBIGUOUS"
 
 
 def _recognize_seven_segment_number_details(
@@ -397,11 +410,8 @@ def _recognize_seven_segment_number_details(
         detected.append((start, digit, pattern))
 
     if expected_digit_count is not None:
-        if len(detected) < expected_digit_count:
+        if len(detected) != expected_digit_count:
             return None, [pattern for _start, _digit, pattern in detected]
-        # Left-side printed labels can contain digit-like strokes. For this
-        # fixed layout, the measurement group is the rightmost full-height set.
-        detected = detected[-expected_digit_count:]
     elif not 1 <= len(detected) <= 3:
         return None, [pattern for _start, _digit, pattern in detected]
     if any(digit is None for _start, digit, _pattern in detected):
@@ -438,7 +448,7 @@ def _decode_image(image_bytes: bytes) -> tuple[Any, Any, Any, Any, Any]:
     try:
         import cv2
         import numpy as np
-        from PIL import Image, UnidentifiedImageError
+        from PIL import Image, ImageOps, UnidentifiedImageError
     except ImportError as error:
         _debug("image decoder unavailable: %s", error)
         raise OcrUnavailable("OCR image dependencies are not installed.") from error
@@ -453,7 +463,7 @@ def _decode_image(image_bytes: bytes) -> tuple[Any, Any, Any, Any, Any]:
                 _debug("image rejected: unsupported dimensions=%sx%s", width, height)
                 raise UnreadableMonitorImage("Image dimensions are not supported.")
             image.load()
-            rgb = np.asarray(image.convert("RGB"))
+            rgb = np.asarray(ImageOps.exif_transpose(image).convert("RGB"))
     except UnreadableMonitorImage:
         raise
     except (ImportError, OSError, UnidentifiedImageError, Image.DecompressionBombError) as error:
@@ -518,7 +528,129 @@ def _consensus(values: list[int | None]) -> int | None:
     if not counts:
         return None
     winner, count = counts.most_common(1)[0]
-    return winner if count >= 2 and sum(1 for value in counts.values() if value == count) == 1 else None
+    return winner if count >= 2 and len(counts) == 1 else None
+
+
+def _read_stacked_display(
+    cv2: Any, np: Any, rgb: Any, *, pulse_candidates: list[int | None] | None = None,
+) -> dict[str, int | None] | None:
+    """Find three numeric rows in a tightly framed upright LCD photograph.
+
+    This is deliberately limited to a right-aligned, stacked SYS/DIA/PULSE
+    layout. No values are inferred when rows, digits or preprocessing disagree.
+    It does not locate the LCD in a full-device photo.
+    """
+    height, width = rgb.shape[:2]
+    if not 0.65 <= width / height <= 1.6:
+        return None
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    gray = cv2.resize(gray, (round(width * 600 / height), 600))
+    height, width = gray.shape
+    candidates = []
+    for kernel_size in (31, 41, 51):
+        background = cv2.morphologyEx(
+            gray, cv2.MORPH_CLOSE,
+            cv2.getStructuringElement(cv2.MORPH_RECT, (kernel_size, kernel_size)),
+        )
+        ink = cv2.subtract(background, gray)
+        _, mask = cv2.threshold(ink, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        mask[:, :round(width * 0.38)] = 0
+        mask[:, round(width * 0.94):] = 0
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+        for component in range(1, count):
+            _x, _y, _w, component_height, area = stats[component]
+            if component_height > height * 0.4 or area < 10:
+                mask[labels == component] = 0
+
+        active = np.count_nonzero(mask, axis=1) > width * 0.025
+        edges = np.diff(np.pad(active.astype("int8"), (1, 1)))
+        bands = []
+        for start, end in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
+            if bands and start - bands[-1][1] < height * 0.012:
+                bands[-1] = (bands[-1][0], end)
+            else:
+                bands.append((start, end))
+        bands = [(a, b) for a, b in bands if b - a > height * 0.10]
+        if len(bands) != 3:
+            continue
+        centers = [(a + b) / (2 * height) for a, b in bands]
+        if not (0.10 < centers[0] < 0.45 and 0.4 < centers[1] < 0.72 and 0.68 < centers[2] < 0.96):
+            continue
+        values = []
+        for start, end in bands:
+            pad = round((end - start) * 0.08)
+            row = mask[max(0, start - pad):min(height, end + pad)]
+            values.append(recognize_seven_segment_number(row))
+        if all(value is not None and 0 <= value <= 400 for value in values[:2]):
+            candidates.append(values)
+
+    pairs = {(values[0], values[1]) for values in candidates}
+    if len(candidates) < 2 or len(pairs) != 1:
+        return None
+    systolic, diastolic = next(iter(pairs))
+    if pulse_candidates is not None:
+        pulse_candidates.extend(values[2] for values in candidates)
+    pulse = _consensus([values[2] for values in candidates])
+    return {"systolic": systolic, "diastolic": diastolic,
+            "pulse": pulse if pulse is not None and 0 <= pulse <= 400 else None}
+
+
+def _recover_optional_pulse(
+    cv2: Any, rgb: Any, enhanced: Any, segment_candidates: list[int | None],
+) -> int | None:
+    """Try the existing reader on Pulse only, preserving accepted SYS/DIA.
+
+    Require two confident, consistent OCR results, including agreement with
+    any numeric segment candidates. Conflicting scales/preprocessing are never
+    resolved by majority vote. Reader failures leave Pulse optional.
+    """
+    if len({value for value in segment_candidates if value is not None}) > 1:
+        _debug("Pulse fallback rejected: segment candidates disagree=%s", segment_candidates)
+        return None
+    try:
+        reader = _get_reader()
+        if reader is None:
+            return None
+        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+        variants = [
+            _select_measurement_rois(image)["pulse"] for image in (gray, enhanced)
+        ]
+        # Small photographed pulse digits can fall below EasyOCR's detector
+        # scale. Retain native crops too, so scaling cannot hide a disagreement.
+        for roi in list(variants):
+            if roi.shape[0] < 120:
+                scale = 120 / roi.shape[0]
+                variants.append(cv2.resize(roi, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC))
+        guesses = []
+        for index, roi in enumerate(variants, start=1):
+            detections = reader.readtext(
+                roi, detail=1, paragraph=False, allowlist="0123456789",
+                text_threshold=0.40, low_text=0.20,
+            )
+            _log_detections(f"optional pulse variant {index}", detections)
+            numeric_group = []
+            for detection in detections:
+                if not isinstance(detection, (tuple, list)) or len(detection) < 3:
+                    continue
+                try:
+                    center_x, _center_y, height = _box_geometry(detection[0])
+                    score = float(detection[2])
+                except (TypeError, ValueError, IndexError, OverflowError):
+                    continue
+                # Ignore small printed labels/icons, not ambiguous full-size
+                # numbers. Multiple numeric groups remain a rejected variant.
+                if 0.50 <= score <= 1.0 and center_x >= roi.shape[1] * 0.5 and height >= roi.shape[0] * 0.35:
+                    numeric_group.append(detection)
+            value = _roi_ocr_number(numeric_group)
+            guesses.append(value if value is not None and 1 <= value <= 400 else None)
+        pulse = _consensus(guesses)
+        if pulse is not None and any(value is not None and value != pulse for value in segment_candidates):
+            pulse = None
+        _debug("Optional pulse OCR candidates=%s; segment candidates=%s; accepted=%s", guesses, segment_candidates, pulse)
+        return pulse
+    except Exception as error:
+        _debug("Optional pulse reader unavailable or failed; preserving SYS/DIA: %s", error)
+        return None
 
 
 def _threshold_variants(cv2: Any, roi: Any) -> list[Any]:
@@ -581,6 +713,8 @@ def _log_detections(stage: str, detections: list[tuple[Any, str, float]]) -> Non
 def _recognize_display_rois_with_opencv(
     cv2: Any,
     display_rois: dict[str, Any],
+    *,
+    pulse_candidates: list[int | None] | None = None,
 ) -> tuple[dict[str, int | None], dict[str, list[list[str]]]]:
     values: dict[str, int | None] = {"systolic": None, "diastolic": None, "pulse": None}
     patterns: dict[str, list[list[str]]] = {"systolic": [], "diastolic": [], "pulse": []}
@@ -590,25 +724,16 @@ def _recognize_display_rois_with_opencv(
             masks = _threshold_variants(cv2, roi)
             if masks:
                 _write_debug_image(cv2, f"threshold_{field}.png", masks[0])
-            expected_counts = {
-                "systolic": (3, 2),
-                "diastolic": (2, 3),
-                "pulse": (3, 2, 1),
-            }[field]
             max_start_ratio = 0.92 if field == "pulse" else 1.0
             details = []
             for mask in masks:
-                best = (None, [])
-                for expected_count in expected_counts:
-                    best = _recognize_seven_segment_number_details(
-                        mask,
-                        expected_digit_count=expected_count,
-                        max_component_start_ratio=max_start_ratio,
-                    )
-                    if best[0] is not None:
-                        break
+                best = _recognize_seven_segment_number_details(
+                    mask, max_component_start_ratio=max_start_ratio,
+                )
                 details.append(best)
             guesses = [value for value, _patterns in details]
+            if field == "pulse" and pulse_candidates is not None:
+                pulse_candidates.extend(guesses)
             patterns[field] = [component_patterns for _value, component_patterns in details]
             values[field] = _consensus(guesses)
             _debug(
@@ -625,14 +750,42 @@ def read_blood_pressure_image(image_bytes: bytes) -> dict[str, int | None]:
         _debug("rejected input: empty image or image exceeds %s bytes", MAX_IMAGE_BYTES)
         raise UnreadableMonitorImage("Image is empty or exceeds the size limit.")
 
-    cv2, _np, _rgb, enhanced, thresholded = _decode_image(image_bytes)
+    cv2, np, rgb, enhanced, thresholded = _decode_image(image_bytes)
+    pulse_candidates: list[int | None] = []
+    stacked = _read_stacked_display(cv2, np, rgb, pulse_candidates=pulse_candidates) if rgb is not None else None
     display_rois = _select_measurement_rois(enhanced)
     for field, roi in display_rois.items():
         _write_debug_image(cv2, f"{field}_roi.png", roi)
-    fallback_values, fallback_patterns = _recognize_display_rois_with_opencv(cv2, display_rois)
+    fallback_pulse_candidates: list[int | None] = []
+    fallback_values, fallback_patterns = _recognize_display_rois_with_opencv(
+        cv2, display_rois, pulse_candidates=fallback_pulse_candidates,
+    )
+    specialized = read_specialized_display(rgb) if rgb is not None else None
+    if specialized is not None:
+        if specialized['status'] == 'ambiguous':
+            raise UnreadableMonitorImage(UNREADABLE_MESSAGE)
+        for candidate in (stacked, fallback_values):
+            if candidate is not None and all(candidate[field] is not None and 0 <= candidate[field] <= 400 for field in ('systolic', 'diastolic')):
+                if any(candidate[field] != specialized[field] for field in ('systolic', 'diastolic')):
+                    raise UnreadableMonitorImage(UNREADABLE_MESSAGE)
+        observed_pulse = pulse_candidates + ([stacked['pulse']] if stacked is not None else [])
+        if specialized['pulse'] is not None and any(value is not None and value != specialized['pulse'] for value in observed_pulse):
+            specialized['pulse'] = None
+        # Pulse remains optional. A missing/conflicting specialized pulse must
+        # not trigger a search for a value that merely fits an expected range.
+        return {field: specialized[field] for field in ('systolic', 'diastolic', 'pulse')}
+    if stacked is not None:
+        if stacked["pulse"] is None:
+            stacked["pulse"] = _recover_optional_pulse(cv2, rgb, enhanced, pulse_candidates)
+        return stacked
     if fallback_values["systolic"] is not None and fallback_values["diastolic"] is not None:
         fallback_result = dict(fallback_values)
-        if not any(value is not None and not 0 <= value <= 400 for value in fallback_result.values()):
+        if all(0 <= fallback_result[field] <= 400 for field in ("systolic", "diastolic")):
+            if fallback_result["pulse"] is not None and not 0 <= fallback_result["pulse"] <= 400:
+                fallback_result["pulse"] = None
+            if fallback_result["pulse"] is None and rgb is not None:
+                fallback_result["pulse"] = _recover_optional_pulse(cv2, rgb, enhanced, fallback_pulse_candidates)
+                fallback_values["pulse"] = fallback_result["pulse"]
             # OpenCV is the primary reader for this known display. In local
             # debug mode EasyOCR still runs to expose its raw output/candidates.
             if not _debug_enabled():
@@ -674,7 +827,7 @@ def read_blood_pressure_image(image_bytes: bytes) -> dict[str, int | None]:
     if len(distinct) == 1 and len(parsed_candidates) >= 2:
         systolic, diastolic, pulse = next(iter(distinct))
         easyocr_result = {"systolic": systolic, "diastolic": diastolic, "pulse": pulse}
-        if any(value is not None and not 0 <= value <= 400 for value in easyocr_result.values()):
+        if any(not 0 <= easyocr_result[field] <= 400 for field in ("systolic", "diastolic")):
             _debug("EasyOCR mapped values rejected as malformed/out of range=%s", easyocr_result)
             easyocr_result = None
         else:
@@ -720,34 +873,27 @@ def read_blood_pressure_image(image_bytes: bytes) -> dict[str, int | None]:
         except Exception as error:
             _debug("regional EasyOCR candidate stage failed: %s", error)
 
-    final = {
-        field: (
-            fallback_values[field]
-            if fallback_values[field] is not None
-            else regional_values[field]
-            if regional_values[field] is not None
-            else easyocr_result[field]
-            if easyocr_result is not None
-            else None
-        )
-        for field in ("systolic", "diastolic", "pulse")
-    }
+    # Require one complete reading. Combining SYS from one failed parser with
+    # DIA from another can silently assign unrelated digits to the form.
+    complete = [
+        candidate for candidate in (fallback_values, regional_values, easyocr_result)
+        if candidate is not None
+        and candidate["systolic"] is not None and candidate["diastolic"] is not None
+    ]
+    pairs = {(candidate["systolic"], candidate["diastolic"]) for candidate in complete}
+    if len(pairs) != 1:
+        _debug("Final rejection reason: incomplete or conflicting SYS/DIA pairs=%s", pairs)
+        raise UnreadableMonitorImage(UNREADABLE_MESSAGE)
+    final = dict(complete[0])
     _debug("Parsed SYS=%s", final["systolic"])
     _debug("Parsed DIA=%s", final["diastolic"])
     _debug("Parsed PULSE=%s", final["pulse"])
     _debug("EasyOCR regional candidates=%s; seven-segment candidates=%s", regional_values, fallback_values)
-    if final["systolic"] is None or final["diastolic"] is None:
-        reason = "SYS and DIA did not produce a consistent supported segment pattern or corroborated EasyOCR candidate"
-        _debug(
-            "Final rejection reason: %s; SYS=%s DIA=%s PULSE=%s",
-            reason,
-            final["systolic"], final["diastolic"], final["pulse"],
-        )
-        raise UnreadableMonitorImage(UNREADABLE_MESSAGE)
-
-    if any(value is not None and not 0 <= value <= 400 for value in final.values()):
+    if any(not 0 <= final[field] <= 400 for field in ("systolic", "diastolic")):
         _debug("Final rejection reason: malformed/out-of-range candidates=%s", final)
         raise UnreadableMonitorImage(UNREADABLE_MESSAGE)
+    if final["pulse"] is not None and not 0 <= final["pulse"] <= 400:
+        final["pulse"] = None
 
     _debug(
         "Final rejection reason: none; accepted SYS=%s DIA=%s PULSE=%s",

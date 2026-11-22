@@ -9,3 +9,5 @@ ML/models/cdc-10/pipeline.joblib
 /cdc-test-results.txt
 /cdc-debug.txt
 ML/debug/
+ML/data/bp-monitor-seven-segment/
+ML/tests/blood_pressure_ocr/local/

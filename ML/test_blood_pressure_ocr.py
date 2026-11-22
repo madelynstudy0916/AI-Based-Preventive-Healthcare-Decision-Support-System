@@ -1,5 +1,6 @@
 import io
 import os
+from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -9,6 +10,10 @@ from ML.blood_pressure_ocr import (
     MAX_IMAGE_BYTES,
     UnreadableMonitorImage,
     _debug,
+    _consensus,
+    _decode_image,
+    _recognize_seven_segment_number_details,
+    _recover_optional_pulse,
     map_detected_values,
     read_blood_pressure_image,
     recognize_seven_segment_digit,
@@ -241,6 +246,64 @@ class BloodPressureOcrMappingTest(unittest.TestCase):
 
 
 class SevenSegmentRecognizerTest(unittest.TestCase):
+    def test_conflicting_threshold_votes_are_rejected_even_with_a_majority(self):
+        self.assertIsNone(_consensus([120, 120, 128]))
+        self.assertEqual(120, _consensus([120, None, 120]))
+
+    def test_invalid_optional_pulse_does_not_discard_a_complete_pressure_reading(self):
+        with patch('ML.blood_pressure_ocr._decode_image', return_value=(None, None, None, object(), object())), patch(
+            'ML.blood_pressure_ocr._select_measurement_rois', return_value={},
+        ), patch('ML.blood_pressure_ocr._recognize_display_rois_with_opencv', return_value=(
+            {'systolic': 122, 'diastolic': 97, 'pulse': 700}, {},
+        )), patch.dict(os.environ, {'BP_OCR_DEBUG': '0'}):
+            self.assertEqual({'systolic': 122, 'diastolic': 97, 'pulse': None}, read_blood_pressure_image(b'fixture'))
+
+    def test_three_digit_diastolic_is_not_truncated_to_two_digits(self):
+        mask = render_number(197)
+        self.assertEqual(197, recognize_seven_segment_number(mask))
+        self.assertIsNone(_recognize_seven_segment_number_details(mask, expected_digit_count=2)[0])
+
+    def test_exif_orientation_is_applied_before_field_mapping(self):
+        image = Image.new('RGB', (100, 200), 'white')
+        exif = image.getexif()
+        exif[274] = 6
+        encoded = io.BytesIO()
+        image.save(encoded, format='JPEG', exif=exif)
+        self.assertEqual((100, 200), _decode_image(encoded.getvalue())[2].shape[:2])
+
+    def test_corrupt_and_unsupported_image_bytes_are_rejected(self):
+        with self.assertRaises(UnreadableMonitorImage):
+            read_blood_pressure_image(b'not an image')
+        image = io.BytesIO()
+        Image.new('RGB', (50, 50)).save(image, format='GIF')
+        with self.assertRaises(UnreadableMonitorImage):
+            read_blood_pressure_image(image.getvalue())
+
+    def test_blank_missing_and_horizontal_readings_are_rejected(self):
+        with patch('ML.blood_pressure_ocr._get_reader', return_value=None):
+            fixtures = [render_display_image({'systolic': 122})]
+            blank = io.BytesIO()
+            Image.new('RGB', (500, 500), 'white').save(blank, format='PNG')
+            fixtures.append(blank.getvalue())
+            rotated = Image.open(io.BytesIO(render_display_image({'systolic': 122, 'diastolic': 97, 'pulse': 70}))).rotate(90, expand=True)
+            encoded = io.BytesIO()
+            rotated.save(encoded, format='PNG')
+            fixtures.append(encoded.getvalue())
+            for image_bytes in fixtures:
+                with self.subTest(size=len(image_bytes)), self.assertRaises(UnreadableMonitorImage):
+                    read_blood_pressure_image(image_bytes)
+
+    def test_available_real_development_photos_are_read_without_easyocr_or_mocked_values(self):
+        directory = Path(__file__).parent / 'data/bp-monitor-seven-segment/readings/dev'
+        if not directory.is_dir():
+            self.skipTest('Optional downloaded photos are not versioned.')
+        verified = {'reading_002.jpg': (129, 75), 'reading_007.jpg': (120, 73), 'reading_023.jpg': (137, 74)}
+        with patch('ML.blood_pressure_ocr._get_reader', return_value=None):
+            for filename, expected in verified.items():
+                with self.subTest(photo=filename):
+                    actual = read_blood_pressure_image((directory / filename).read_bytes())
+                    self.assertEqual(expected, (actual['systolic'], actual['diastolic']))
+
     def test_debug_output_is_opt_in_for_local_development_only(self):
         with patch.dict(os.environ, {"APP_ENV": "production", "BP_OCR_DEBUG": "1"}), self.assertNoLogs(
             "blood_pressure_ocr", level="DEBUG",
@@ -296,6 +359,66 @@ class SevenSegmentRecognizerTest(unittest.TestCase):
     def test_incomplete_or_ambiguous_digit_is_not_guessed(self):
         self.assertIsNone(recognize_seven_segment_number(render_number(8, missing_segment="A")))
         self.assertIsNone(recognize_seven_segment_digit({segment: 0.30 for segment in "ABCDEFG"}))
+
+
+class OptionalPulseFallbackTest(unittest.TestCase):
+    def setUp(self):
+        # Small crops exercise both native and enlarged reader variants.
+        image = Image.new('RGB', (160, 160), 'white')
+        encoded = io.BytesIO()
+        image.save(encoded, format='PNG')
+        self.cv, _np, self.rgb, self.enhanced, _threshold = _decode_image(encoded.getvalue())
+
+    def recover(self, votes, *, segments=(), confidence=0.95, multiple=False):
+        reader = MagicMock()
+        iterator = iter(votes)
+
+        def readtext(roi, **_kwargs):
+            value = next(iterator)
+            if value is None:
+                return []
+            height, width = roi.shape[:2]
+            detections = [(box(width * 0.65, height * 0.10, width * 0.3, height * 0.75), str(value), confidence)]
+            return detections * 2 if multiple else detections
+
+        reader.readtext.side_effect = readtext
+        with patch('ML.blood_pressure_ocr._get_reader', return_value=reader):
+            return _recover_optional_pulse(self.cv, self.rgb, self.enhanced, list(segments))
+
+    def test_two_or_more_consistent_confident_results_recover_optional_pulse(self):
+        self.assertEqual(96, self.recover([None, 96, 96, 96]))
+
+    def test_conflicting_scales_are_rejected_without_majority_voting(self):
+        self.assertIsNone(self.recover([94, 94, 4, 4]))
+        self.assertIsNone(self.recover([96, 96, 96, 98]))
+
+    def test_segment_disagreement_is_not_overridden_by_the_fallback(self):
+        self.assertIsNone(self.recover([96] * 4, segments=[96, 98]))
+        self.assertIsNone(self.recover([96] * 4, segments=[98]))
+        self.assertEqual(96, self.recover([96] * 4, segments=[96]))
+
+    def test_weak_single_missing_or_malformed_pulse_stays_null(self):
+        for votes in ([None] * 4, [96, None, None, None], ['96x'] * 4, [0] * 4, [999] * 4):
+            with self.subTest(votes=votes):
+                self.assertIsNone(self.recover(votes))
+        self.assertIsNone(self.recover([96] * 4, confidence=0.49))
+
+    def test_multiple_numeric_groups_are_not_joined_or_guessed(self):
+        self.assertIsNone(self.recover([96] * 4, multiple=True))
+
+    def test_reader_failure_keeps_optional_pulse_null(self):
+        with patch('ML.blood_pressure_ocr._get_reader', side_effect=RuntimeError('reader failed')):
+            self.assertIsNone(_recover_optional_pulse(self.cv, self.rgb, self.enhanced, []))
+
+    def test_recovery_preserves_the_already_accepted_pressure_values(self):
+        accepted = {'systolic': 118, 'diastolic': 78, 'pulse': None}
+        with patch('ML.blood_pressure_ocr.read_specialized_display', return_value=None), patch(
+            'ML.blood_pressure_ocr._read_stacked_display', return_value=dict(accepted)), patch(
+            'ML.blood_pressure_ocr._recover_optional_pulse', return_value=70,
+        ):
+            self.assertEqual({'systolic': 118, 'diastolic': 78, 'pulse': 70}, read_blood_pressure_image(
+                render_display_image({'systolic': 118, 'diastolic': 78, 'pulse': 70}),
+            ))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,23 @@
+{
+  "source": "https://github.com/chakib-belgaid/bp-tracker",
+  "commit": "ba4701e3e72767d096b48fb1b3277664a58b0138",
+  "files": {
+    "ocr.js": {
+      "upstream_sha256": "e66ff17de6234c93b49b2671a9811aa26f211f333f16d6610aa1c7e677110612",
+      "local_sha256": "4858a47eef5083d4de957d14e74d91dbba006d570cba1a073f9e9d450f4e0dce"
+    },
+    "digitnet.js": {
+      "upstream_sha256": "36369f2f879b001da76dd7d27fb043fe20f9d50e9760a1cff4452a31188dc0b8",
+      "local_sha256": "36369f2f879b001da76dd7d27fb043fe20f9d50e9760a1cff4452a31188dc0b8"
+    },
+    "digitnet-weights.js": {
+      "upstream_sha256": "e11db6df13a1c95fee2a5beb62fdd4a708f02d84f9854e5d3ad3d8ebb1df0f0b",
+      "local_sha256": "e11db6df13a1c95fee2a5beb62fdd4a708f02d84f9854e5d3ad3d8ebb1df0f0b"
+    },
+    "LICENSE": {
+      "upstream_sha256": "43cdc418ca1c2a986326d725859f8d07d71f1e36cfe747f842c639d87daf8b30",
+      "local_sha256": "43cdc418ca1c2a986326d725859f8d07d71f1e36cfe747f842c639d87daf8b30"
+    }
+  },
+  "carepulse_adapter_sha256": "b176150f225ec901ffc30b3cc03d96aef8a47e4d5c5a3fe57171266f9270072f"
+}

@@ -98,21 +98,24 @@
     .health-update-actions .secondary { border: 1px solid var(--cp-border); background: transparent; color: var(--cp-text) !important; }
     .health-update-form-grid :focus-visible, .health-update-actions :focus-visible, .health-update-selection :focus-visible { outline: 3px solid var(--cp-primary); outline-offset: 3px; }
     .bp-ocr-panel { display: grid; gap: .65rem; margin: 1rem 0; border: 1px solid var(--cp-border); border-radius: .65rem; padding: 1rem; background: var(--cp-surface); }
-    .bp-ocr-panel h4, .bp-ocr-review h4 { margin: 0; color: var(--cp-text); }
+    .bp-ocr-panel h4 { margin: 0; color: var(--cp-text); }
     .bp-ocr-panel p { margin: 0; }
     .bp-ocr-file { display: grid; gap: .4rem; font-weight: 650; }
     .bp-ocr-file input { width: 100%; min-height: 2.75rem; color: var(--cp-text); }
     .bp-ocr-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
     .bp-ocr-status { margin: 0; color: var(--cp-muted); }
     .bp-ocr-status { white-space: pre-line; }
-    .bp-ocr-review { display: grid; gap: .75rem; border-top: 1px solid var(--cp-border); padding-top: 1rem; }
-    .bp-ocr-review-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
-    .bp-ocr-review label { display: grid; gap: .35rem; color: var(--cp-text); font-weight: 650; }
-    .bp-ocr-review input { width: 100%; min-height: 2.75rem; border: 1px solid var(--cp-input-border, #6d827c); border-radius: .5rem; padding: .6rem .75rem; background: var(--cp-surface); color: var(--cp-text); font: inherit; }
-    .bp-ocr-review[hidden] { display: none; }
+    .bp-ocr-preview { max-width: 100%; max-height: 18rem; object-fit: contain; justify-self: start; border-radius: .5rem; }
+    .bp-ocr-preview[hidden] { display: none; }
     .bp-ocr-panel :focus-visible { outline: 3px solid var(--cp-primary); outline-offset: 3px; }
-    @media (max-width: 640px) { .bp-ocr-review-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 640px) { .health-update-form-grid { grid-template-columns: 1fr; } .health-update-field-wide { grid-column: auto; } }
+    .bp-reading-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .bp-reading-check { display: grid; gap: .75rem; }
+    .bp-reading-check > button { justify-self: start; }
+    .bp-reading-check > [hidden] { display: none; }
+    .bp-reading-review { display: grid; gap: .65rem; border: 1px solid var(--cp-border); border-radius: .5rem; padding: 1rem; background: var(--cp-surface); }
+    .bp-reading-review[hidden] { display: none; }
+    .bp-reading-review h4, .bp-reading-review p { margin: 0; }
+    @media (max-width: 640px) { .health-update-form-grid, .bp-reading-fields { grid-template-columns: 1fr; } .health-update-field-wide { grid-column: auto; } }
 </style>
 
 @if (! $measurementType && ! $measurement)
@@ -142,29 +145,12 @@
             <label class="bp-ocr-file" for="bp-ocr-image">Take a photo or choose an image
                 <input id="bp-ocr-image" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-bp-ocr-file>
             </label>
+            <img class="bp-ocr-preview" alt="Selected blood pressure monitor photo" hidden data-bp-ocr-preview>
+            <p class="health-update-help">Use a sharp, upright photo tightly framed around the full display, with minimal glare. JPEG, PNG or WEBP, up to 2 MB. Review and edit the scanned readings in the form below before saving.</p>
             <div class="bp-ocr-actions">
                 <button class="button secondary" type="button" data-bp-ocr-scan>Scan blood pressure monitor</button>
             </div>
             <p class="bp-ocr-status" role="status" aria-live="polite" data-bp-ocr-status></p>
-            <a class="button secondary" href="{{ route('my-health', array_filter(['month' => request('month'), 'date' => request('date'), 'type' => 'heart_rate', 'add' => 1])) }}" hidden data-bp-ocr-pulse-link>Use detected pulse in Heart Rate form</a>
-            <section class="bp-ocr-review" aria-labelledby="bp-ocr-review-heading" role="region" tabindex="-1" hidden data-bp-ocr-review>
-                <h4 id="bp-ocr-review-heading">Detected readings</h4>
-                <p>Please review or correct the detected values before using them.</p>
-                <div class="bp-ocr-review-grid">
-                    <label for="bp-ocr-systolic">Systolic (SYS)
-                        <input id="bp-ocr-systolic" type="number" inputmode="numeric" min="0" max="400" step="1" data-bp-ocr-systolic>
-                    </label>
-                    <label for="bp-ocr-diastolic">Diastolic (DIA)
-                        <input id="bp-ocr-diastolic" type="number" inputmode="numeric" min="0" max="400" step="1" data-bp-ocr-diastolic>
-                    </label>
-                    <div><strong>Pulse</strong><p data-bp-ocr-pulse>No pulse value detected by scan.</p><p class="health-update-help">Pulse is shown for review only and will not be saved as a separate heart-rate record.</p></div>
-                </div>
-                <div class="bp-ocr-actions">
-                    <button class="button" type="button" data-bp-ocr-use>Use these readings</button>
-                    <button class="button secondary" type="button" data-bp-ocr-retry>Try another photo</button>
-                    <button class="button secondary" type="button" data-bp-ocr-cancel>Cancel</button>
-                </div>
-            </section>
         </section>
     @endif
     <form method="POST" action="{{ $measurement ? route('health-measurements.update', $measurement) : route('health-records.store') }}">
@@ -178,6 +164,9 @@
         <input type="hidden" name="measurement_type" value="{{ $measurementType }}">
 
         <div class="health-update-form-grid">
+            @if ($isPressure)
+                <div class="bp-reading-fields health-update-field-wide">
+            @endif
             <div class="health-update-field">
                 <label for="value_primary">{{ $isPressure ? 'Systolic' : \App\Models\HealthMeasurement::LABELS[$measurementType] }} <span class="muted">({{ \App\Models\HealthMeasurement::UNITS[$measurementType] }})</span></label>
                 <input id="value_primary" name="value_primary" type="number" inputmode="decimal" step="0.01" min="0" value="{{ old('value_primary', $measurement?->value_primary ?? $pulsePrefill) }}" required>
@@ -189,6 +178,25 @@
                     <label for="value_secondary">Diastolic <span class="muted">(mmHg)</span></label>
                     <input id="value_secondary" name="value_secondary" type="number" inputmode="decimal" step="0.01" min="0" value="{{ old('value_secondary', $measurement?->value_secondary) }}" required>
                     @error('value_secondary') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                </div>
+                <div class="health-update-field">
+                    <label for="bp_ocr_pulse">Pulse <span class="muted">(bpm, optional)</span></label>
+                    <input id="bp_ocr_pulse" type="text" inputmode="numeric" autocomplete="off" aria-describedby="bp-pulse-help">
+                    <p id="bp-pulse-help" class="health-update-help">Pulse is used for this reading check only and is not saved in your health history.</p>
+                </div>
+                </div>
+                <div class="bp-reading-check health-update-field-wide">
+                    <button class="button secondary" type="button" aria-controls="bp-measurement-review" data-bp-check-reading>Check Reading</button>
+                    <p class="health-update-help" role="status" aria-live="polite" hidden data-bp-check-status></p>
+                    <section id="bp-measurement-review" class="bp-reading-review" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="bp-measurement-review-heading" hidden data-bp-reading-review>
+                        <h4 id="bp-measurement-review-heading">Measurement Review</h4>
+                        <p data-bp-review-pressure></p>
+                        <p data-bp-review-pulse></p>
+                        <p class="health-update-help">One measurement alone cannot diagnose hypertension. A typical pulse does not confirm that a blood pressure reading is safe.</p>
+                        <p class="health-update-help">Rest quietly for at least five minutes, with your back supported, feet flat and arm supported at heart level. Avoid talking. For home monitoring, take two measurements at least one minute apart.</p>
+                        <p class="health-update-help">Incorrect digit? Edit it or rescan the photo. Unsuitable measuring conditions? Take a new reading on the monitor. Rescanning the same photo does not produce a new measurement.</p>
+                        <p class="health-update-help">American Heart Association guidance: <a href="https://www.heart.org/en/health-topics/high-blood-pressure/the-facts-about-high-blood-pressure/all-about-heart-rate-pulse" target="_blank" rel="noopener noreferrer">Adult resting pulse</a> · <a href="https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/monitoring-your-blood-pressure-at-home" target="_blank" rel="noopener noreferrer">Home blood pressure measurement</a>.</p>
+                    </section>
                 </div>
             @endif
 

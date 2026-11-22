@@ -1,0 +1,776 @@
+{
+  "split": "test",
+  "readings": {
+    "images": 26,
+    "correct_complete": 17,
+    "incorrect_complete": 0,
+    "bp_only": 5,
+    "rejected": 4,
+    "incorrect_accepted_bp": 0,
+    "cases": [
+      {
+        "image": "reading_003.jpg",
+        "expected": {
+          "systolic": 130,
+          "diastolic": 81,
+          "pulse": 84
+        },
+        "actual": {
+          "systolic": 130,
+          "diastolic": 81,
+          "pulse": 84
+        },
+        "elapsed_ms": 1198
+      },
+      {
+        "image": "reading_004.jpg",
+        "expected": {
+          "systolic": 132,
+          "diastolic": 82,
+          "pulse": 94
+        },
+        "actual": {
+          "systolic": 132,
+          "diastolic": 82,
+          "pulse": null
+        },
+        "elapsed_ms": 1037
+      },
+      {
+        "image": "reading_006.jpg",
+        "expected": {
+          "systolic": 130,
+          "diastolic": 70,
+          "pulse": 96
+        },
+        "actual": {
+          "systolic": 130,
+          "diastolic": 70,
+          "pulse": 96
+        },
+        "elapsed_ms": 858
+      },
+      {
+        "image": "reading_008.jpg",
+        "expected": {
+          "systolic": 139,
+          "diastolic": 83,
+          "pulse": 91
+        },
+        "actual": {
+          "systolic": 139,
+          "diastolic": 83,
+          "pulse": null
+        },
+        "elapsed_ms": 1161
+      },
+      {
+        "image": "reading_011.jpg",
+        "expected": {
+          "systolic": 136,
+          "diastolic": 77,
+          "pulse": 108
+        },
+        "actual": {
+          "systolic": 136,
+          "diastolic": 77,
+          "pulse": 108
+        },
+        "elapsed_ms": 838
+      },
+      {
+        "image": "reading_012.jpg",
+        "expected": {
+          "systolic": 121,
+          "diastolic": 86,
+          "pulse": 107
+        },
+        "actual": {
+          "systolic": 121,
+          "diastolic": 86,
+          "pulse": 107
+        },
+        "elapsed_ms": 1074
+      },
+      {
+        "image": "reading_013.jpg",
+        "expected": {
+          "systolic": 115,
+          "diastolic": 80,
+          "pulse": 78
+        },
+        "actual": {
+          "systolic": 115,
+          "diastolic": 80,
+          "pulse": 78
+        },
+        "elapsed_ms": 1178
+      },
+      {
+        "image": "reading_015.jpg",
+        "expected": {
+          "systolic": 136,
+          "diastolic": 80,
+          "pulse": 104
+        },
+        "actual": {
+          "systolic": 136,
+          "diastolic": 80,
+          "pulse": 104
+        },
+        "elapsed_ms": 1353
+      },
+      {
+        "image": "reading_016.jpg",
+        "status": "rejected",
+        "elapsed_ms": 9632
+      },
+      {
+        "image": "reading_021.jpg",
+        "expected": {
+          "systolic": 123,
+          "diastolic": 79,
+          "pulse": 90
+        },
+        "actual": {
+          "systolic": 123,
+          "diastolic": 79,
+          "pulse": 90
+        },
+        "elapsed_ms": 1246
+      },
+      {
+        "image": "reading_022.jpg",
+        "expected": {
+          "systolic": 129,
+          "diastolic": 84,
+          "pulse": 101
+        },
+        "actual": {
+          "systolic": 129,
+          "diastolic": 84,
+          "pulse": null
+        },
+        "elapsed_ms": 1095
+      },
+      {
+        "image": "reading_024.jpg",
+        "expected": {
+          "systolic": 127,
+          "diastolic": 75,
+          "pulse": 90
+        },
+        "actual": {
+          "systolic": 127,
+          "diastolic": 75,
+          "pulse": 90
+        },
+        "elapsed_ms": 1351
+      },
+      {
+        "image": "reading_025.jpg",
+        "expected": {
+          "systolic": 132,
+          "diastolic": 71,
+          "pulse": 90
+        },
+        "actual": {
+          "systolic": 132,
+          "diastolic": 71,
+          "pulse": 90
+        },
+        "elapsed_ms": 1019
+      },
+      {
+        "image": "reading_026.jpg",
+        "expected": {
+          "systolic": 129,
+          "diastolic": 82,
+          "pulse": 97
+        },
+        "actual": {
+          "systolic": 129,
+          "diastolic": 82,
+          "pulse": 97
+        },
+        "elapsed_ms": 1411
+      },
+      {
+        "image": "reading_027.jpg",
+        "expected": {
+          "systolic": 125,
+          "diastolic": 74,
+          "pulse": 86
+        },
+        "actual": {
+          "systolic": 125,
+          "diastolic": 74,
+          "pulse": 86
+        },
+        "elapsed_ms": 1420
+      },
+      {
+        "image": "reading_028.jpg",
+        "status": "rejected",
+        "elapsed_ms": 2490
+      },
+      {
+        "image": "reading_029.jpg",
+        "status": "rejected",
+        "elapsed_ms": 2769
+      },
+      {
+        "image": "reading_030.jpg",
+        "expected": {
+          "systolic": 114,
+          "diastolic": 65,
+          "pulse": 84
+        },
+        "actual": {
+          "systolic": 114,
+          "diastolic": 65,
+          "pulse": 84
+        },
+        "elapsed_ms": 1317
+      },
+      {
+        "image": "reading_031.jpg",
+        "expected": {
+          "systolic": 124,
+          "diastolic": 85,
+          "pulse": 97
+        },
+        "actual": {
+          "systolic": 124,
+          "diastolic": 85,
+          "pulse": 97
+        },
+        "elapsed_ms": 1227
+      },
+      {
+        "image": "reading_033.jpg",
+        "expected": {
+          "systolic": 128,
+          "diastolic": 81,
+          "pulse": 111
+        },
+        "actual": {
+          "systolic": 128,
+          "diastolic": 81,
+          "pulse": 111
+        },
+        "elapsed_ms": 1411
+      },
+      {
+        "image": "reading_043.jpg",
+        "expected": {
+          "systolic": 124,
+          "diastolic": 75,
+          "pulse": 91
+        },
+        "actual": {
+          "systolic": 124,
+          "diastolic": 75,
+          "pulse": 91
+        },
+        "elapsed_ms": 1387
+      },
+      {
+        "image": "reading_044.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1317
+      },
+      {
+        "image": "reading_045.jpg",
+        "expected": {
+          "systolic": 121,
+          "diastolic": 79,
+          "pulse": 90
+        },
+        "actual": {
+          "systolic": 121,
+          "diastolic": 79,
+          "pulse": 90
+        },
+        "elapsed_ms": 1365
+      },
+      {
+        "image": "reading_046.jpg",
+        "expected": {
+          "systolic": 137,
+          "diastolic": 88,
+          "pulse": 98
+        },
+        "actual": {
+          "systolic": 137,
+          "diastolic": 88,
+          "pulse": null
+        },
+        "elapsed_ms": 1325
+      },
+      {
+        "image": "reading_051.jpg",
+        "expected": {
+          "systolic": 115,
+          "diastolic": 79,
+          "pulse": 99
+        },
+        "actual": {
+          "systolic": 115,
+          "diastolic": 79,
+          "pulse": 99
+        },
+        "elapsed_ms": 1483
+      },
+      {
+        "image": "reading_052.jpg",
+        "expected": {
+          "systolic": 123,
+          "diastolic": 74,
+          "pulse": 100
+        },
+        "actual": {
+          "systolic": 123,
+          "diastolic": 74,
+          "pulse": null
+        },
+        "elapsed_ms": 953
+      }
+    ],
+    "metrics": {
+      "systolic": {
+        "count": 22,
+        "total": 26
+      },
+      "diastolic": {
+        "count": 22,
+        "total": 26
+      },
+      "pulse": {
+        "count": 17,
+        "total": 26
+      },
+      "exact_reading": {
+        "count": 17,
+        "total": 26
+      },
+      "exact_blood_pressure": {
+        "count": 22,
+        "total": 26
+      },
+      "accepted_wrong_blood_pressure": {
+        "count": 0,
+        "total": 22
+      },
+      "unreadable_rate": {
+        "count": 4,
+        "total": 26
+      },
+      "complete_rejection_rate": {
+        "count": 9,
+        "total": 26
+      },
+      "incorrect_complete_readings": {
+        "count": 0,
+        "total": 17
+      }
+    }
+  },
+  "digits": {
+    "total": 187,
+    "top1_correct": 186,
+    "high_score_accepted": 161,
+    "high_score_wrong": 0,
+    "legacy_correct": 120,
+    "legacy_rejected": 66,
+    "per_digit": {
+      "0": {
+        "total": 18,
+        "correct": 18
+      },
+      "1": {
+        "total": 47,
+        "correct": 46
+      },
+      "2": {
+        "total": 19,
+        "correct": 19
+      },
+      "3": {
+        "total": 15,
+        "correct": 15
+      },
+      "4": {
+        "total": 10,
+        "correct": 10
+      },
+      "5": {
+        "total": 7,
+        "correct": 7
+      },
+      "6": {
+        "total": 7,
+        "correct": 7
+      },
+      "7": {
+        "total": 22,
+        "correct": 22
+      },
+      "8": {
+        "total": 21,
+        "correct": 21
+      },
+      "9": {
+        "total": 21,
+        "correct": 21
+      }
+    },
+    "confusion": [
+      [
+        18,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        46,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        19,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        15,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        7,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        22,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        21,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        21,
+        0
+      ]
+    ]
+  },
+  "baseline": {
+    "source_sha256": "3a9531e1e2205e26455b2fcf41d7e31c7865d4bdab42cee62a92ee2376528e7f",
+    "images": 26,
+    "correct_complete": 2,
+    "incorrect_complete": 0,
+    "bp_only": 1,
+    "rejected": 23,
+    "incorrect_accepted_bp": 0,
+    "cases": [
+      {
+        "image": "reading_003.jpg",
+        "status": "rejected",
+        "elapsed_ms": 2855
+      },
+      {
+        "image": "reading_004.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1406
+      },
+      {
+        "image": "reading_006.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1087
+      },
+      {
+        "image": "reading_008.jpg",
+        "expected": {
+          "systolic": 139,
+          "diastolic": 83,
+          "pulse": 91
+        },
+        "actual": {
+          "systolic": 139,
+          "diastolic": 83,
+          "pulse": null
+        },
+        "elapsed_ms": 200
+      },
+      {
+        "image": "reading_011.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1075
+      },
+      {
+        "image": "reading_012.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1143
+      },
+      {
+        "image": "reading_013.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1291
+      },
+      {
+        "image": "reading_015.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1304
+      },
+      {
+        "image": "reading_016.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1397
+      },
+      {
+        "image": "reading_021.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1333
+      },
+      {
+        "image": "reading_022.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1139
+      },
+      {
+        "image": "reading_024.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1372
+      },
+      {
+        "image": "reading_025.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1106
+      },
+      {
+        "image": "reading_026.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1509
+      },
+      {
+        "image": "reading_027.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1186
+      },
+      {
+        "image": "reading_028.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1136
+      },
+      {
+        "image": "reading_029.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1385
+      },
+      {
+        "image": "reading_030.jpg",
+        "expected": {
+          "systolic": 114,
+          "diastolic": 65,
+          "pulse": 84
+        },
+        "actual": {
+          "systolic": 114,
+          "diastolic": 65,
+          "pulse": 84
+        },
+        "elapsed_ms": 192
+      },
+      {
+        "image": "reading_031.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1349
+      },
+      {
+        "image": "reading_033.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1141
+      },
+      {
+        "image": "reading_043.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1260
+      },
+      {
+        "image": "reading_044.jpg",
+        "status": "rejected",
+        "elapsed_ms": 564
+      },
+      {
+        "image": "reading_045.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1369
+      },
+      {
+        "image": "reading_046.jpg",
+        "status": "rejected",
+        "elapsed_ms": 1277
+      },
+      {
+        "image": "reading_051.jpg",
+        "expected": {
+          "systolic": 115,
+          "diastolic": 79,
+          "pulse": 99
+        },
+        "actual": {
+          "systolic": 115,
+          "diastolic": 79,
+          "pulse": 99
+        },
+        "elapsed_ms": 255
+      },
+      {
+        "image": "reading_052.jpg",
+        "status": "rejected",
+        "elapsed_ms": 884
+      }
+    ],
+    "metrics": {
+      "systolic": {
+        "count": 3,
+        "total": 26
+      },
+      "diastolic": {
+        "count": 3,
+        "total": 26
+      },
+      "pulse": {
+        "count": 2,
+        "total": 26
+      },
+      "exact_reading": {
+        "count": 2,
+        "total": 26
+      },
+      "exact_blood_pressure": {
+        "count": 3,
+        "total": 26
+      },
+      "accepted_wrong_blood_pressure": {
+        "count": 0,
+        "total": 3
+      },
+      "unreadable_rate": {
+        "count": 23,
+        "total": 26
+      },
+      "complete_rejection_rate": {
+        "count": 24,
+        "total": 26
+      },
+      "incorrect_complete_readings": {
+        "count": 0,
+        "total": 2
+      }
+    }
+  },
+  "provenance": {
+    "dataset": "https://huggingface.co/datasets/chakibmed/bp-monitor-seven-segment",
+    "upstream_model_commit": "ba4701e3e72767d096b48fb1b3277664a58b0138",
+    "policy": "two scales; classifier/segment agreement; no numeric-range retries; dev-only policy development",
+    "node_version_tested": "24.21.0",
+    "training": "upstream synthetic digits; no CarePulse training on real dev or test",
+    "complete_reading_definition": "all annotated SYS/DIA/Pulse returned correctly; BP-only results count as incomplete",
+    "adapter_sha256": "b176150f225ec901ffc30b3cc03d96aef8a47e4d5c5a3fe57171266f9270072f"
+  }
+}

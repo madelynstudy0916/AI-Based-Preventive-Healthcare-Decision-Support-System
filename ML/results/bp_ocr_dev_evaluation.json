@@ -1,0 +1,240 @@
+{
+  "split": "dev",
+  "readings": {
+    "images": 29,
+    "correct_complete": 19,
+    "incorrect_complete": 0,
+    "bp_only": 5,
+    "rejected": 5,
+    "incorrect_accepted_bp": 0,
+    "metrics": {
+      "systolic": {
+        "count": 24,
+        "total": 29
+      },
+      "diastolic": {
+        "count": 24,
+        "total": 29
+      },
+      "pulse": {
+        "count": 19,
+        "total": 29
+      },
+      "exact_reading": {
+        "count": 19,
+        "total": 29
+      },
+      "exact_blood_pressure": {
+        "count": 24,
+        "total": 29
+      },
+      "accepted_wrong_blood_pressure": {
+        "count": 0,
+        "total": 24
+      },
+      "unreadable_rate": {
+        "count": 5,
+        "total": 29
+      },
+      "complete_rejection_rate": {
+        "count": 10,
+        "total": 29
+      },
+      "incorrect_complete_readings": {
+        "count": 0,
+        "total": 19
+      }
+    }
+  },
+  "digits": {
+    "total": 201,
+    "top1_correct": 198,
+    "high_score_accepted": 175,
+    "high_score_wrong": 1,
+    "legacy_correct": 134,
+    "legacy_rejected": 66,
+    "per_digit": {
+      "0": {
+        "total": 12,
+        "correct": 12
+      },
+      "1": {
+        "total": 51,
+        "correct": 51
+      },
+      "2": {
+        "total": 22,
+        "correct": 22
+      },
+      "3": {
+        "total": 14,
+        "correct": 14
+      },
+      "4": {
+        "total": 8,
+        "correct": 8
+      },
+      "5": {
+        "total": 7,
+        "correct": 6
+      },
+      "6": {
+        "total": 12,
+        "correct": 12
+      },
+      "7": {
+        "total": 27,
+        "correct": 26
+      },
+      "8": {
+        "total": 28,
+        "correct": 28
+      },
+      "9": {
+        "total": 20,
+        "correct": 19
+      }
+    },
+    "confusion": [
+      [
+        12,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        51,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        22,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        14,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        8,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        0,
+        6,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        26,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        28,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        19,
+        0
+      ]
+    ]
+  },
+  "provenance": {
+    "dataset": "https://huggingface.co/datasets/chakibmed/bp-monitor-seven-segment",
+    "upstream_model_commit": "ba4701e3e72767d096b48fb1b3277664a58b0138",
+    "policy": "two scales; classifier/segment agreement; no numeric-range retries; dev-only policy development",
+    "node_version_tested": "24.21.0",
+    "training": "upstream synthetic digits; no CarePulse training on real dev or test",
+    "complete_reading_definition": "all annotated SYS/DIA/Pulse returned correctly; BP-only results count as incomplete",
+    "adapter_sha256": "b176150f225ec901ffc30b3cc03d96aef8a47e4d5c5a3fe57171266f9270072f"
+  }
+}
