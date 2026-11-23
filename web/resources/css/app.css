@@ -1324,6 +1324,20 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 .settings-success-icon { flex: 0 0 auto; font-weight: 850; }
 .settings-lock-icon { flex: 0 0 auto; font-size: 1rem; line-height: 1.45; }
 .settings-password-form { margin-top: 0; }
+.password-error-summary { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); align-items: start; gap: var(--cp-space-3); min-width: 0; margin: var(--cp-space-4) 0; padding: var(--cp-space-4); border: 1px solid var(--cp-danger-border); border-left: .25rem solid var(--cp-danger); border-radius: var(--cp-radius-control); background: var(--cp-danger-bg); color: var(--cp-danger); scroll-margin-top: calc(var(--cp-header-height, 4.5rem) + 1rem); }
+.password-error-summary[hidden] { display: none; }
+.password-error-summary:focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 3px; }
+.password-error-summary-icon { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border: 2px solid currentColor; border-radius: 50%; font-size: .85rem; font-weight: 850; line-height: 1; }
+.password-error-summary-content { min-width: 0; }
+.password-error-summary h3 { margin: 0; color: var(--cp-danger); font-size: .9375rem; line-height: 1.4; }
+.password-error-summary ul { display: grid; gap: .35rem; margin: var(--cp-space-2) 0 0; padding-left: 1.2rem; color: var(--cp-danger); font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.settings-password-form .field-error,
+.settings-password-form .password-validation-error { display: flex; align-items: flex-start; gap: .5rem; min-width: 0; margin: .5rem 0 0; padding: .55rem .7rem; border: 1px solid var(--cp-danger-border); border-radius: var(--cp-radius-control); background: var(--cp-danger-bg); color: var(--cp-danger); font-size: .875rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.settings-password-form .field-error::before,
+.settings-password-form .password-validation-error::before { display: inline-grid; flex: 0 0 1.1rem; place-items: center; width: 1.1rem; height: 1.1rem; border: 1.5px solid currentColor; border-radius: 50%; content: "!"; font-size: .7rem; font-weight: 850; line-height: 1; }
+.settings-password-form .password-validation-error[hidden] { display: none; }
+.settings-password-form input[aria-invalid="true"] { border-color: var(--cp-danger) !important; background: color-mix(in srgb, var(--cp-danger-bg) 28%, var(--cp-surface)); }
+.settings-password-form :is(input, button):focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 2px; }
 .settings-delete-account { margin-top: var(--cp-space-4); }
 .account-deletion-confirmation { width: min(52rem, calc(100% - 2rem)); margin: var(--cp-space-5) auto 0; padding: var(--cp-space-4); border: 1px solid var(--cp-success-border); border-radius: var(--cp-radius-control); background: var(--cp-success-bg); color: var(--cp-success); font-weight: 650; }
 .settings-delete-warning { margin-top: var(--cp-space-5); padding: var(--cp-space-4); border: 1px solid var(--cp-danger-border); border-left: .25rem solid var(--cp-danger); border-radius: var(--cp-radius-control); background: color-mix(in srgb, var(--cp-danger-bg) 72%, var(--cp-surface)); color: var(--cp-text); }

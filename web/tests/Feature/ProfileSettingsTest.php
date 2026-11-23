@@ -142,17 +142,22 @@ class ProfileSettingsTest extends TestCase
     {
         $user = User::factory()->create(['password' => Hash::make('CurrentPass123!')]);
 
-        $this->actingAs($user)
+        $response = $this->actingAs($user)
+            ->followingRedirects()
             ->from(route('profile.settings.edit'))
             ->put(route('profile.settings.password.update'), [
                 'current_password' => 'WrongPass123!',
                 'password' => 'NewPass456!',
                 'password_confirmation' => 'NewPass456!',
-            ])
-            ->assertRedirect(route('profile.settings.edit'))
-            ->assertSessionHasErrors(['current_password'], null, 'passwordUpdate');
+            ]);
 
         $this->assertTrue(Hash::check('CurrentPass123!', $user->fresh()->password));
+        $response->assertOk()
+            ->assertSee('Please review your password')
+            ->assertSee('Your current password is incorrect.')
+            ->assertSee('data-focus-on-load="true"', false)
+            ->assertSee('id="current-password-error"', false)
+            ->assertSee('aria-describedby="current-password-error"', false);
     }
 
     public function test_valid_password_change_replaces_the_old_password(): void
@@ -170,6 +175,10 @@ class ProfileSettingsTest extends TestCase
 
         $this->assertTrue(Hash::check('Test123!', $user->fresh()->password));
         $this->assertFalse(Hash::check('CurrentPass123!', $user->fresh()->password));
+        $this->get(route('profile.settings.edit'))
+            ->assertOk()
+            ->assertDontSee('value="CurrentPass123!"', false)
+            ->assertDontSee('value="Test123!"', false);
 
         $this->post(route('logout'));
 
@@ -205,12 +214,21 @@ class ProfileSettingsTest extends TestCase
             ])->assertRedirect(route('profile.settings.edit'))
             ->assertSessionHasErrors(['password'], null, 'passwordUpdate');
 
-        $this->from(route('profile.settings.edit'))
+        $response = $this->followingRedirects()
+            ->from(route('profile.settings.edit'))
             ->put(route('profile.settings.password.update'), [
                 'current_password' => 'CurrentPass123!',
                 'password' => 'CurrentPass123!',
                 'password_confirmation' => 'CurrentPass123!',
-            ])->assertRedirect(route('profile.settings.edit'))
-            ->assertSessionHasErrors(['password'], null, 'passwordUpdate');
+            ]);
+
+        $response->assertOk()
+            ->assertSee('Please review your password')
+            ->assertSee('Your new password must be different from your current password.')
+            ->assertSee('data-focus-on-load="true"', false)
+            ->assertSee('data-password-reuse-error', false)
+            ->assertSee('aria-describedby="password-error"', false);
+        preg_match('/<ul data-password-error-summary-list>(.*?)<\\/ul>/s', $response->getContent(), $summary);
+        $this->assertSame(1, substr_count($summary[1] ?? '', 'Your new password must be different from your current password.'));
     }
 }
