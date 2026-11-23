@@ -8,6 +8,22 @@ const isBloodPressureForm = systolicField instanceof HTMLInputElement
     && systolicField.form?.querySelector('[name="measurement_type"]')?.value === 'blood_pressure';
 const readingFields = [systolicField, diastolicField, pulseField].filter(field => field instanceof HTMLInputElement);
 
+export const classifyPulse = (pulseText) => {
+    const text = String(pulseText ?? '').trim();
+    if (text === '') return { level: 'neutral', label: 'Pulse unavailable', outsideRange: false };
+    const pulse = Number(text);
+    if (!/^\d+$/.test(text) || !Number.isSafeInteger(pulse) || pulse <= 0) {
+        return { level: 'neutral', label: 'Pulse unavailable', outsideRange: false };
+    }
+    if (pulse < 60) return { level: 'caution', label: 'Caution: low pulse', outsideRange: true };
+    if (pulse <= 100) return { level: 'normal', label: 'Normal resting pulse range', outsideRange: false };
+    return { level: 'warning', label: 'Warning: elevated pulse', outsideRange: true };
+};
+
+export const canSubmitPulseReview = ({ pulseText, reviewedSignature, currentSignature, acknowledged }) =>
+    !classifyPulse(pulseText).outsideRange
+    || (acknowledged === true && reviewedSignature === currentSignature);
+
 if (isBloodPressureForm && pulseField instanceof HTMLInputElement) {
     const form = systolicField.form;
     const checkButton = form.querySelector('[data-bp-check-reading]');
@@ -15,15 +31,44 @@ if (isBloodPressureForm && pulseField instanceof HTMLInputElement) {
     const checkStatus = form.querySelector('[data-bp-check-status]');
     const pressureReview = form.querySelector('[data-bp-review-pressure]');
     const pulseReview = form.querySelector('[data-bp-review-pulse]');
+    const acknowledgement = form.querySelector('[data-bp-pulse-checkbox]');
+    const acknowledgementContainer = form.querySelector('[data-bp-pulse-acknowledgement]');
+    const submitButton = form.querySelector('button[type="submit"]');
     let checked = false;
+    let acknowledged = false;
+    let reviewedSignature = '';
+
+    const currentSignature = () => `${systolicField.value}|${diastolicField.value}|${pulseField.value}`;
+    const setPulseVisualState = (classification) => {
+        pulseReview.classList.remove('bp-pulse-neutral', 'bp-pulse-normal', 'bp-pulse-caution', 'bp-pulse-warning');
+        if (classification.level === 'caution') pulseReview.classList.add('bp-pulse-caution');
+        else if (classification.level === 'warning') pulseReview.classList.add('bp-pulse-warning');
+        else if (classification.level === 'normal') pulseReview.classList.add('bp-pulse-normal');
+        else pulseReview.classList.add('bp-pulse-neutral');
+    };
+    const updateSubmissionRequirement = () => {
+        const classification = classifyPulse(pulseField.value);
+        const allowed = canSubmitPulseReview({
+            pulseText: pulseField.value,
+            reviewedSignature,
+            currentSignature: currentSignature(),
+            acknowledged,
+        });
+        if (submitButton instanceof HTMLButtonElement) submitButton.disabled = classification.outsideRange && !allowed;
+    };
 
     const invalidateReview = () => {
-        if (!checked) return;
+        checked = false;
+        acknowledged = false;
+        reviewedSignature = '';
+        if (acknowledgement instanceof HTMLInputElement) acknowledgement.checked = false;
+        acknowledgementContainer.hidden = true;
         review.hidden = true;
-        pressureReview.textContent = '';
-        pulseReview.textContent = '';
-        checkStatus.textContent = 'Readings changed. Click Check Reading again to review the current values.';
-        checkStatus.hidden = false;
+        if (checkStatus) {
+            checkStatus.textContent = 'Readings changed. Click Check Reading again to review the current values.';
+            checkStatus.hidden = false;
+        }
+        updateSubmissionRequirement();
     };
     for (const field of readingFields) {
         field.addEventListener('input', invalidateReview);
@@ -33,10 +78,14 @@ if (isBloodPressureForm && pulseField instanceof HTMLInputElement) {
 
     checkButton.addEventListener('click', () => {
         checked = true;
+        acknowledged = false;
+        if (acknowledgement instanceof HTMLInputElement) acknowledgement.checked = false;
         checkStatus.textContent = '';
         checkStatus.hidden = true;
         pressureReview.textContent = '';
         pulseReview.textContent = '';
+        pulseReview.className = '';
+        acknowledgementContainer.hidden = true;
         review.hidden = false;
         // Compare only values accepted by the existing numeric form controls
         // and server's 0..400 limits. This does not change Save validation.
@@ -45,6 +94,9 @@ if (isBloodPressureForm && pulseField instanceof HTMLInputElement) {
             && Number.isFinite(field.valueAsNumber) && field.valueAsNumber >= 0 && field.valueAsNumber <= 400);
         if (!pressuresValid) {
             pressureReview.textContent = 'Enter valid Systolic and Diastolic values from 0 to 400 mmHg in the existing fields, then click Check Reading again.';
+            reviewedSignature = '';
+            checked = false;
+            updateSubmissionRequirement();
             return;
         }
         const pulseText = pulseField.value.trim();
@@ -59,15 +111,56 @@ if (isBloodPressureForm && pulseField instanceof HTMLInputElement) {
             pressureReview.textContent += ' Verify this transcription carefully; correct any missing or reversed digits.';
         }
         if (pulseText === '') {
-            pulseReview.textContent = 'No pulse reading is available for comparison. You can still review and save your blood pressure measurement.';
+            const classification = classifyPulse(pulseText);
+            setPulseVisualState(classification);
+            pulseReview.textContent = 'Pulse unavailable: no pulse reading is available for comparison. You can still review and save your blood pressure measurement.';
+            reviewedSignature = currentSignature();
+            updateSubmissionRequirement();
         } else if (pulse < 60) {
-            pulseReview.textContent = 'Your pulse is below the typical adult resting range. This may be normal for some physically active people or may have other explanations. Check the recognised value and consider whether the measurement was taken at rest.';
+            setPulseVisualState(classifyPulse(pulseText));
+            pulseReview.textContent = 'Caution: Pulse below the typical adult resting range. Check that the number matches your monitor and consider whether you were resting quietly before measurement. If appropriate, repeat the physical measurement after resting. If a low resting pulse persists, discuss it with a healthcare professional.';
+            reviewedSignature = currentSignature();
         } else if (pulse <= 100) {
-            pulseReview.textContent = 'Your pulse is within the typical resting range for most adults. This comparison applies when the measurement was taken at rest.';
+            setPulseVisualState(classifyPulse(pulseText));
+            pulseReview.textContent = 'Normal: Pulse 60–100 bpm is within the typical adult resting range. This comparison applies when the measurement was taken at rest.';
+            reviewedSignature = currentSignature();
         } else {
-            pulseReview.textContent = 'Your pulse is above the typical adult resting range. Check that the value was recognised correctly and consider whether you had rested quietly before taking the measurement. If appropriate, take another measurement after resting.';
+            setPulseVisualState(classifyPulse(pulseText));
+            pulseReview.textContent = 'Warning: Pulse above the typical adult resting range. Check that the number matches your monitor and consider whether you were resting quietly before measurement. If appropriate, repeat the physical measurement after resting. If an elevated resting pulse persists, discuss it with a healthcare professional. If this comes with concerning symptoms such as severe chest pain, fainting, severe shortness of breath or confusion, seek urgent medical care.';
+            reviewedSignature = currentSignature();
         }
+        const classification = classifyPulse(pulseText);
+        acknowledgementContainer.hidden = !classification.outsideRange;
+        updateSubmissionRequirement();
     });
+
+    if (acknowledgement instanceof HTMLInputElement) {
+        acknowledgement.addEventListener('change', () => {
+            acknowledged = acknowledgement.checked
+                && checked
+                && reviewedSignature === currentSignature()
+                && classifyPulse(pulseField.value).outsideRange;
+            updateSubmissionRequirement();
+        });
+    }
+
+    form.addEventListener('submit', (event) => {
+        const classification = classifyPulse(pulseField.value);
+        if (!classification.outsideRange) return;
+        const allowed = canSubmitPulseReview({
+            pulseText: pulseField.value,
+            reviewedSignature,
+            currentSignature: currentSignature(),
+            acknowledged,
+        });
+        if (!allowed) {
+            event.preventDefault();
+            acknowledgementContainer.hidden = false;
+            if (acknowledgement instanceof HTMLInputElement) acknowledgement.focus();
+            checkStatus.textContent = 'Review the three current values with Check Reading and acknowledge the pulse warning before saving.';
+            checkStatus.hidden = false;
+        }
+    }, true);
 }
 
 if (panel instanceof HTMLElement && isBloodPressureForm) {

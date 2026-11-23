@@ -224,9 +224,33 @@
             </div>
             <p class="settings-card-description">Choose a strong password you do not use elsewhere. Your current password is required to make this change.</p>
 
-            <form class="settings-form settings-password-form" method="POST" action="{{ route($passwordRouteName) }}">
+            @php($passwordUpdateErrors = $errors->getBag('passwordUpdate'))
+            <form class="settings-form settings-password-form" method="POST" action="{{ route($passwordRouteName) }}" data-password-change-form>
                 @csrf
                 @method('PUT')
+
+                <div
+                    class="password-error-summary"
+                    data-password-error-summary
+                    data-focus-on-load="{{ $passwordUpdateErrors->any() ? 'true' : 'false' }}"
+                    tabindex="-1"
+                    role="region"
+                    aria-labelledby="password-error-summary-title"
+                    @if (! $passwordUpdateErrors->any()) hidden @endif
+                >
+                    <span class="password-error-summary-icon" aria-hidden="true">!</span>
+                    <div class="password-error-summary-content">
+                        <h3 id="password-error-summary-title">Please review your password</h3>
+                        <ul data-password-error-summary-list>
+                            @foreach (collect($passwordUpdateErrors->all())->unique() as $message)
+                                <li
+                                    data-password-server-error
+                                    @if ($message === 'Your new password must be different from your current password.') data-password-reuse-error @endif
+                                >{{ $message }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
 
                 <div class="settings-flow">
                     <div class="settings-step">
@@ -244,7 +268,8 @@
                                         type="password"
                                         required
                                         autocomplete="current-password"
-                                        @if ($errors->getBag('passwordUpdate')->has('current_password')) aria-invalid="true" @endif
+                                        data-current-password-for="new_password"
+                                        @if ($errors->getBag('passwordUpdate')->has('current_password')) aria-invalid="true" aria-describedby="current-password-error" @endif
                                     >
                                     <button
                                         class="password-visibility-toggle"
@@ -263,7 +288,7 @@
                                     </button>
                                 </div>
                                 @error('current_password', 'passwordUpdate')
-                                    <span class="field-error" role="alert">{{ $message }}</span>
+                                    <span class="field-error" id="current-password-error" data-password-server-error role="alert">{{ $message }}</span>
                                 @enderror
                             </div>
                         </div>
@@ -285,7 +310,7 @@
                                             required
                                             autocomplete="new-password"
                                             data-password-policy
-                                            @if ($errors->getBag('passwordUpdate')->has('password')) aria-invalid="true" @endif
+                                            @if ($errors->getBag('passwordUpdate')->has('password')) aria-invalid="true" aria-describedby="password-error" @endif
                                         >
                                         <button
                                             class="password-visibility-toggle"
@@ -304,8 +329,23 @@
                                         </button>
                                     </div>
                                     @error('password', 'passwordUpdate')
-                                        <span class="field-error" role="alert">{{ $message }}</span>
+                                        <span
+                                            class="field-error"
+                                            id="password-error"
+                                            data-password-server-error
+                                            @if ($message === 'Your new password must be different from your current password.') data-password-reuse-error @endif
+                                            role="alert"
+                                        >{{ $message }}</span>
                                     @enderror
+                                    <p
+                                        class="password-validation-error"
+                                        id="password-current-equality"
+                                        data-password-equality-message-for="new_password"
+                                        role="status"
+                                        aria-live="polite"
+                                        aria-atomic="true"
+                                        hidden
+                                    >Your new password must be different from your current password.</p>
                                 </div>
 
                                 <div class="form-field">
@@ -319,7 +359,6 @@
                                             autocomplete="new-password"
                                             data-password-confirmation-for="new_password"
                                             data-password-mismatch-message-id="password-confirmation-mismatch"
-                                            @if ($errors->getBag('passwordUpdate')->has('password')) aria-invalid="true" @endif
                                         >
                                         <button
                                             class="password-visibility-toggle"
@@ -337,7 +376,7 @@
                                             </svg>
                                         </button>
                                     </div>
-                                    <p class="field-error password-confirmation-message" id="password-confirmation-mismatch" role="status" aria-live="polite" hidden>Your password confirmation does not match.</p>
+                                    <p class="password-validation-error password-confirmation-message" id="password-confirmation-mismatch" role="status" aria-live="polite" aria-atomic="true" hidden>Your password confirmation does not match.</p>
                                 </div>
                             </div>
 

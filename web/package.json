@@ -6,7 +6,8 @@
         "build": "vite build",
         "dev": "vite",
         "test:review": "node --test tests/js/article-review.test.js",
-        "test:admin-reply": "node --test tests/js/admin-article-feedback.test.js"
+        "test:admin-reply": "node --test tests/js/admin-article-feedback.test.js",
+        "test:blood-pressure": "node --test tests/js/blood-pressure-review.test.js"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

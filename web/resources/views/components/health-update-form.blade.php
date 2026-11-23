@@ -115,6 +115,15 @@
     .bp-reading-review { display: grid; gap: .65rem; border: 1px solid var(--cp-border); border-radius: .5rem; padding: 1rem; background: var(--cp-surface); }
     .bp-reading-review[hidden] { display: none; }
     .bp-reading-review h4, .bp-reading-review p { margin: 0; }
+    .bp-pulse-neutral { color: var(--cp-muted); }
+    .bp-pulse-normal { color: #18794e; }
+    .bp-pulse-caution { color: #8a5a00; }
+    .bp-pulse-warning { color: #b42318; }
+    .bp-pulse-neutral, .bp-pulse-normal, .bp-pulse-caution, .bp-pulse-warning { border-left: .25rem solid currentColor; padding-left: .75rem; font-weight: 650; }
+    .bp-pulse-acknowledgement { display: grid; gap: .45rem; border-radius: .5rem; padding: .75rem; background: var(--cp-surface-alt, rgba(180, 35, 24, .06)); }
+    .bp-pulse-acknowledgement[hidden] { display: none; }
+    .bp-pulse-acknowledgement label { display: flex; align-items: flex-start; gap: .55rem; font-weight: 650; cursor: pointer; }
+    .bp-pulse-acknowledgement input { width: 1.1rem; height: 1.1rem; min-height: 1.1rem; margin-top: .15rem; flex: 0 0 auto; }
     @media (max-width: 640px) { .health-update-form-grid, .bp-reading-fields { grid-template-columns: 1fr; } .health-update-field-wide { grid-column: auto; } }
 </style>
 
@@ -192,6 +201,12 @@
                         <h4 id="bp-measurement-review-heading">Measurement Review</h4>
                         <p data-bp-review-pressure></p>
                         <p data-bp-review-pulse></p>
+                        <div class="bp-pulse-acknowledgement" hidden data-bp-pulse-acknowledgement>
+                            <label for="bp-pulse-review-ack">
+                                <input id="bp-pulse-review-ack" type="checkbox" data-bp-pulse-checkbox>
+                                <span>I have reviewed the displayed readings and understand this warning.</span>
+                            </label>
+                        </div>
                         <p class="health-update-help">One measurement alone cannot diagnose hypertension. A typical pulse does not confirm that a blood pressure reading is safe.</p>
                         <p class="health-update-help">Rest quietly for at least five minutes, with your back supported, feet flat and arm supported at heart level. Avoid talking. For home monitoring, take two measurements at least one minute apart.</p>
                         <p class="health-update-help">Incorrect digit? Edit it or rescan the photo. Unsuitable measuring conditions? Take a new reading on the monitor. Rescanning the same photo does not produce a new measurement.</p>
