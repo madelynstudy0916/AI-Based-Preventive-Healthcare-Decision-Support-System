@@ -74,12 +74,13 @@
         <aside class="lifestyle-next" aria-labelledby="next-step-heading">
             <header class="lifestyle-next-heading">
                 <h2 id="next-step-heading">Your next step</h2>
-                <p>Check the answers saved with this assessment.</p>
+                <p>Explore recommendations based on this assessment or browse health education resources.</p>
             </header>
-            <div class="lifestyle-next-primary-actions" aria-label="Recommended next steps">
-                @if ($resultData['hasMissing'])<a class="button lifestyle-primary-action" href="#original-answers">Review assessment answers</a>@else<a class="button lifestyle-primary-action" href="{{ route('education.index') }}">Explore health guidance</a>@endif
-                <a class="lifestyle-next-education-link" href="{{ route('education.index') }}">Explore health education</a>
+            <div class="lifestyle-next-actions" aria-label="Personalised recommendations and health education">
+                <a class="lifestyle-next-action lifestyle-next-action--primary" href="{{ route('recommendations.index', ['prediction_result' => $prediction->id]) }}"><x-icon name="heart-handshake" size="20" /><span>View Personalised Recommendations</span></a>
+                <a class="lifestyle-next-action lifestyle-next-action--secondary" href="{{ route('education.index') }}"><x-icon name="book-open" size="20" /><span>Explore Health Education</span></a>
             </div>
+            @if ($resultData['hasMissing'])<a class="lifestyle-next-review-link" href="#original-answers">Review assessment answers</a>@endif
             <nav class="lifestyle-next-navigation" aria-label="Related health account links">
                 <a href="{{ route('dashboard') }}#assessment-history"><span class="lifestyle-next-link-icon" aria-hidden="true"><x-icon name="calendar" size="18" /></span>View assessment history</a>
                 <a href="{{ route('health-records.index') }}">View health records</a>
