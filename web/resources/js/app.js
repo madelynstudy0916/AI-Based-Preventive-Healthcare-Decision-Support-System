@@ -2,6 +2,7 @@ import './navigation';
 import './admin-article-filters';
 import './assessment';
 import './lifestyle-assessment';
+import './lifestyle-result';
 import './admin-dashboard';
 import './recommendation-methodology';
 import './model-evaluation';
