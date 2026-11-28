@@ -1,4 +1,4 @@
-@props(['unreadNotificationCount' => null, 'recentNotifications' => null])
+@props(['unreadNotificationCount' => null, 'recentNotifications' => null, 'showAssessmentHistory' => true])
 @php
     $member = auth()->user();
     $unread = $unreadNotificationCount ?? $member->inAppNotifications()->whereNull('read_at')->count();
@@ -68,6 +68,9 @@
             ],
         ],
     ];
+    if (! $showAssessmentHistory) {
+        $groups['assessments']['items'] = array_values(array_filter($groups['assessments']['items'], fn ($item) => $item[3] !== route('dashboard').'#assessment-history'));
+    }
 @endphp
 
 <div class="cp-navigation" data-carepulse-navigation>
