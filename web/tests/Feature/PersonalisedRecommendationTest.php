@@ -44,6 +44,55 @@ class PersonalisedRecommendationTest extends TestCase
             ->assertSee('Why this was suggested');
     }
 
+    public function test_assessment_result_links_to_personalised_recommendations_and_separate_education_module(): void
+    {
+        $user = User::factory()->create();
+        $prediction = $this->createCdcPrediction($user);
+
+        $this->actingAs($user)
+            ->get(route('prediction.show', $prediction->id))
+            ->assertOk()
+            ->assertSee('Explore recommendations based on this assessment or browse health education resources.')
+            ->assertSee('lifestyle-next-action--primary')
+            ->assertSee('lifestyle-next-action--secondary')
+            ->assertSee('View Personalised Recommendations')
+            ->assertSee(route('recommendations.index', ['prediction_result' => $prediction->id]), false)
+            ->assertSee('Explore Health Education')
+            ->assertSee(route('education.index'), false)
+            ->assertDontSee('Explore health guidance');
+    }
+
+    public function test_recommendations_can_use_the_selected_owned_assessment_instead_of_the_latest(): void
+    {
+        $user = User::factory()->create();
+        $selected = $this->createPrediction($user, 1);
+        $this->createPrediction($user, 0);
+
+        $this->actingAs($user)
+            ->get(route('recommendations.index', ['prediction_result' => $selected->id]))
+            ->assertOk()
+            ->assertSee('Positive model classification (1)')
+            ->assertSee('Consider follow-up for this estimated result');
+
+        $this->assertDatabaseHas('recommendations', [
+            'user_id' => $user->id,
+            'prediction_result_id' => $selected->id,
+        ]);
+    }
+
+    public function test_recommendation_assessment_context_is_owner_scoped(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $otherPrediction = $this->createPrediction($other);
+
+        $this->actingAs($owner)
+            ->get(route('recommendations.index', ['prediction_result' => $otherPrediction->id]))
+            ->assertNotFound();
+
+        $this->assertDatabaseCount('recommendations', 0);
+    }
+
     public function test_seeder_contains_the_restored_canonical_recommendation_rules(): void
     {
         $expectedRules = [

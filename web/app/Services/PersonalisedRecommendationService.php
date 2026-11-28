@@ -15,9 +15,9 @@ class PersonalisedRecommendationService
 {
     public function __construct(private readonly ActivityEducationContent $activityEducationContent) {}
 
-    public function generateFor(User $user): ?Recommendation
+    public function generateFor(User $user, ?PredictionResult $prediction = null): ?Recommendation
     {
-        $prediction = $this->latestAuthorisedPrediction($user);
+        $prediction ??= $this->latestAuthorisedPrediction($user);
 
         if ($prediction === null) {
             return null;

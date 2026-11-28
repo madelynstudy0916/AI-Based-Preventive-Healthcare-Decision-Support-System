@@ -10,7 +10,14 @@ class RecommendationController extends Controller
 {
     public function index(Request $request, PersonalisedRecommendationService $recommendations): View
     {
-        $recommendation = $recommendations->generateFor($request->user());
+        $prediction = null;
+        if ($request->filled('prediction_result')) {
+            $prediction = $request->user()->predictionResults()
+                ->whereHas('healthRecord', fn ($query) => $query->where('user_id', $request->user()->id))
+                ->findOrFail($request->integer('prediction_result'));
+        }
+
+        $recommendation = $recommendations->generateFor($request->user(), $prediction);
 
         return view('recommendations.index', [
             'recommendation' => $recommendation,

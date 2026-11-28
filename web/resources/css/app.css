@@ -519,12 +519,17 @@ html[data-theme="dark"] .recommendation-methodology .methodology-cta { color: va
 .lifestyle-next { display: grid; align-content: start; gap: 1rem; }
 .lifestyle-next-heading h2 { margin: 0; }
 .lifestyle-next-heading p { margin: .3rem 0 0; color: var(--cp-muted); }
-.lifestyle-next-primary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
-.lifestyle-result a.lifestyle-primary-action { display: inline-flex; align-items: center; justify-content: center; width: auto; max-width: 100%; min-height: 2.75rem; text-align: center; text-decoration: none; }
-.lifestyle-next-education-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem .25rem; border-radius: var(--cp-radius-control); font-weight: 650; text-decoration: none; }
+.lifestyle-next-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.lifestyle-next-action { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 3rem; padding: .75rem 1rem; border: 1px solid transparent; border-radius: var(--cp-radius-control); font-size: .95rem; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none; }
+.lifestyle-next-action .cp-icon { flex: 0 0 auto; }
+.lifestyle-next-action--primary { border-color: var(--cp-primary); background: var(--cp-primary); color: var(--cp-on-primary) !important; box-shadow: 0 .25rem .75rem rgb(59 135 128 / 12%); }
+.lifestyle-next-action--primary:hover { border-color: var(--cp-primary-hover); background: var(--cp-primary-hover); color: var(--cp-on-primary) !important; }
+.lifestyle-next-action--secondary { border-color: var(--cp-border); background: var(--cp-surface); color: var(--cp-text) !important; }
+.lifestyle-next-action--secondary:hover { border-color: var(--cp-primary); background: var(--cp-selected); color: var(--cp-text) !important; }
+.lifestyle-next-review-link { align-self: start; }
 .lifestyle-next-navigation { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: .25rem .5rem; margin: 0; padding-top: .75rem; border-top: 1px solid var(--cp-border); }
 .lifestyle-next-navigation a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: .35rem .5rem; border-radius: var(--cp-radius-control); text-decoration: none; }
-.lifestyle-next-navigation a:hover, .lifestyle-next-education-link:hover { background: var(--cp-selected); }
+.lifestyle-next-navigation a:hover { background: var(--cp-selected); }
 .lifestyle-next-link-icon { display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; color: var(--cp-primary); }
 .lifestyle-health-reminder { margin: 0; padding-top: .75rem; border-top: 1px solid var(--cp-border); color: var(--cp-muted); font-size: .9375rem; }
 .lifestyle-interpretation h2 { margin: 0 0 .35rem; }
@@ -539,7 +544,7 @@ html[data-theme="dark"] .recommendation-methodology .methodology-cta { color: va
 .lifestyle-comparison th, .lifestyle-comparison td { padding: .6rem; border: 1px solid var(--cp-border); text-align: left; }
 .lifestyle-comparison th { background: var(--cp-selected); }
 @media (max-width: 900px) { .lifestyle-glance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .lifestyle-attention-grid, .lifestyle-glance-grid, .lifestyle-history-layout { grid-template-columns: minmax(0, 1fr); } .lifestyle-outcome-mark { flex-basis: 3.5rem; height: 3.5rem; font-size: 1.5rem; } .lifestyle-bar-row { grid-template-columns: minmax(6rem, 1fr) minmax(3rem, 1fr) auto; } .lifestyle-next { padding: 1rem; } .lifestyle-next-primary-actions { align-items: stretch; flex-direction: column; } .lifestyle-result a.lifestyle-primary-action { width: 100%; } .lifestyle-next-education-link { align-self: flex-start; } .lifestyle-next-navigation { gap: .25rem; } }
+@media (max-width: 640px) { .lifestyle-attention-grid, .lifestyle-glance-grid, .lifestyle-history-layout { grid-template-columns: minmax(0, 1fr); } .lifestyle-outcome-mark { flex-basis: 3.5rem; height: 3.5rem; font-size: 1.5rem; } .lifestyle-bar-row { grid-template-columns: minmax(6rem, 1fr) minmax(3rem, 1fr) auto; } .lifestyle-next { padding: 1rem; } .lifestyle-next-actions { flex-direction: column; align-items: stretch; } .lifestyle-next-action { width: 100%; } .lifestyle-next-navigation { gap: .25rem; } }
 @media print { .lifestyle-result { gap: .7rem; } .lifestyle-outcome, .lifestyle-panel, .lifestyle-attention-card, .lifestyle-next, .lifestyle-interpretation { break-inside: avoid; print-color-adjust: exact; } .lifestyle-attention-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lifestyle-glance-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lifestyle-history-layout { grid-template-columns: 1fr; } .lifestyle-result .lifestyle-disclosure:not([open]) > :not(summary) { display: none; } .lifestyle-result a { color: #111; text-decoration: underline; } .lifestyle-result a.lifestyle-primary-action { border: 0 !important; background: none !important; color: #111 !important; padding: 0 !important; text-align: left; } .skip-link { display: none !important; } }
 .lifestyle-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
 .lifestyle-result .lifestyle-icon-heading { display: flex; align-items: center; gap: .75rem; font-size: 1.25rem; line-height: 1.4; margin: 0 0 1rem; }
@@ -1259,6 +1264,360 @@ details > summary { min-height: 2.75rem; display: flex; align-items: center; cur
 @media (max-width: 48rem) { .logout-confirmation-content { padding: var(--cp-space-6); } }
 @media (max-width: 30rem) { .logout-confirmation-actions { flex-direction: column-reverse; }.logout-confirmation-actions button { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .cp-logout-dialog[open] { animation: none !important; } }
+
+/* -------------------------------------------------------------------------
+   UI audit normalization
+   Keep recurring typography and spacing decisions in one shared layer so
+   public, user and admin pages do not drift into page-specific overrides.
+   ------------------------------------------------------------------------- */
+:root {
+    --cp-type-body: 1rem;
+    --cp-type-supporting: .9375rem;
+    --cp-type-label: .8125rem;
+    --cp-leading-body: 1.6;
+    --cp-leading-tight: 1.25;
+}
+
+body {
+    font-size: var(--cp-type-body) !important;
+    line-height: var(--cp-leading-body) !important;
+}
+
+p, li, dd, dt, td, th, label, small, summary {
+    overflow-wrap: anywhere;
+}
+
+.page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--cp-space-6);
+    margin-bottom: var(--cp-space-8);
+}
+
+.page-header > div:first-child {
+    min-width: 0;
+    max-width: 72ch;
+}
+
+.page-header .eyebrow {
+    margin: 0 0 var(--cp-space-2);
+    font-size: var(--cp-type-label) !important;
+    line-height: 1.4;
+}
+
+.page-header h1 {
+    margin: 0 0 var(--cp-space-2);
+    font-size: clamp(1.75rem, 3vw, 2rem) !important;
+    line-height: 1.2 !important;
+}
+
+.page-header p:last-child {
+    margin: 0;
+    color: var(--cp-muted);
+    font-size: var(--cp-type-supporting);
+    line-height: 1.6;
+}
+
+.page-header-action {
+    flex: 0 0 auto;
+}
+
+.alert {
+    display: block;
+    margin-block: var(--cp-space-6);
+    padding: var(--cp-space-4) var(--cp-space-6);
+    color: var(--cp-text);
+    font-size: var(--cp-type-supporting);
+    line-height: 1.65;
+}
+
+.alert-label {
+    margin-right: .25rem;
+}
+
+.alert-info .alert-label { color: var(--cp-info); }
+.alert-success .alert-label { color: var(--cp-success); }
+.alert-warning .alert-label { color: var(--cp-warning); }
+.alert-error .alert-label { color: var(--cp-danger); }
+
+.health-trends-note {
+    margin: 0 0 var(--cp-space-8);
+    padding: var(--cp-space-4) var(--cp-space-6);
+    font-size: var(--cp-type-supporting);
+    line-height: 1.65;
+}
+
+.health-trends-section-heading {
+    align-items: flex-start;
+}
+
+.health-trends-section-heading h2 {
+    margin: 0;
+}
+
+.health-trends-section-heading > div > p,
+.health-trends-section-heading > p {
+    margin: var(--cp-space-2) 0 0;
+    color: var(--cp-muted);
+    font-size: var(--cp-type-supporting);
+    line-height: 1.6;
+}
+
+.health-latest-card h3,
+.health-trend-card h3 {
+    line-height: 1.35 !important;
+}
+
+.health-latest-date,
+.health-latest-missing,
+.health-trend-description,
+.health-trend-empty {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.6;
+}
+
+.health-trend-description {
+    margin: var(--cp-space-2) 0 0;
+}
+
+.health-trend-empty {
+    padding: var(--cp-space-4);
+}
+
+.health-trends-filter {
+    margin-block: var(--cp-space-6) var(--cp-space-8);
+    padding: var(--cp-space-4) var(--cp-space-6);
+}
+
+.health-trends-filter legend,
+.health-report-type-fieldset legend,
+.health-report-date-fieldset legend {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.4;
+}
+
+.health-trends-filter label,
+.health-report-date-fieldset label {
+    font-size: var(--cp-type-label) !important;
+    line-height: 1.4;
+}
+
+.health-report-type-card small {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.55;
+}
+
+.health-report-lead > p,
+.health-report-document-section > p,
+.health-report-personal-panel > p,
+.health-report-disclaimer {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.65;
+}
+
+.health-report-lead h2 {
+    margin-block: var(--cp-space-3) var(--cp-space-2);
+}
+
+.health-report-disclaimer {
+    margin-top: var(--cp-space-8);
+}
+
+.information-content {
+    padding-bottom: var(--cp-space-16);
+}
+
+.information-hero {
+    margin-top: var(--cp-space-8);
+    padding: clamp(2rem, 5vw, 4rem);
+}
+
+.information-hero h1 {
+    margin-bottom: var(--cp-space-4);
+    font-size: clamp(2rem, 4.5vw, 3.25rem);
+}
+
+.information-lead {
+    font-size: clamp(1.0625rem, 2vw, 1.25rem);
+    line-height: 1.65;
+}
+
+.information-disclaimer,
+.information-note,
+.prototype-note p {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.65;
+}
+
+.information-section {
+    padding-top: var(--cp-space-12);
+}
+
+.information-section-heading {
+    align-items: flex-start;
+    margin-bottom: var(--cp-space-6);
+}
+
+.information-section-heading > div {
+    min-width: 0;
+}
+
+.information-section-heading .eyebrow {
+    margin-bottom: var(--cp-space-2);
+    font-size: var(--cp-type-label) !important;
+}
+
+.information-section-heading h2 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    line-height: 1.25 !important;
+}
+
+.information-card {
+    padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.information-card h3 {
+    margin-bottom: var(--cp-space-3);
+    font-size: 1.125rem;
+}
+
+.information-card p,
+.information-list,
+.information-limitations,
+.information-note {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.7;
+}
+
+.information-card p + p {
+    margin-top: var(--cp-space-4);
+}
+
+.information-list,
+.information-limitations {
+    gap: var(--cp-space-4);
+}
+
+.experience-footer {
+    padding-block: var(--cp-space-8);
+}
+
+.experience-footer p,
+.experience-footer-links a {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.55;
+}
+
+.prototype-note {
+    margin-top: var(--cp-space-8);
+}
+
+.user-dashboard .dashboard-welcome > div:first-child > p:not(.eyebrow),
+.user-dashboard .dashboard-section-heading p:not(.eyebrow),
+.user-dashboard .dashboard-quick-actions > p:not(.eyebrow),
+.user-dashboard .dashboard-summary,
+.user-dashboard .dashboard-about,
+.user-dashboard .dashboard-history-empty p {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.65;
+}
+
+.user-dashboard .dashboard-section-heading {
+    align-items: flex-start;
+}
+
+.user-dashboard .dashboard-section-heading > div {
+    min-width: 0;
+}
+
+.user-dashboard .dashboard-section-heading h2 {
+    margin-top: 0;
+}
+
+.user-dashboard .dashboard-measurement time,
+.user-dashboard .dashboard-timezone,
+.user-dashboard .dashboard-quick-actions small,
+.user-dashboard .dashboard-inputs-heading p {
+    font-size: var(--cp-type-label);
+    line-height: 1.55;
+}
+
+.user-dashboard .dashboard-about > p {
+    line-height: 1.65;
+}
+
+.my-health-page .page-header p,
+.my-health-page .tree-copy > p,
+.my-health-page .section-header > .muted,
+.my-health-page .measurement-timestamp,
+.my-health-page .measurement-detail p,
+.my-health-page .calendar-panel > p:last-child {
+    font-size: var(--cp-type-supporting);
+    line-height: 1.6;
+}
+
+@media (max-width: 48rem) {
+    .page-header {
+        flex-direction: column;
+        gap: var(--cp-space-4);
+        margin-bottom: var(--cp-space-6);
+    }
+
+    .page-header-action {
+        width: 100%;
+    }
+
+    .page-header-action > * {
+        max-width: 100%;
+    }
+
+    .alert,
+    .health-trends-note,
+    .information-disclaimer {
+        padding: var(--cp-space-4);
+    }
+
+    .information-hero {
+        margin-top: var(--cp-space-6);
+        padding: var(--cp-space-6);
+    }
+
+    .information-section {
+        padding-top: var(--cp-space-8);
+    }
+
+    .information-section-heading {
+        gap: var(--cp-space-3);
+    }
+
+    .information-section-heading .step-number {
+        width: 2.5rem;
+        height: 2.5rem;
+        font-size: .8125rem;
+    }
+
+    .health-trends-filter {
+        padding: var(--cp-space-4);
+    }
+}
+
+@media (max-width: 30rem) {
+    .health-trends-note,
+    .health-report-lead,
+    .health-report-disclaimer {
+        font-size: .9375rem;
+    }
+
+    .information-card,
+    .information-limitations {
+        padding: var(--cp-space-4);
+    }
+
+    .information-flow li:not(.information-flow-arrow) {
+        flex-basis: auto;
+    }
+}
 
 [aria-busy="true"] { cursor: progress; }
 .button-loading::after { content: ""; display: inline-block; width: .8rem; height: .8rem; margin-left: .55rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.1rem; animation: cp-spin .7s linear infinite; }
