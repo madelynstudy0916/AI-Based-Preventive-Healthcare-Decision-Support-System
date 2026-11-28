@@ -22,6 +22,7 @@ final class SchedulerIsolationServiceProvider extends ServiceProvider
             str_contains($arguments, 'health-reminders:send') => 'health-reminders:send',
             str_contains($arguments, 'notifications:generate') => 'notifications:generate',
             str_contains($arguments, 'notifications:deliver') => 'notifications:deliver',
+            str_contains($arguments, 'article-feedback:deliver-replies') => 'article-feedback:deliver-replies',
             default => null,
         };
 

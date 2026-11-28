@@ -12,11 +12,14 @@ class HealthUpdateReminderMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public readonly string $recordEntryUrl) {}
+    public function __construct(
+        public readonly string $recordEntryUrl,
+        public readonly ?string $preferenceUrl = null,
+    ) {}
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'A reminder from CarePulse');
+        return new Envelope(subject: 'A reminder to update your health information');
     }
 
     public function content(): Content

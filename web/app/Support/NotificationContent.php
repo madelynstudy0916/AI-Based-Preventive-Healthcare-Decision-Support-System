@@ -9,5 +9,8 @@ final readonly class NotificationContent
         public string $title,
         public string $message,
         public string $actionUrl,
+        public ?string $subject = null,
+        public ?string $actionLabel = null,
+        public ?string $preferenceUrl = null,
     ) {}
 }

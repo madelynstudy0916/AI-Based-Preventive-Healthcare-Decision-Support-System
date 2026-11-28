@@ -114,7 +114,10 @@ class HealthUpdateReminderService
 
     protected function prepareEmail(): void
     {
-        (new HealthUpdateReminderMail(route('health-records.create')))->render();
+        (new HealthUpdateReminderMail(
+            route('health-records.create'),
+            route('profile.preferences.edit'),
+        ))->render();
     }
 
     private function send(User $recipient, stdClass $attempt): void

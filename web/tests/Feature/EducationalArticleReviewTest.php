@@ -2,15 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Mail\EducationalArticleReplyMail;
+use App\Models\ArticleFeedbackReplyDelivery;
 use App\Models\EducationalArticle;
 use App\Models\EducationalArticleReview;
 use App\Models\User;
 use App\Services\EducationalArticleReplyService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
-use RuntimeException;
+use Illuminate\Support\Testing\Fakes\MailFake;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class EducationalArticleReviewTest extends TestCase
@@ -136,7 +142,7 @@ class EducationalArticleReviewTest extends TestCase
         $article = $this->article();
         $article->reviews()->create(['user_id' => $user->id, 'rating' => 3]);
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         $article->reviews()->create(['user_id' => $user->id, 'rating' => 4]);
     }
 
@@ -157,7 +163,7 @@ class EducationalArticleReviewTest extends TestCase
         $user = User::factory()->create();
         $article = $this->article();
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         DB::table('educational_article_reviews')->insert([
             'educational_article_id' => $article->id, 'user_id' => $user->id,
             'rating' => 8, 'created_at' => now(), 'updated_at' => now(),
@@ -358,6 +364,7 @@ class EducationalArticleReviewTest extends TestCase
 
     public function test_admin_can_send_a_predefined_private_reply_and_notify_only_the_review_author(): void
     {
+        Mail::fake();
         $author = User::factory()->create();
         $otherUser = User::factory()->create();
         $admin = User::factory()->create(['role' => 'admin']);
@@ -398,11 +405,25 @@ class EducationalArticleReviewTest extends TestCase
             'user_id' => $author->id,
             'type' => 'article_feedback_replied',
             'deduplication_key' => "article-feedback-reply:{$review->id}",
-            'title' => 'New Response to Your Article Feedback',
-            'message' => 'The CarePulse Education Team has responded to your article feedback.',
+            'title' => 'CarePulse replied to your article feedback',
+            'message' => 'An administrator has replied to your feedback on “'.$article->title.'”.',
             'action_url' => route('education.private-feedback.show', $review->id),
         ]);
         $this->assertSame(0, $otherUser->inAppNotifications()->count());
+        $delivery = ArticleFeedbackReplyDelivery::query()->where('review_id', $review->id)->firstOrFail();
+        $this->assertSame(1, $delivery->email_attempts);
+        $this->assertSame('sent', $delivery->email_state);
+        Mail::assertSent(EducationalArticleReplyMail::class, fn ($mail) => $mail->hasTo($author->email)
+            && $mail->replyUrl === route('education.private-feedback.show', $review->id));
+        Mail::assertSentTimes(EducationalArticleReplyMail::class, 1);
+        $emailBody = Mail::sent(EducationalArticleReplyMail::class)->firstOrFail()->render();
+        $sentReplyMail = Mail::sent(EducationalArticleReplyMail::class)->firstOrFail();
+        $this->assertSame('CarePulse replied to your article feedback', $sentReplyMail->envelope()->subject);
+        $this->assertStringContainsString('An administrator has replied', $emailBody);
+        $this->assertStringContainsString('View reply', $emailBody);
+        $this->assertStringContainsString($article->title, $emailBody);
+        $this->assertStringNotContainsString('The article was clear.', $emailBody);
+        $this->assertStringNotContainsString($reply, $emailBody);
 
         $this->actingAs($author)->get(route('education.private-feedback.show', $review->id))
             ->assertRedirect(route('education.show', $article).'#my-review-admin-response');
@@ -418,6 +439,7 @@ class EducationalArticleReviewTest extends TestCase
 
     public function test_admin_can_send_custom_reply_and_duplicate_or_stale_submissions_are_rejected(): void
     {
+        Mail::fake();
         $author = User::factory()->create();
         $admin = User::factory()->create(['role' => 'admin']);
         $article = $this->article();
@@ -449,6 +471,132 @@ class EducationalArticleReviewTest extends TestCase
 
         $this->assertSame('Thank you. We will review this educational content.', $review->fresh()->admin_response);
         $this->assertSame(1, $author->inAppNotifications()->count());
+        Mail::assertSentTimes(EducationalArticleReplyMail::class, 1);
+        $this->assertDatabaseCount('article_feedback_reply_deliveries', 1);
+    }
+
+    #[DataProvider('ineligibleReplyRecipients')]
+    public function test_reply_email_is_cancelled_for_inactive_unverified_or_admin_recipients(string $eligibility): void
+    {
+        Mail::fake();
+        $recipient = match ($eligibility) {
+            'inactive' => User::factory()->create(['is_active' => false]),
+            'unverified' => User::factory()->unverified()->create(),
+            'admin' => User::factory()->create(['role' => 'admin']),
+        };
+        $review = $this->article()->reviews()->create(['user_id' => $recipient->id, 'rating' => 4]);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post(route('admin.article-feedback.reply', $review), [
+            'template' => 'appreciation',
+            'reply_text' => EducationalArticleReplyService::TEMPLATES['appreciation']['content'],
+            'safety_acknowledged' => '1',
+            'send_confirmed' => '1',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('article_feedback_reply_deliveries', [
+            'review_id' => $review->id,
+            'user_id' => $recipient->id,
+            'email_state' => 'cancelled',
+            'failure_code' => 'recipient_ineligible',
+            'email_attempts' => 0,
+        ]);
+        $this->assertSame(1, $recipient->inAppNotifications()->count());
+        Mail::assertNothingSent();
+    }
+
+    public static function ineligibleReplyRecipients(): array
+    {
+        return [['inactive'], ['unverified'], ['admin']];
+    }
+
+    public function test_reply_transport_failure_is_uncertain_and_never_automatically_retried(): void
+    {
+        $author = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $review = $this->article()->reviews()->create(['user_id' => $author->id, 'rating' => 5]);
+        $transport = new class(new MailManager($this->app)) extends MailFake
+        {
+            public int $attempts = 0;
+
+            public function send($view, array $data = [], $callback = null): void
+            {
+                $this->attempts++;
+                throw new \RuntimeException('private transport diagnostic');
+            }
+        };
+        Mail::swap($transport);
+
+        $this->actingAs($admin)->post(route('admin.article-feedback.reply', $review), [
+            'template' => 'appreciation',
+            'reply_text' => EducationalArticleReplyService::TEMPLATES['appreciation']['content'],
+            'safety_acknowledged' => '1',
+            'send_confirmed' => '1',
+        ])->assertRedirect();
+
+        $delivery = ArticleFeedbackReplyDelivery::query()->where('review_id', $review->id)->firstOrFail();
+        $this->assertSame('uncertain', $delivery->email_state);
+        $this->assertSame('transport_uncertain', $delivery->failure_code);
+        $this->travel(2)->days();
+        $this->assertSame(0, app(EducationalArticleReplyService::class)->processPendingEmails());
+        $this->assertSame(1, $transport->attempts);
+        $this->assertSame(1, $delivery->fresh()->email_attempts);
+    }
+
+    public function test_reply_preparation_failures_retry_within_the_event_lifetime(): void
+    {
+        Mail::fake();
+        $replies = new PreparingTestArticleReplyService;
+        app()->instance(EducationalArticleReplyService::class, $replies);
+        $author = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $review = $this->article()->reviews()->create(['user_id' => $author->id, 'rating' => 4]);
+
+        $this->actingAs($admin)->post(route('admin.article-feedback.reply', $review), [
+            'template' => 'appreciation',
+            'reply_text' => EducationalArticleReplyService::TEMPLATES['appreciation']['content'],
+            'safety_acknowledged' => '1',
+            'send_confirmed' => '1',
+        ])->assertRedirect();
+
+        $delivery = ArticleFeedbackReplyDelivery::query()->where('review_id', $review->id)->firstOrFail();
+        $this->assertSame('retryable', $delivery->email_state);
+        $this->assertSame(1, $delivery->email_attempts);
+        $this->assertSame('preparation_failed', $delivery->failure_code);
+        $this->assertSame(0, $replies->processPendingEmails());
+
+        $this->travel(5)->minutes();
+        $replies->failPreparation = false;
+        $this->assertSame(1, $replies->processPendingEmails());
+        $this->assertSame('sent', $delivery->fresh()->email_state);
+        $this->assertSame(2, $delivery->fresh()->email_attempts);
+        Mail::assertSentTimes(EducationalArticleReplyMail::class, 1);
+    }
+
+    public function test_deleted_feedback_source_cancels_a_pending_reply_email_without_losing_its_ledger(): void
+    {
+        Mail::fake();
+        $replies = new PreparingTestArticleReplyService;
+        app()->instance(EducationalArticleReplyService::class, $replies);
+        $author = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $article = $this->article();
+        $review = $article->reviews()->create(['user_id' => $author->id, 'rating' => 4]);
+
+        $this->actingAs($admin)->post(route('admin.article-feedback.reply', $review), [
+            'template' => 'appreciation',
+            'reply_text' => EducationalArticleReplyService::TEMPLATES['appreciation']['content'],
+            'safety_acknowledged' => '1',
+            'send_confirmed' => '1',
+        ])->assertRedirect();
+
+        $delivery = ArticleFeedbackReplyDelivery::query()->where('review_id', $review->id)->firstOrFail();
+        $article->delete();
+        $this->travel(5)->minutes();
+        $this->assertSame(1, $replies->processPendingEmails());
+        $this->assertSame('cancelled', $delivery->fresh()->email_state);
+        $this->assertSame('source_unavailable', $delivery->fresh()->failure_code);
+        Mail::assertNothingSent();
     }
 
     public function test_empty_oversized_or_unconfirmed_replies_are_rejected(): void
@@ -492,8 +640,8 @@ class EducationalArticleReviewTest extends TestCase
         $userB->inAppNotifications()->create([
             'type' => 'article_feedback_replied',
             'deduplication_key' => "article-feedback-reply:{$review->id}",
-            'title' => 'New Response to Your Article Feedback',
-            'message' => 'The CarePulse Education Team has responded to your article feedback.',
+            'title' => 'CarePulse replied to your article feedback',
+            'message' => 'An administrator has replied to your feedback on “'.$article->title.'”.',
             'action_url' => route('education.private-feedback.show', $review->id),
             'data' => ['educational_article_id' => $article->id, 'educational_article_review_id' => $review->id],
         ]);
@@ -556,12 +704,35 @@ class EducationalArticleReviewTest extends TestCase
         try {
             $migration->down();
             $this->fail('Rollback should not remove stored private responses.');
-        } catch (RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('private Admin responses', $exception->getMessage());
         }
 
         $this->assertSame('Keep this private reply.', $review->fresh()->admin_response);
         $this->assertContains('admin_response', Schema::getColumnListing('educational_article_reviews'));
+    }
+
+    public function test_reply_delivery_migration_refuses_rollback_after_delivery_history_exists(): void
+    {
+        Mail::fake();
+        $author = User::factory()->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $review = $this->article()->reviews()->create(['user_id' => $author->id, 'rating' => 5]);
+        app(EducationalArticleReplyService::class)->send(
+            $review,
+            $admin,
+            EducationalArticleReplyService::TEMPLATES['appreciation']['content'],
+        );
+        $migration = require database_path('migrations/2026_11_23_000002_create_article_feedback_reply_deliveries_table.php');
+
+        try {
+            $migration->down();
+            $this->fail('Rollback should not remove article feedback email history.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('delivery records exist', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('article_feedback_reply_deliveries', 1);
     }
 
     public function test_reply_status_filters_are_separate_from_review_status_and_rating_statistics(): void
@@ -606,7 +777,7 @@ class EducationalArticleReviewTest extends TestCase
         $this->actingAs($author)->get(route('notifications.index'))
             ->assertOk()->assertSee('1 unread notification(s)')
             ->assertSee(route('education.private-feedback.show', $review->id))
-            ->assertSee('The CarePulse Education Team has responded to your article feedback.')
+            ->assertSee('An administrator has replied')
             ->assertDontSee(EducationalArticleReplyService::TEMPLATES['general_health_enquiry']['content']);
         $this->patch(route('notifications.read', $notification))->assertRedirect(route('notifications.index'));
         $this->get(route('notifications.index'))->assertOk()->assertSee('0 unread notification(s)');
@@ -683,8 +854,8 @@ class EducationalArticleReviewTest extends TestCase
         $author->inAppNotifications()->create([
             'type' => 'article_feedback_replied',
             'deduplication_key' => "article-feedback-reply:{$review->id}",
-            'title' => 'New Response to Your Article Feedback',
-            'message' => 'The CarePulse Education Team has responded to your article feedback.',
+            'title' => 'CarePulse replied to your article feedback',
+            'message' => 'An administrator has replied to your feedback on “'.$article->title.'”.',
             'action_url' => route('education.private-feedback.show', $review->id),
             'data' => ['educational_article_id' => $article->id, 'educational_article_review_id' => $review->id],
         ]);
@@ -729,20 +900,17 @@ class EducationalArticleReviewTest extends TestCase
         ], $columns);
 
         $foreignKeys = Schema::getForeignKeys('educational_article_reviews');
-        $this->assertTrue(collect($foreignKeys)->contains(fn (array $foreignKey): bool =>
-            $foreignKey['columns'] === ['educational_article_id']
+        $this->assertTrue(collect($foreignKeys)->contains(fn (array $foreignKey): bool => $foreignKey['columns'] === ['educational_article_id']
             && $foreignKey['foreign_table'] === 'educational_articles'
             && $foreignKey['foreign_columns'] === ['id']
             && $foreignKey['on_delete'] === 'cascade'
         ));
-        $this->assertTrue(collect($foreignKeys)->contains(fn (array $foreignKey): bool =>
-            $foreignKey['columns'] === ['user_id']
+        $this->assertTrue(collect($foreignKeys)->contains(fn (array $foreignKey): bool => $foreignKey['columns'] === ['user_id']
             && $foreignKey['foreign_table'] === 'users'
             && $foreignKey['foreign_columns'] === ['id']
             && $foreignKey['on_delete'] === 'cascade'
         ));
-        $this->assertTrue(collect($foreignKeys)->contains(fn (array $foreignKey): bool =>
-            $foreignKey['columns'] === ['admin_replied_by']
+        $this->assertTrue(collect($foreignKeys)->contains(fn (array $foreignKey): bool => $foreignKey['columns'] === ['admin_replied_by']
             && $foreignKey['foreign_table'] === 'users'
             && $foreignKey['foreign_columns'] === ['id']
             && $foreignKey['on_delete'] === 'set null'
@@ -775,7 +943,7 @@ class EducationalArticleReviewTest extends TestCase
         try {
             $repair->down();
             $this->fail('Rollback should refuse to remove columns with unknown ownership.');
-        } catch (RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('intentionally irreversible', $exception->getMessage());
         }
 
@@ -793,7 +961,7 @@ class EducationalArticleReviewTest extends TestCase
         try {
             $repair->up();
             $this->fail('An incompatible existing foreign key should stop the repair.');
-        } catch (RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('Incompatible foreign key', $exception->getMessage());
             $this->assertStringContainsString('refusing to add a duplicate', $exception->getMessage());
         }
@@ -810,5 +978,19 @@ class EducationalArticleReviewTest extends TestCase
         }
 
         return $article;
+    }
+}
+
+class PreparingTestArticleReplyService extends EducationalArticleReplyService
+{
+    public bool $failPreparation = true;
+
+    protected function prepareEmail(int $reviewId): EducationalArticleReplyMail
+    {
+        if ($this->failPreparation) {
+            throw new \RuntimeException('Private preparation diagnostic.');
+        }
+
+        return parent::prepareEmail($reviewId);
     }
 }

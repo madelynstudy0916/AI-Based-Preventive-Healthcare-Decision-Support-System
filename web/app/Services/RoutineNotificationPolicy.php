@@ -55,9 +55,13 @@ final class RoutineNotificationPolicy
     public static function followUpDue(User $user, PredictionResult $prediction, CarbonInterface $at): bool
     {
         $assessed = $prediction->assessment_date;
+        $record = $prediction->healthRecord;
 
-        return self::optedIn($user, 'assessment_followups_enabled', $at)
+        return (int) $prediction->user_id === (int) $user->id
+            && $record !== null && (int) $record->user_id === (int) $user->id
+            && self::optedIn($user, 'assessment_followups_enabled', $at)
             && $assessed !== null && $assessed->gte($user->assessment_followups_enabled_at)
+            && $prediction->isCdc()
             && $prediction->predicted_outcome === 1
             && is_string($prediction->model_version) && $prediction->model_version !== ''
             && ! $prediction->hasTestOrDemoVersion()
@@ -83,10 +87,7 @@ final class RoutineNotificationPolicy
         if ($delivery->type === 'education_update' && str_contains($delivery->deduplication_key, ':published:')) {
             $article = $store->article((int) $user->id, (int) $delivery->source_id);
 
-            return $article !== null && self::optedIn($user, 'education_notifications_enabled', $at)
-                && $article->published_at->gte($user->education_notifications_enabled_at)
-                && $article->published_at->lte($at)
-                && $article->published_at->gt(CarbonImmutable::instance($at)->subDays(self::EVENT_WINDOW_DAYS))
+            return $article !== null && self::educationPublicationIsEligible($user, $article, $at)
                 && $delivery->deduplication_key === self::publicationKey($article);
         }
         if ($delivery->type === 'assessment_follow_up') {
@@ -99,5 +100,26 @@ final class RoutineNotificationPolicy
 
         // Preserve the Phase 2 generic event API; generators always use the canonical keys above.
         return true;
+    }
+
+    public static function educationPublicationIsEligible(
+        User $user,
+        EducationalArticle $article,
+        CarbonInterface $at,
+    ): bool {
+        $notBefore = config('notifications.education_delivery_not_before');
+        if (! self::optedIn($user, 'education_notifications_enabled', $at)
+            || $article->published_at === null
+            || ! is_string($notBefore)
+            || trim($notBefore) === '') {
+            return false;
+        }
+
+        $cutoff = CarbonImmutable::parse($notBefore);
+
+        return $article->published_at->gte($user->education_notifications_enabled_at)
+            && $article->published_at->gte($cutoff)
+            && $article->published_at->lte($at)
+            && $article->published_at->gt(CarbonImmutable::instance($at)->subDays(self::EVENT_WINDOW_DAYS));
     }
 }

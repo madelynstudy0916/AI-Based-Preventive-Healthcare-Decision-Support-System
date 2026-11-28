@@ -110,11 +110,11 @@ class EmailVerificationTest extends TestCase
             $mail = $notification->toMail($user);
 
             return $mail->subject === 'Verify your CarePulse email address'
-                && $mail->greeting === 'Verify your email'
-                && $mail->actionText === 'Verify Email Address'
+                && $mail->greeting === 'Verify your CarePulse email address'
+                && $mail->actionText === 'Verify email address'
                 && $mail->introLines === [
-                    'Welcome to CarePulse.',
-                    'Please verify your email address to finish setting up your account and securely access your CarePulse features.',
+                    'Welcome to CarePulse. Verify your email address to complete your account setup.',
+                    'If you did not create this account, you can ignore this email.',
                 ];
         });
     }
@@ -281,9 +281,9 @@ class EmailVerificationTest extends TestCase
         Notification::assertSentTo($admin, VerifyEmail::class, function (VerifyEmail $notification) use ($admin): bool {
             $mail = $notification->toMail($admin);
 
-            return $mail->subject === 'Verify your CarePulse Admin account'
-                && $mail->greeting === 'Verify your Admin email'
-                && $mail->actionText === 'Verify Admin Email'
+            return $mail->subject === 'Verify your CarePulse email address'
+                && $mail->greeting === 'Verify your CarePulse email address'
+                && $mail->actionText === 'Verify email address'
                 && $mail->introLines === [
                     'A CarePulse Admin account has been created for you.',
                     'Please verify this email address before accessing the CarePulse administration area.',

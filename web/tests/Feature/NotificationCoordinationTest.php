@@ -78,25 +78,25 @@ class NotificationCoordinationTest extends DatabaseFreeNotificationTestCase
         Mail::assertNothingOutgoing();
     }
 
-    public function test_legacy_then_generic_sends_only_the_legacy_email(): void
+    public function test_legacy_then_generic_can_send_both_distinct_notifications(): void
     {
         $this->enableGeneric();
         $this->legacy->processDueReminders();
         $event = $this->generic->create($this->user, 'daily_activity_reminder', 'day:2026-11-01');
-        $this->assertSame('rate_limited', $this->generic->sendEmail($this->user, $event->id));
+        $this->assertSame('sent', $this->generic->sendEmail($this->user, $event->id));
         Mail::assertSentTimes(HealthUpdateReminderMail::class, 1);
-        Mail::assertNotSent(RoutineNotificationMail::class);
+        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
     }
 
-    public function test_generic_then_legacy_sends_only_the_generic_email_but_keeps_the_legacy_notice(): void
+    public function test_generic_then_legacy_can_send_both_distinct_notifications(): void
     {
         $this->enableGeneric();
         $event = $this->generic->create($this->user, 'daily_activity_reminder', 'day:2026-11-01');
         $this->assertSame('sent', $this->generic->sendEmail($this->user, $event->id));
         $this->legacy->processDueReminders();
         $this->assertCount(1, $this->notices);
-        $this->assertSame(0, (int) $this->shared->legacyDeliveries[1]->email_attempts);
-        Mail::assertNotSent(HealthUpdateReminderMail::class);
+        $this->assertSame(1, (int) $this->shared->legacyDeliveries[1]->email_attempts);
+        Mail::assertSentTimes(HealthUpdateReminderMail::class, 1);
         Mail::assertSentTimes(RoutineNotificationMail::class, 1);
     }
 
@@ -106,16 +106,17 @@ class NotificationCoordinationTest extends DatabaseFreeNotificationTestCase
         $event = $this->generic->create($this->user, 'daily_activity_reminder', 'day:2026-11-01');
         $this->legacy->beforePreparation = function () use ($event): void {
             $this->assertFalse($this->shared->inTransaction());
-            $this->assertSame('rate_limited', $this->generic->sendEmail($this->user, $event->id));
+            $this->assertSame('sent', $this->generic->sendEmail($this->user, $event->id));
             $this->legacy->beforePreparation = null;
             $this->legacy->processDueReminders();
         };
         $this->legacy->processDueReminders();
         $this->assertSame(1, $this->mail->attempts);
+        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
         Mail::assertSentTimes(HealthUpdateReminderMail::class, 1);
     }
 
-    public function test_a_generic_reservation_blocks_legacy_even_when_the_email_gate_is_later_disabled(): void
+    public function test_a_generic_reservation_does_not_block_the_distinct_legacy_reminder(): void
     {
         $this->enableGeneric();
         $event = $this->generic->create($this->user, 'daily_activity_reminder', 'event:reserved');
@@ -123,7 +124,8 @@ class NotificationCoordinationTest extends DatabaseFreeNotificationTestCase
         $this->shared->save($event);
         config(['notifications.routine_email_enabled' => false, 'notifications.routine_delivery_enabled' => false]);
         $this->legacy->processDueReminders();
-        Mail::assertNothingOutgoing();
+        $this->assertSame(1, (int) $this->shared->legacyDeliveries[1]->email_attempts);
+        Mail::assertSentTimes(HealthUpdateReminderMail::class, 1);
     }
 
     public function test_preparation_failures_release_the_slot_and_have_bounded_backoff(): void
@@ -168,8 +170,9 @@ class NotificationCoordinationTest extends DatabaseFreeNotificationTestCase
         $this->assertSame('transport_uncertain', $this->shared->legacyDeliveries[1]->email_last_error);
         $this->assertSame(1, $this->mail->attempts);
         $event = $this->generic->create($this->user, 'daily_activity_reminder', 'event:uncertain');
-        $this->assertSame('rate_limited', $this->generic->sendEmail($this->user, $event->id));
+        $this->assertSame('sent', $this->generic->sendEmail($this->user, $event->id));
         Mail::assertSentTimes(HealthUpdateReminderMail::class, 1);
+        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
     }
 
     public function test_tracking_failure_after_smtp_leaves_a_durable_non_retryable_attempt(): void

@@ -137,20 +137,14 @@ class NotificationDeliveryStore
         if ($sourceType === 'prediction_result') {
             $prediction = $this->prediction((int) $user->id, (int) $sourceId);
 
-            return $prediction !== null && $this->recordedHigherLikelihood((int) $user->id, $prediction);
+            return $prediction !== null && $prediction->healthRecord !== null
+                && (int) $prediction->healthRecord->user_id === (int) $user->id;
         }
         if ($sourceType !== 'educational_article') {
             return false;
         }
 
-        $article = EducationalArticle::published()->find($sourceId, ['id', 'category']);
-        if ($article === null) {
-            return false;
-        }
-
-        return EducationalArticle::published()
-            ->forPreference($article->category, $article->category === 'diet' ? $user->food_pattern : $user->movement_interest)
-            ->whereKey($sourceId)->exists();
+        return $this->article((int) $user->id, (int) $sourceId) !== null;
     }
 
     public function deliveryIsAvailable(User $user, NotificationDelivery $delivery): bool
@@ -184,18 +178,6 @@ class NotificationDeliveryStore
             ->orderBy('id')->get();
     }
 
-    public function recordedHigherLikelihood(int $userId, PredictionResult $prediction): bool
-    {
-        if ((int) $prediction->user_id !== $userId || $prediction->healthRecord === null
-            || (int) $prediction->healthRecord->user_id !== $userId) {
-            return false;
-        }
-
-        return InAppNotification::query()->where('user_id', $userId)
-            ->where('prediction_result_id', $prediction->id)->where('type', 'assessment_completed')
-            ->where('data->higher_estimated_likelihood', true)->exists();
-    }
-
     public function articles(int $userId): Collection
     {
         return $this->matchingArticles(User::query()->findOrFail($userId))->orderBy('id')->get();
@@ -209,20 +191,16 @@ class NotificationDeliveryStore
     private function matchingArticles(User $user): Builder
     {
         return EducationalArticle::published()->where(fn ($query) => $query
-            ->where(fn ($query) => $query->forPreference('diet', $user->food_pattern))
+            ->forPreference('diet', $user->food_pattern)
             ->orWhere(fn ($query) => $query->forPreference('activity', $user->movement_interest)));
     }
 
     public function emailSlotTaken(User $user, string $localDate, ?int $exceptLegacyDelivery = null): bool
     {
-        if ($this->hasLedger() && NotificationDelivery::query()->where('user_id', $user->id)->where('email_slot_date', $localDate)->exists()) {
-            return true;
-        }
-
         $start = DisplayTime::localDayStartUtc($localDate);
         $end = DisplayTime::localDayEndExclusiveUtc($localDate);
 
-        // BOTH paths call this under the same user lock. Ambiguous attempts reserve their day.
+        // This legacy-only guard coordinates duplicate health-reminder cycles.
         return DB::table('health_update_reminder_deliveries')->where('user_id', $user->id)
             ->when($exceptLegacyDelivery !== null, fn ($query) => $query->where('id', '<>', $exceptLegacyDelivery))
             ->where(fn ($query) => $query
