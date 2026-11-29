@@ -24,6 +24,8 @@ class AdminAccessTest extends TestCase
         $this->get(route('admin.model-evaluation'))
             ->assertOk()
             ->assertSee('Model evaluation');
+        $this->get(route('admin.users.index'))->assertOk();
+        $this->get(route('admin.articles.index'))->assertOk();
     }
 
     public function test_admin_login_redirects_to_admin_dashboard(): void
@@ -121,6 +123,8 @@ class AdminAccessTest extends TestCase
             ->assertForbidden();
 
         $this->get(route('admin.articles.index'))
+            ->assertForbidden();
+        $this->get(route('admin.users.index'))
             ->assertForbidden();
     }
 

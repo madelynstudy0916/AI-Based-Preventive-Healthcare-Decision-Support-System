@@ -182,11 +182,71 @@ test('article editor keyboard, responsive layout, references, validation and sub
         assert.equal(warned, false, 'Switching sections does not warn');
         await load('detail');
         assert.equal(warned, true, 'Leaving a dirty editor warns');
-        await page.locator('[data-video-url]').click();
-        assert.equal(await page.locator('#video-dialog').evaluate(el => el.open), true);
-        assert.match(await page.locator('#video-frame').getAttribute('src'), /youtube-nocookie/);
+        const videoDialog = page.locator('#video-dialog');
+        const videoFrame = page.locator('#video-frame');
+        const assertVideoDialogLayout = async (width, height) => {
+            await page.setViewportSize({ width, height });
+            const layout = await videoDialog.evaluate(dialog => {
+                const bounds = dialog.getBoundingClientRect();
+                const frame = dialog.querySelector('.video-frame-wrap').getBoundingClientRect();
+                const title = dialog.querySelector('h2').getBoundingClientRect();
+                const close = dialog.querySelector('#close-video-dialog').getBoundingClientRect();
+                return {
+                    position: getComputedStyle(dialog).position,
+                    modal: dialog.matches(':modal'),
+                    viewport: { width: innerWidth, height: innerHeight },
+                    bounds: { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom, width: bounds.width, height: bounds.height },
+                    frame: { width: frame.width, height: frame.height },
+                    title: { left: title.left, right: title.right, top: title.top, bottom: title.bottom },
+                    close: { left: close.left, right: close.right, top: close.top, bottom: close.bottom },
+                    maxHeight: parseFloat(getComputedStyle(dialog).maxHeight),
+                    overflowY: getComputedStyle(dialog).overflowY,
+                };
+            });
+            assert.equal(layout.position, 'fixed');
+            assert.equal(layout.modal, true, 'The dialog uses the browser top layer and viewport backdrop');
+            assert.ok(Math.abs((layout.bounds.left + layout.bounds.right) / 2 - layout.viewport.width / 2) < 1, `Centered horizontally at ${width}x${height}`);
+            assert.ok(Math.abs((layout.bounds.top + layout.bounds.bottom) / 2 - layout.viewport.height / 2) < 1, `Centered vertically at ${width}x${height}`);
+            assert.ok(layout.bounds.left >= 0 && layout.bounds.top >= 0 && layout.bounds.right <= width && layout.bounds.bottom <= height, `Modal stays inside ${width}x${height}`);
+            assert.ok(Math.abs(layout.frame.width / layout.frame.height - 16 / 9) < .02, `Video keeps 16:9 at ${width}x${height}`);
+            const overlaps = layout.title.left < layout.close.right && layout.title.right > layout.close.left
+                && layout.title.top < layout.close.bottom && layout.title.bottom > layout.close.top;
+            assert.equal(overlaps, false, `Title does not overlap the close button at ${width}x${height}`);
+            assert.ok(layout.maxHeight <= height - 32, `Dialog height is bounded at ${width}x${height}`);
+            assert.equal(layout.overflowY, 'auto', 'Overflowing dialog content can be scrolled');
+        };
+
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2));
+        const middleScroll = await page.evaluate(() => scrollY);
+        await page.locator('[data-video-url]').evaluate(button => button.click());
+        assert.equal(await videoDialog.evaluate(el => el.open), true);
+        assert.match(await videoFrame.getAttribute('src'), /youtube-nocookie/);
+        assert.equal(await page.evaluate(() => scrollY), middleScroll, 'Opening the modal preserves article scroll position');
+        for (const [width, height] of [[1440, 1000], [1024, 768], [768, 1024], [390, 844], [320, 700]]) {
+            await assertVideoDialogLayout(width, height);
+        }
+        await videoDialog.evaluate(dialog => { dialog.querySelector('h2').textContent = 'A very long video title '.repeat(24); });
+        await assertVideoDialogLayout(320, 480);
+        assert.ok(await videoDialog.evaluate(dialog => dialog.scrollHeight >= dialog.clientHeight), 'Long dialog content remains accessible by scrolling');
+        await page.locator('#close-video-dialog').click();
+        assert.equal(await videoDialog.evaluate(el => el.open), false);
+        assert.equal(await videoFrame.getAttribute('src'), '', 'Closing the modal stops video playback');
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        const bottomScroll = await page.evaluate(() => scrollY);
+        await page.locator('[data-video-url]').evaluate(button => button.click());
+        await assertVideoDialogLayout(1024, 768);
+        assert.equal(await page.evaluate(() => scrollY), bottomScroll, 'Reopening at the article bottom preserves scroll position');
         await page.keyboard.press('Escape');
-        assert.equal(await page.locator('#video-frame').getAttribute('src'), '');
+        assert.equal(await videoFrame.getAttribute('src'), '', 'Escape closes the modal and stops video playback');
+        await page.locator('[data-video-url]').evaluate(button => button.click());
+        assert.equal(await videoDialog.evaluate(el => el.open), true, 'The modal can be reopened');
+        await page.locator('#close-video-dialog').click();
+        const videoTrigger = page.locator('[data-video-url]');
+        await videoTrigger.focus();
+        await page.keyboard.press('Enter');
+        assert.equal(await videoDialog.evaluate(el => el.open), true, 'Keyboard activation opens the modal');
+        await page.locator('#close-video-dialog').click();
+        assert.equal(await videoTrigger.evaluate(button => button === document.activeElement), true, 'Closing restores focus to the video trigger');
         assert.equal(await page.locator('.article-references a').getAttribute('rel'), 'noopener noreferrer');
         for (const width of [320, 390, 1440]) {
             await page.setViewportSize({ width, height: 900 });

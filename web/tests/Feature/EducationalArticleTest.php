@@ -496,6 +496,19 @@ class EducationalArticleTest extends TestCase
         $this->get(route('education.show', $article))->assertNotFound();
     }
 
+    public function test_video_dialog_has_explicit_viewport_centering_and_responsive_constraints(): void
+    {
+        $styles = file_get_contents(resource_path('css/article-detail.css'));
+
+        $this->assertStringContainsString('.cp-article-video-dialog { position: fixed;', $styles);
+        $this->assertStringContainsString('inset: 0;', $styles);
+        $this->assertStringContainsString('margin: auto;', $styles);
+        $this->assertStringContainsString('max-height: calc(100dvh - 2rem);', $styles);
+        $this->assertStringContainsString('overscroll-behavior: contain;', $styles);
+        $this->assertStringContainsString('aspect-ratio: 16 / 9;', $styles);
+        $this->assertStringContainsString('overflow-wrap: anywhere;', $styles);
+    }
+
     public function test_legacy_source_fallback_is_safe_and_new_empty_references_do_not_fabricate_legacy_links(): void
     {
         $this->actingAs(User::factory()->create());
@@ -621,6 +634,7 @@ class EducationalArticleTest extends TestCase
         $create = $this->get(route('admin.articles.create'))->assertOk();
         $this->post(route('admin.articles.store'), [...$this->articleData(), 'intent' => 'publish'])->assertSessionHasNoErrors();
         $article = EducationalArticle::firstOrFail();
+        $article->forceFill(['body' => str_repeat("Browser fixture content for scrolling.\n", 80)])->save();
         $edit = $this->get(route('admin.articles.edit', $article))->assertOk();
         $detail = $this->get(route('admin.education.show', $article))->assertOk();
         $invalidData = $this->articleData();

@@ -37,6 +37,19 @@ if (dashboard) {
         motion.addEventListener('change', () => { if (motion.matches && animation) finish(); });
     });
 
+    dashboard.querySelectorAll('[data-empty-selection-toggle]').forEach((toggle) => {
+        const selectionList = document.getElementById(toggle.getAttribute('aria-controls'));
+        const label = toggle.querySelector('[data-empty-selection-label]');
+        const emptySelections = selectionList?.querySelectorAll('[data-selection-count="0"]') ?? [];
+
+        toggle.addEventListener('click', () => {
+            const show = toggle.getAttribute('aria-expanded') !== 'true';
+            emptySelections.forEach((selection) => { selection.hidden = !show; });
+            toggle.setAttribute('aria-expanded', String(show));
+            label.textContent = show ? toggle.dataset.hideLabel : toggle.dataset.showLabel;
+        });
+    });
+
     // Register before the shared submission lock; the GET form still works without JS.
     document.addEventListener('submit', async (event) => {
         if (event.target !== form) return;
