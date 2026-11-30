@@ -33,7 +33,7 @@
             <p class="eyebrow">Your journey so far</p>
             <p class="journey-count">{{ $recordCount }} <span>{{ $recordCount === 1 ? 'saved health record' : 'saved health records' }}</span></p>
             @if ($latestRecord)
-                <p class="journey-caption"><x-icon name="clock" size="16" /> Latest measurement<br><strong>{{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }}</strong><span>Malaysia time (UTC+08:00)</span></p>
+                <p class="journey-caption"><x-icon name="clock" size="16" /> Latest health record<br><strong>{{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }}</strong><span>Malaysia time (UTC+08:00)</span></p>
             @else
                 <p class="journey-caption">Every story starts somewhere.<br>Your first record is a good beginning.</p>
             @endif
@@ -41,9 +41,9 @@
     </section>
 
     <section class="home-section" aria-labelledby="snapshot-heading">
-        <div class="section-intro" data-reveal><div><p class="eyebrow">A moment to check in</p><h2 id="snapshot-heading">Your latest health snapshot</h2></div><a class="text-action" href="{{ route('my-health') }}">View My Health <x-icon size="18" /></a></div>
+        <div class="section-intro" data-reveal><div><p class="eyebrow">A moment to check in</p><h2 id="snapshot-heading">{{ $latestRecord ? ($latestRecordSummary['is_assessment'] ? 'Your latest assessment snapshot' : 'Your latest health record snapshot') : 'Your latest health snapshot' }}</h2></div><a class="text-action" href="{{ route('my-health') }}">View My Health <x-icon size="18" /></a></div>
         @if ($latestRecord)
-            <p class="snapshot-caption" data-reveal>From your latest record, measured {{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }} Malaysia time. Missing measurements are shown as not recorded.</p>
+            <p class="snapshot-caption" data-reveal>Values saved in your latest {{ $latestRecordSummary['is_assessment'] ? 'assessment record' : 'health record' }}, dated {{ \App\Support\DisplayTime::format($latestRecord->measured_at ?? $latestRecord->assessment_date) }} Malaysia time. Only this record is shown; separately recorded measurements are available in My Health.</p>
             <div class="health-snapshot">
                 @foreach ([
                     ['Glucose', 'glucose', 'mg/dL', 'pulse', 'teal'],
@@ -52,26 +52,26 @@
                 ] as [$label, $field, $unit, $icon, $tone])
                     <x-card as="article" class="snapshot-card snapshot-{{ $tone }}" data-reveal>
                         <div class="snapshot-card-top"><h3>{{ $label }}</h3><span class="icon-tile tone-{{ $tone }}"><x-icon :name="$icon" /></span></div>
-                        @if ($latestRecord->{$field} !== null && (float) $latestRecord->{$field} > 0)
-                            <p class="snapshot-value">{{ rtrim(rtrim(number_format((float) $latestRecord->{$field}, 4, '.', ''), '0'), '.') }} <span>{{ $unit }}</span></p>
-                            <p class="snapshot-context">Your saved measurement</p>
+                        @if (\App\Support\HealthRecordSummary::hasValue($latestRecord->{$field}))
+                            <p class="snapshot-value">{{ $field === 'bmi' ? number_format((float) $latestRecord->{$field}, 1) : rtrim(rtrim(number_format((float) $latestRecord->{$field}, 4, '.', ''), '0'), '.') }} <span>{{ $unit }}</span></p>
+                            <p class="snapshot-context">{{ $field === 'bmi' && $latestRecordSummary['bmi_calculated'] ? 'Calculated from height and weight saved with this assessment.' : ($latestRecordSummary['is_assessment'] ? 'Saved with this assessment.' : 'Saved in this record.') }}</p>
                         @else
-                            <p class="snapshot-missing">Not recorded</p>
-                            <p class="snapshot-context">Add this measurement in a health update.</p>
+                            <p class="snapshot-missing">Not included in this record</p>
+                            <p class="snapshot-context">{{ $unit }}. No value saved in this record.</p>
                         @endif
                         <span class="snapshot-decoration" aria-hidden="true"><x-icon :name="$icon" size="88" /></span>
                     </x-card>
                 @endforeach
             </div>
         @else
-            <x-card class="home-empty" data-reveal><span class="icon-tile tone-teal"><x-icon name="heart" size="28" /></span><div><h3>Your health story starts here.</h3><p>No saved health records yet. Add your first assessment to see your own measurements here.</p></div><a class="button" href="{{ route('prediction.create') }}">Start an assessment <x-icon size="18" /></a></x-card>
+            <x-card class="home-empty" data-reveal><span class="icon-tile tone-teal"><x-icon name="heart" size="28" /></span><div><h3>Your health story starts here.</h3><p>No saved health records yet. Complete your first assessment to see the values saved with it here. Separately recorded measurements are available in My Health.</p></div><a class="button" href="{{ route('prediction.create') }}">Start an assessment <x-icon size="18" /></a></x-card>
         @endif
     </section>
 
     <section class="home-section" aria-labelledby="next-heading">
         <div class="section-intro" data-reveal><div><p class="eyebrow">A little progress, your way</p><h2 id="next-heading">What would you like to do?</h2></div><p>Pick up where you left off, or make room for something new.</p></div>
         <div class="home-next-grid">
-            <a class="next-action next-action-primary" href="{{ route('prediction.create') }}" data-reveal><div class="next-action-top"><span class="icon-tile tone-teal"><x-icon name="pulse" /></span><x-icon size="20" /></div><h3>Make time for a check-in.</h3><p>Enter a complete set of measurements for a new experimental assessment.</p><span class="feature-link">New assessment <x-icon size="16" /></span></a>
+            <a class="next-action next-action-primary" href="{{ route('prediction.create') }}" data-reveal><div class="next-action-top"><span class="icon-tile tone-teal"><x-icon name="pulse" /></span><x-icon size="20" /></div><h3>Make time for a check-in.</h3><p>Answer lifestyle questions to complete a new assessment.</p><span class="feature-link">New assessment <x-icon size="16" /></span></a>
             <a class="next-action" href="{{ route('health-reports.index') }}" data-reveal><div class="next-action-top"><span class="icon-tile tone-blue"><x-icon name="records" /></span><x-icon size="20" /></div><h3>Your story, on record.</h3><p>Revisit your assessment history and create a report from your stored information.</p><span class="feature-link">Explore your reports <x-icon size="16" /></span></a>
             <a class="next-action" href="{{ route('education.index') }}" data-reveal><div class="next-action-top"><span class="icon-tile tone-lavender"><x-icon name="book" /></span><x-icon size="20" /></div><h3>Follow your curiosity.</h3><p>Discover health education with your saved food and movement interests.</p><span class="feature-link">Explore health education <x-icon size="16" /></span></a>
         </div>
@@ -81,9 +81,10 @@
         <section class="home-history" aria-labelledby="recent-heading" data-reveal>
             <div class="home-panel-heading"><span class="icon-tile tone-blue"><x-icon name="clock" /></span><div><p class="eyebrow">The steps you've taken</p><h2 id="recent-heading">Recent health records</h2></div></div>
             @forelse ($recentRecords as $record)
-                <div class="recent-record"><span class="record-timeline-dot" aria-hidden="true"></span><div><h3>Health record #{{ $record->id }}</h3><p>{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date) }} Malaysia time</p></div><x-icon name="records" size="20" /></div>
+                @php($recordSummary = $recordSummaries[$record->id])
+                <div class="recent-record"><span class="record-timeline-dot" aria-hidden="true"></span><div><h3>{{ $recordSummary['title'] }}</h3>@if ($recordSummary['details'])<p class="recent-record-contents">{{ $recordSummary['details'] }}</p>@endif<p>{{ \App\Support\DisplayTime::format($record->measured_at ?? $record->assessment_date) }} Malaysia time</p></div><x-icon name="records" size="20" /></div>
             @empty
-                <p class="muted">Your saved health updates will appear here. Take your first step whenever you're ready.</p>
+                <p class="muted">Saved assessment records and earlier health information records will appear here. Take your first step whenever you're ready.</p>
             @endforelse
             <a class="text-action" href="{{ route('my-health') }}">Review My Health <x-icon size="16" /></a>
         </section>

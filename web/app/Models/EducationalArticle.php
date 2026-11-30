@@ -139,6 +139,126 @@ class EducationalArticle extends Model
         return $query->whereNotNull('published_at');
     }
 
+    public function scopeRelatedTo(Builder $query, self $article): Builder
+    {
+        $predicates = [];
+        $bindings = [];
+        foreach ($article->classificationEntries() as $entry) {
+            $match = self::classificationMatch($entry['group'], $entry['value'])->getQuery();
+            // Let the connection grammar compile portable JSON containment SQL;
+            // all saved classification values remain bound parameters.
+            $predicates[] = substr($match->getGrammar()->compileWheres($match), 6);
+            $bindings = array_merge($bindings, $match->getBindings());
+        }
+
+        if ($predicates === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->published()
+            ->whereKeyNot($article->getKey())
+            ->whereRaw('('.implode(' OR ', $predicates).')', $bindings)
+            ->orderByRaw(implode(' + ', array_map(fn ($predicate) => '(CASE WHEN '.$predicate.' THEN 1 ELSE 0 END)', $predicates)).' DESC', $bindings)
+            ->orderByDesc('published_at')
+            ->orderByDesc('id');
+    }
+
+    /** @return list<array{group: string, value: ?string, label: string}> */
+    public function classificationEntries(): array
+    {
+        $entries = [];
+        $preferences = $this->article_preferences ?? [];
+        foreach (self::preferenceGroups() as $key => $group) {
+            if (! array_key_exists($key, $preferences) || ! is_array($preferences[$key])) {
+                continue;
+            }
+            if ($preferences[$key] === []) {
+                $entries[] = ['group' => $key, 'value' => null, 'label' => $group['label']];
+            }
+            foreach (array_unique($preferences[$key]) as $value) {
+                if (is_string($value) && isset($group['options'][$value])) {
+                    $entries[] = ['group' => $key, 'value' => $value, 'label' => $group['label'].': '.$group['options'][$value]];
+                }
+            }
+        }
+
+        $legacyGroup = match ($this->category) {
+            'diet' => 'food_pattern', 'activity' => 'movement_interest', default => null,
+        };
+        if ($legacyGroup !== null && ! array_key_exists($legacyGroup, $preferences)) {
+            $options = self::preferenceGroups()[$legacyGroup]['options'];
+            if ($this->target_preference === null || isset($options[$this->target_preference])) {
+                $entries[] = ['group' => $legacyGroup, 'value' => $this->target_preference,
+                    'label' => $this->target_preference === null ? self::CATEGORIES[$this->category] : self::preferenceGroups()[$legacyGroup]['label'].': '.$options[$this->target_preference]];
+            }
+        }
+
+        return $entries;
+    }
+
+    private static function classificationMatch(string $group, ?string $value): Builder
+    {
+        $legacyCategory = match ($group) {
+            'food_pattern' => 'diet', 'movement_interest' => 'activity', default => null,
+        };
+
+        return self::query()->where(function (Builder $match) use ($group, $value, $legacyCategory): void {
+            $match->where(function (Builder $modern) use ($group, $value): void {
+                $modern->whereJsonContainsKey('article_preferences->'.$group);
+                if ($value !== null) {
+                    $modern->whereJsonContains('article_preferences->'.$group, $value);
+                }
+            });
+            if ($legacyCategory !== null) {
+                $match->orWhere(function (Builder $legacy) use ($legacyCategory, $group, $value): void {
+                    $legacy->where('category', $legacyCategory)
+                        ->where(fn (Builder $missing) => $missing->whereNull('article_preferences')->orWhereJsonDoesntContainKey('article_preferences->'.$group));
+                    if ($value !== null) {
+                        $legacy->where('target_preference', $value);
+                    }
+                });
+            }
+        });
+    }
+
+    /** @return list<string> Labels for the saved classifications that caused this match. */
+    public function sharedClassificationLabels(self $other): array
+    {
+        $labels = [];
+        foreach ($this->classificationEntries() as $entry) {
+            foreach ($other->classificationEntries() as $candidate) {
+                if ($entry['group'] === $candidate['group'] && ($entry['value'] === null || $entry['value'] === $candidate['value'])) {
+                    $labels[] = $candidate['label'];
+                }
+            }
+        }
+
+        return array_values(array_unique($labels));
+    }
+
+    /** @return list<string> Plain-text paragraphs, never interpreted as HTML or Markdown. */
+    public function textParagraphs(?string $text): array
+    {
+        return preg_split('/\R[\t ]*\R(?:[\t ]*\R)*/u', $text ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /** @return array<string, string> Non-empty reading sections in their existing display order. */
+    public function readingSections(): array
+    {
+        return array_filter([
+            'body' => filled($this->body) ? 'Article content' : null,
+            'takeaways' => collect($this->takeaways ?? [])->contains(fn ($value) => filled($value)) ? 'Key takeaways' : null,
+            'example' => filled($this->practical_example) ? 'A practical everyday example' : null,
+            'videos' => collect($this->youtube_urls ?? [])->contains(fn ($url) => is_string($url) && $this->youtubeVideoId($url) !== null) ? 'Related videos' : null,
+            'references' => collect($this->referenceEntries())->contains(function ($entry): bool {
+                $url = $entry['url'] ?? '';
+
+                return filled($entry['label'] ?? null) || (is_string($url) && filter_var($url, FILTER_VALIDATE_URL)
+                    && in_array(strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true));
+            }) ? 'References' : null,
+        ], fn ($title) => $title !== null);
+    }
+
     public function scopeForPreference(
         Builder $query,
         string $category,

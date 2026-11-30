@@ -66,13 +66,13 @@ class DashboardTest extends TestCase
             ->assertSee('No saved assessments yet')
             ->assertSee('Start a new assessment')
             ->assertSee('Assessment history')
-            ->assertSee('No measurement recorded')
+            ->assertSee('Selected for your interests')
             ->assertSee('Your assessment history starts here');
 
         $this->preview('empty', $response->getContent());
     }
 
-    public function test_dashboard_shows_current_measurements_and_latest_cdc_assessment(): void
+    public function test_dashboard_replaces_measurements_with_education_and_keeps_latest_cdc_assessment(): void
     {
         $user = User::factory()->create();
         $this->recordMeasurement($user, 'blood_glucose', 5.8, 'mmol/L', now());
@@ -81,9 +81,9 @@ class DashboardTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Latest health measurements')
-            ->assertSee('5.80')
-            ->assertSee('mmol/L')
+            ->assertSee('Selected for your interests')
+            ->assertDontSee('Latest health measurements')
+            ->assertDontSee('5.80')
             ->assertSee('Latest health assessment')
             ->assertSee('Diabetes-related pattern identified')
             ->assertSee('This result does not mean you have diabetes.')
@@ -124,7 +124,7 @@ class DashboardTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('5.60')
+            ->assertDontSee('5.60')
             ->assertSee('href="'.route('prediction.show', $ownResult->id).'"', false)
             ->assertDontSee('href="'.route('prediction.show', $otherResult->id).'"', false)
             ->assertDontSee('9.90')
@@ -199,7 +199,7 @@ class DashboardTest extends TestCase
             ->assertSee('50.0')
             ->assertSee('kg/m²')
             ->assertDontSee('50.0000')
-            ->assertSee('120.00 / 80.00')
+            ->assertDontSee('120 / 80')
             ->assertSee('Moderate-equivalent activity')
             ->assertSee('Fruit frequency (including pure juice)')
             ->assertSee('&lt;1', false)
@@ -215,7 +215,7 @@ class DashboardTest extends TestCase
             ->assertDontSee('saved-artifact-identity')
             ->assertDontSee(CdcLifestyleAssessment::VERSION)
             ->assertSee('href="'.route('prediction.show', $result->id).'"', false)
-            ->assertSee('href="'.route('my-health', ['add' => 1]).'#add-update"', false)
+            ->assertDontSee('href="'.route('my-health', ['add' => 1]).'#add-update"', false)
             ->assertSee('href="'.route('health-reports.index').'"', false);
 
         $this->assertSame($before, $result->fresh()->getAttributes());
@@ -282,8 +282,8 @@ class DashboardTest extends TestCase
             ->assertSee('Latest health assessment')
             ->assertSee('No saved result is available for this assessment.')
             ->assertSee('Not recorded')
-            ->assertSee('0.00')
-            ->assertSee('No measurement recorded')
+            ->assertDontSee('0.00')
+            ->assertSee('Selected for your interests')
             ->assertDontSee('No saved assessments yet')
             ->assertDontSee('View assessment and explanation');
     }
@@ -320,6 +320,12 @@ class DashboardTest extends TestCase
 
     private function preview(string $name, string $html): void
     {
+        if ($directory = getenv('HOME_DASHBOARD_FIXTURES')) {
+            if (! is_dir($directory)) {
+                mkdir($directory, 0777, true);
+            }
+            file_put_contents($directory.'/dashboard-'.$name.'.html', $html);
+        }
         if (getenv('CAREPULSE_UI_PREVIEW') !== '1') {
             return;
         }

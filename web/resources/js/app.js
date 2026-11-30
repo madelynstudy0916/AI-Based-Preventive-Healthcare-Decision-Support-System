@@ -1,4 +1,5 @@
 import './navigation';
+import './user-checklist';
 import './admin-article-filters';
 import './assessment';
 import './lifestyle-assessment';
@@ -13,6 +14,7 @@ import './confirmation-dialog';
 import { initializeGlobalSubmissionProtection } from './form-submission-protection';
 import './measurement-guidance';
 import './blood-pressure-ocr';
+import './oximeter-ocr';
 import { initializePasswordPolicies } from './password-validation';
 
 const supportedThemes = new Set(['light', 'dark']);

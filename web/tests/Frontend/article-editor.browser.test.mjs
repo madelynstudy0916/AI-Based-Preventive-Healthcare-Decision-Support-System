@@ -181,11 +181,13 @@ test('article editor keyboard, responsive layout, references, validation and sub
         await section(1);
         assert.equal(warned, false, 'Switching sections does not warn');
         await load('detail');
+        await page.locator('#article-tab-videos').click();
         assert.equal(warned, true, 'Leaving a dirty editor warns');
         await page.locator('[data-video-url]').click();
         assert.equal(await page.locator('#video-dialog').evaluate(el => el.open), true);
         assert.match(await page.locator('#video-frame').getAttribute('src'), /youtube-nocookie/);
         await page.keyboard.press('Escape');
+        await page.waitForFunction(() => document.querySelector('#video-frame').getAttribute('src') === '');
         assert.equal(await page.locator('#video-frame').getAttribute('src'), '');
         assert.equal(await page.locator('.article-references a').getAttribute('rel'), 'noopener noreferrer');
         for (const width of [320, 390, 1440]) {

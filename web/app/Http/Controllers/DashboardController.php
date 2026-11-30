@@ -2,16 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\HealthMeasurement;
 use App\Services\CdcAssessment;
 use App\Services\CdcLifestyleAssessment;
+use App\Services\DashboardEducationPreview;
 use App\Services\ModelSelection;
 use App\Support\DisplayTime;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request, ModelSelection $modelSelection)
+    public function index(Request $request, ModelSelection $modelSelection, DashboardEducationPreview $educationPreview)
     {
         $selectedModel = $modelSelection->results()['selection']['selected_model'] ?? 'logistic_regression';
         $filters = $request->validate([
@@ -28,12 +28,6 @@ class DashboardController extends Controller
             ->orderByRaw('COALESCE(measured_at, assessment_date) DESC')
             ->latest('id')
             ->first();
-
-        $latestHealthMeasurements = collect(HealthMeasurement::TYPES)
-            ->mapWithKeys(fn (string $type): array => [
-                $type => $user->healthMeasurements()->where('measurement_type', $type)
-                    ->orderByDesc('measured_at')->orderByDesc('id')->first(),
-            ]);
 
         $historyQuery = $user->healthRecords()
             ->with([
@@ -151,7 +145,7 @@ class DashboardController extends Controller
         return view('dashboard', [
             'user' => $user,
             'latestRecord' => $latestRecord,
-            'latestHealthMeasurements' => $latestHealthMeasurements,
+            'educationPreview' => $educationPreview->forUser($user),
             'history' => $history,
             'historyRows' => $historyRows,
             'hasMultipleMeasurementTimes' => $hasMultipleMeasurementTimes,

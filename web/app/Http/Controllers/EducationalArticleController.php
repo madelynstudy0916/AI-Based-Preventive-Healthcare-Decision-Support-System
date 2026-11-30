@@ -7,14 +7,17 @@ use App\Models\User;
 use App\Services\ArticleEditor;
 use App\Services\YouTubeVideoMetadata;
 use App\Support\DisplayTime;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class EducationalArticleController extends Controller
 {
@@ -68,7 +71,25 @@ class EducationalArticleController extends Controller
             ? $request->user()->educationalArticleReviews()->where('educational_article_id', $article->id)->first()
             : null;
 
-        return view('education.show', compact('article', 'myReview'));
+        $relatedArticles = EducationalArticle::relatedTo($article)
+            ->select(['id', 'title', 'summary', 'category', 'target_preference', 'article_preferences'])
+            ->limit(3)
+            ->get();
+
+        return view('education.show', compact('article', 'myReview', 'relatedArticles'));
+    }
+
+    public function download(Request $request, int $article): Response
+    {
+        $article = EducationalArticle::published()->findOrFail($article);
+        $pdf = Pdf::loadView('education.pdf', ['article' => $article, 'sections' => $article->readingSections()])
+            ->setPaper('a4')->setOption('isRemoteEnabled', false);
+        $pdf->render();
+        $font = $pdf->getDomPDF()->getFontMetrics()->getFont('DejaVu Sans', 'normal');
+        $pdf->getDomPDF()->getCanvas()->page_text(42, 807, 'CarePulse Health Education | Page {PAGE_NUM} of {PAGE_COUNT}', $font, 8, [0.35, 0.40, 0.39]);
+        $filename = Str::slug(Str::limit($article->title, 100, '')) ?: 'article-'.$article->id;
+
+        return $pdf->download($filename.'.pdf');
     }
 
     private function hasReplyNotificationForArticle(Request $request, int $articleId): bool

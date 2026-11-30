@@ -196,3 +196,4 @@
     </nav>
     <x-logout-confirmation />
 </div>
+<x-user-checklist />

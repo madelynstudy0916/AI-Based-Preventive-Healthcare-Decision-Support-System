@@ -12,16 +12,7 @@
 .user-dashboard .dashboard-section-heading p:not(.eyebrow) { margin-top: var(--cp-space-2); color: var(--cp-muted); font-size: .875rem; }
 .user-dashboard .dashboard-section-heading .eyebrow { margin-top: 0; }
 .user-dashboard .text-action { gap: var(--cp-space-2); }
-.user-dashboard .dashboard-measurement-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cp-space-4); margin-top: var(--cp-space-4); }
-.user-dashboard .dashboard-measurement, .user-dashboard .dashboard-panel { border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); box-shadow: 0 .25rem 1rem rgb(32 48 46 / 3%); }
-.user-dashboard .dashboard-measurement { padding: var(--cp-space-4); }
-.user-dashboard .dashboard-measurement-heading { display: flex; align-items: center; gap: var(--cp-space-3); }
-.user-dashboard .dashboard-measurement-heading h3 { font-size: .875rem !important; font-weight: 650; }
-.user-dashboard .dashboard-measurement .icon-tile { width: 2.25rem; height: 2.25rem; }
-.user-dashboard .dashboard-measurement-value { margin: var(--cp-space-6) 0 var(--cp-space-2); font-size: 1.5rem; font-weight: 750; line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.user-dashboard .dashboard-measurement-value > span { color: var(--cp-muted); font-size: .875rem; font-weight: 500; white-space: nowrap; }
-.user-dashboard .dashboard-measurement time { display: block; color: var(--cp-muted); font-size: .75rem; }
-.user-dashboard .dashboard-measurement-missing { margin-top: var(--cp-space-6); color: var(--cp-muted); font-size: .875rem; }
+.user-dashboard .dashboard-panel { border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); box-shadow: 0 .25rem 1rem rgb(32 48 46 / 3%); }
 .user-dashboard .dashboard-assessment-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--cp-space-6); align-items: start; }
 .user-dashboard .dashboard-panel { padding: var(--cp-space-6); }
 .user-dashboard .dashboard-latest { grid-column: span 8; border-top: .25rem solid var(--cp-brand-teal); }
@@ -86,7 +77,6 @@
 @media (max-width: 1099px) {
     .user-dashboard .dashboard-assessment-grid { grid-template-columns: minmax(0, 1fr); }
     .user-dashboard .dashboard-latest, .user-dashboard .dashboard-quick-actions { grid-column: auto; }
-    .user-dashboard .dashboard-measurement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
     .user-dashboard { gap: var(--cp-space-6); padding-top: var(--cp-space-6); }
@@ -97,13 +87,25 @@
     .user-dashboard .dashboard-filter-actions { padding-top: 0; align-self: end; }
 }
 @media (max-width: 479px) {
-    .user-dashboard .dashboard-measurement-grid { grid-template-columns: minmax(0, 1fr); gap: var(--cp-space-3); }
-    .user-dashboard .dashboard-measurement { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--cp-space-3); }
-    .user-dashboard .dashboard-measurement-value { margin: 0; text-align: right; font-size: 1.25rem; }
-    .user-dashboard .dashboard-measurement-value > span { display: block; font-size: .75rem; }
-    .user-dashboard .dashboard-measurement time { grid-column: 1 / -1; margin-top: var(--cp-space-3); }
-    .user-dashboard .dashboard-measurement-missing { margin: 0; text-align: right; font-size: .75rem; }
     .user-dashboard .dashboard-panel { padding: var(--cp-space-4); }
     .user-dashboard .dashboard-inputs { gap: var(--cp-space-4); }
     .user-dashboard .dashboard-filter > div:not(.dashboard-filter-actions) { flex-basis: 100%; }
 }
+
+/* Compact editorial preview, scoped to the Dashboard education section. */
+.user-dashboard .dashboard-education .dashboard-education-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--cp-space-4); margin-top: var(--cp-space-4); }
+.user-dashboard .dashboard-education .dashboard-education-card { display: flex; flex-direction: column; min-width: 0; padding: var(--cp-space-5, 1.25rem); border: 1px solid var(--cp-border); border-left: .1875rem solid var(--cp-primary); border-radius: var(--cp-radius-card); background: var(--cp-surface); transition: border-color .15s ease, box-shadow .15s ease; }
+.user-dashboard .dashboard-education .dashboard-education-card:hover { border-color: var(--cp-primary); box-shadow: 0 .25rem .75rem rgb(32 48 46 / 5%); }
+.user-dashboard .dashboard-education .dashboard-education-card-top { display: flex; align-items: center; gap: var(--cp-space-2); color: var(--cp-muted); font-size: .6875rem; line-height: 1.5; letter-spacing: .04em; text-transform: uppercase; }
+.user-dashboard .dashboard-education .dashboard-education-card-top > .cp-icon { flex-shrink: 0; color: var(--cp-primary); }
+.user-dashboard .dashboard-education .dashboard-education-card h3 { flex: 1; margin: var(--cp-space-4) 0 var(--cp-space-3); font-size: 1.125rem !important; line-height: 1.45 !important; overflow-wrap: anywhere; }
+.user-dashboard .dashboard-education .dashboard-education-matches { display: grid; gap: var(--cp-space-1); margin-bottom: var(--cp-space-3); }
+.user-dashboard .dashboard-education .dashboard-education-matches p { color: var(--cp-muted); font-size: .75rem; line-height: 1.5; }
+.user-dashboard .dashboard-education .dashboard-education-card > a { align-self: start; font-size: .8125rem; }
+.user-dashboard .dashboard-education .dashboard-education-note { margin-top: var(--cp-space-3); color: var(--cp-muted); font-size: .75rem; }
+.user-dashboard .dashboard-education .dashboard-education-empty { display: flex; align-items: start; gap: var(--cp-space-4); margin-top: var(--cp-space-4); padding: var(--cp-space-5, 1.25rem); border: 1px dashed var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); }
+.user-dashboard .dashboard-education .dashboard-education-empty p { color: var(--cp-muted); font-size: .875rem; }
+.user-dashboard .dashboard-education .dashboard-education-empty > .icon-tile { flex-shrink: 0; }
+@media (max-width: 1099px) { .user-dashboard .dashboard-education .dashboard-education-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .user-dashboard .dashboard-education .dashboard-education-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .user-dashboard .dashboard-education .dashboard-education-card { transition: none; } }

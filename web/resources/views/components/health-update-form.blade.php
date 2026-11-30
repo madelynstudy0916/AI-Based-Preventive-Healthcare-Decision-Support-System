@@ -69,6 +69,10 @@
     ];
     $isGlucose = $measurementType === 'blood_glucose';
     $isPressure = $measurementType === 'blood_pressure';
+    $isNewHeartRate = $measurementType === 'heart_rate' && $measurement === null;
+    $primaryPrefill = $measurementType === 'oxygen_saturation' && $measurement
+        ? (int) $measurement->value_primary
+        : ($measurement?->value_primary ?? $pulsePrefill);
     $isActivityContext = in_array($measurementType, ['blood_pressure', 'heart_rate'], true);
     $storedLocalTime = \App\Support\DisplayTime::localInput($measurement?->measured_at);
     $measuredDate = old('measured_date', $datePrefill ?? ($storedLocalTime ? substr($storedLocalTime, 0, 10) : ''));
@@ -130,7 +134,7 @@
 @if (! $measurementType && ! $measurement)
     <h3>Choose a measurement</h3>
     <div class="health-update-selection">
-        @foreach (\App\Models\HealthMeasurement::LABELS as $type => $label)
+        @foreach (array_intersect_key(\App\Models\HealthMeasurement::LABELS, array_flip(\App\Models\HealthMeasurement::TYPES)) as $type => $label)
             @php
                 $selectionUrl = $embedded
                     ? route('my-health', array_filter(['month' => request('month'), 'date' => request('date'), 'type' => $type, 'add' => 1])) . '#add-update'
@@ -162,6 +166,10 @@
             <p class="bp-ocr-status" role="status" aria-live="polite" data-bp-ocr-status></p>
         </section>
     @endif
+    @if ($isNewHeartRate)
+        <x-oximeter-scanner />
+    @endif
+
     <form method="POST" action="{{ $measurement ? route('health-measurements.update', $measurement) : route('health-records.store') }}">
         @csrf
         @if ($measurement)
@@ -178,9 +186,17 @@
             @endif
             <div class="health-update-field">
                 <label for="value_primary">{{ $isPressure ? 'Systolic' : \App\Models\HealthMeasurement::LABELS[$measurementType] }} <span class="muted">({{ \App\Models\HealthMeasurement::UNITS[$measurementType] }})</span></label>
-                <input id="value_primary" name="value_primary" type="number" inputmode="decimal" step="0.01" min="0" value="{{ old('value_primary', $measurement?->value_primary ?? $pulsePrefill) }}" required>
+                <input id="value_primary" name="value_primary" type="number" inputmode="{{ $measurementType === 'oxygen_saturation' ? 'numeric' : 'decimal' }}" step="{{ $measurementType === 'oxygen_saturation' ? '1' : '0.01' }}" min="{{ $measurementType === 'oxygen_saturation' ? '1' : '0' }}" @if ($measurementType === 'oxygen_saturation') max="100" @endif value="{{ old('value_primary', $primaryPrefill) }}" required>
                 @error('value_primary') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
             </div>
+
+            @if ($isNewHeartRate)
+                <div class="health-update-field">
+                    <label for="oxygen_saturation">Oxygen saturation <span class="muted">(%, optional)</span></label>
+                    <input id="oxygen_saturation" type="text" inputmode="numeric" autocomplete="off" aria-describedby="oxygen-save-help">
+                    <p id="oxygen-save-help" class="health-update-help">SpO₂ is shown for review only. It is not submitted or saved. Save measurement records Heart Rate only.</p>
+                </div>
+            @endif
 
             @if ($isPressure)
                 <div class="health-update-field">

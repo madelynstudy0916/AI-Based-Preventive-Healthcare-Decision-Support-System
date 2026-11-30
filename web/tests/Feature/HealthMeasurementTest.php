@@ -222,7 +222,7 @@ class HealthMeasurementTest extends TestCase
         $this->assertSame('120.00 / 80.00', $measurement->displayValue());
     }
 
-    public function test_dashboard_shows_a_compact_summary_and_links_to_health_measurement_trends(): void
+    public function test_dashboard_education_replacement_keeps_measurements_and_the_health_trends_link(): void
     {
         $user = User::factory()->create();
         $user->healthMeasurements()->create($this->attributes('blood_glucose', 6.2));
@@ -232,11 +232,14 @@ class HealthMeasurementTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Latest health measurements')
+            ->assertSee('Selected for your interests')
+            ->assertDontSee('Latest health measurements')
             ->assertSee('View health trends')
             ->assertSee('href="'.route('health-trends').'"', false)
             ->assertDontSee('Blood Glucose Trend')
             ->assertDontSee('View data table for Blood Glucose Trend');
+
+        $this->assertSame(3, $user->healthMeasurements()->count());
 
         $this->get(route('health-trends'))
             ->assertOk()

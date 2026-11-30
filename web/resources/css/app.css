@@ -2,6 +2,7 @@
 @import './dashboard.css';
 @import './my-health.css';
 @import './measurement-guidance.css';
+@import './user-checklist.css';
 
 
 /* Page-specific views reuse CarePulse surfaces, controls and status tokens. */
@@ -1579,7 +1580,6 @@ p, li, dd, dt, td, th, label, small, summary {
     margin-top: 0;
 }
 
-.user-dashboard .dashboard-measurement time,
 .user-dashboard .dashboard-timezone,
 .user-dashboard .dashboard-quick-actions small,
 .user-dashboard .dashboard-inputs-heading p {
@@ -2094,6 +2094,12 @@ p, li, dd, dt, td, th, label, small, summary {
     .feature-card:hover { transform: none; }
     .next-action:hover { transform: none; }
 }
+
+/* Recent Home rows retain their timeline layout when record descriptions wrap. */
+.personal-home .recent-record > div { flex: 1; min-width: 0; }
+.personal-home .recent-record > .cp-icon { flex-shrink: 0; }
+.personal-home .recent-record h3 { overflow-wrap: anywhere; }
+.personal-home .recent-record .recent-record-contents { margin-bottom: var(--cp-space-1); font-size: .8125rem; }
 
 /* Approved compact authenticated header. Keep its rules scoped to user navigation. */
 .carepulse-authenticated {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\HealthMeasurement;
 use App\Services\BloodPressureOcrService;
+use App\Services\OximeterOcrService;
 use App\Support\DisplayTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -14,6 +15,16 @@ use Illuminate\View\View;
 
 class HealthMeasurementController extends Controller
 {
+    public function scanOximeter(Request $request, OximeterOcrService $ocr): JsonResponse
+    {
+        $validated = $request->validate([
+            'image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+        $result = $ocr->scan($validated['image']);
+
+        return response()->json($result['payload'], $result['status'])->header('Cache-Control', 'no-store');
+    }
+
     public function scanBloodPressure(Request $request, BloodPressureOcrService $ocr): JsonResponse
     {
         $validated = $request->validate([
@@ -147,6 +158,7 @@ class HealthMeasurementController extends Controller
             'blood_pressure' => 400,
             'weight' => 1000,
             'heart_rate' => 400,
+            'oxygen_saturation' => 100,
             default => 100000,
         };
 
@@ -154,7 +166,8 @@ class HealthMeasurementController extends Controller
             'measurement_type' => ['required', Rule::in($measurement?->measurement_type
                 ? [$measurement->measurement_type]
                 : HealthMeasurement::TYPES)],
-            'value_primary' => ['required', 'numeric', 'min:0', "max:{$primaryMax}"],
+            'value_primary' => ['required', 'numeric', $type === 'oxygen_saturation' ? 'min:1' : 'min:0', "max:{$primaryMax}",
+                Rule::when($type === 'oxygen_saturation', ['integer'])],
             'value_secondary' => ['nullable', 'numeric', 'min:0', 'max:400', 'required_if:measurement_type,blood_pressure'],
             'measurement_context' => [
                 'nullable',
