@@ -22,7 +22,7 @@
         .rec-panel { min-width: 0; border: 1px solid var(--rec-border); border-radius: 1rem; padding: clamp(1rem, 2.2vw, 1.5rem); background: var(--rec-surface); box-shadow: 0 .25rem 1rem rgb(32 48 46 / 5%); }
         .rec-feature { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-height: 12rem; background: linear-gradient(115deg, color-mix(in srgb, var(--cp-success-bg, #e8f3f0) 75%, white), var(--rec-surface)); }
         .rec-feature h2 { margin: .4rem 0; font-size: clamp(1.3rem, 2.5vw, 1.9rem) !important; line-height: 1.2 !important; }
-        .rec-feature p { max-width: 45rem; margin: .35rem 0 1rem; color: var(--rec-muted); line-height: 1.55; }
+        .rec-feature p { max-width: none; margin: .35rem 0 1rem; color: var(--rec-muted); line-height: 1.55; }
         .rec-kicker { display: inline-flex; border-radius: 999px; padding: .3rem .65rem; background: var(--rec-surface); color: var(--rec-teal); font-size: .8rem; font-weight: 750; }
         .rec-context h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
         .rec-context-date { margin: 0 0 .7rem; border-radius: .6rem; padding: .75rem; background: var(--rec-soft); font-weight: 750; }
@@ -36,7 +36,7 @@
         .rec-main-column { min-width: 0; }
         .rec-section-heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1rem; }
         .rec-section-heading h2, .rec-education-heading h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 1.9rem) !important; line-height: 1.2 !important; }
-        .rec-section-heading p { margin: .35rem 0 0; color: var(--rec-muted); }
+        .rec-section-heading p { flex: 1 1 20rem; min-width: 0; max-width: none; margin: .35rem 0 0; color: var(--rec-muted); }
         .rec-count { color: var(--rec-muted); font-size: .9rem; white-space: nowrap; }
         .rec-filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
         button.rec-filter { min-height: 2.75rem !important; border: 1px solid var(--rec-border) !important; border-radius: .6rem !important; padding: .55rem .85rem !important; background: var(--rec-surface) !important; color: var(--rec-ink) !important; font: inherit !important; font-size: .875rem !important; cursor: pointer; }
@@ -68,18 +68,18 @@
         .rec-preference-chips li { border: 1px solid var(--rec-border); border-radius: 999px; padding: .3rem .6rem; background: var(--rec-surface); font-size: .8rem; }
         .rec-education { margin-top: 2rem; border-top: 1px solid var(--rec-border); padding-top: 1.5rem; }
         .rec-education-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .8rem; }
-        .rec-education-heading p { margin: .25rem 0 0; color: var(--rec-muted); }
+        .rec-education-heading p { flex: 1 1 20rem; min-width: 0; max-width: none; margin: .25rem 0 0; color: var(--rec-muted); }
         .rec-education-panel { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid var(--rec-border); border-radius: .9rem; padding: 1.2rem; background: linear-gradient(110deg, var(--rec-soft), var(--rec-surface)); }
         .rec-education-panel > div { flex: 1 1 auto; min-width: 0; }
         .rec-education-panel h3 { margin-bottom: .35rem; }
         .rec-education-panel p { margin: 0; color: var(--rec-muted); line-height: 1.5; }
         .recommendations-page .rec-education-panel .rec-primary-link { flex: 0 0 auto; white-space: nowrap; }
         .rec-safety-notice { width: 100%; margin: 1.2rem 0 0; border-left: 4px solid var(--rec-teal); border-radius: .25rem .7rem .7rem .25rem; padding: .85rem 1rem; background: var(--rec-soft); color: var(--rec-muted); }
-        .rec-safety-notice p { max-width: 75ch; margin: 0; color: inherit; line-height: 1.55; }
+        .rec-safety-notice p { max-width: none; margin: 0; color: inherit; line-height: 1.55; }
         .rec-empty-overview { background: linear-gradient(120deg, var(--rec-soft), var(--rec-surface)); }
         .rec-empty-recommendations { margin-top: 1.2rem; }
         @media (max-width: 58rem) { .rec-layout { grid-template-columns: minmax(0, 1fr); } .rec-sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 46rem) { .rec-intro { align-items: flex-start; flex-direction: column; } .rec-overview { grid-template-columns: minmax(0, 1fr); } .rec-context { order: 2; } .rec-card-grid { grid-template-columns: minmax(0, 1fr); } .rec-card--feature { grid-column: auto; } .rec-sidebar { grid-template-columns: minmax(0, 1fr); } .rec-section-heading, .rec-education-heading, .rec-education-panel { align-items: flex-start; flex-direction: column; } .recommendations-page .rec-education-panel .rec-primary-link { align-self: flex-start; } .rec-count { white-space: normal; } }
+        @media (max-width: 46rem) { .rec-intro { align-items: flex-start; flex-direction: column; } .rec-overview { grid-template-columns: minmax(0, 1fr); } .rec-context { order: 2; } .rec-card-grid { grid-template-columns: minmax(0, 1fr); } .rec-card--feature { grid-column: auto; } .rec-sidebar { grid-template-columns: minmax(0, 1fr); } .rec-section-heading, .rec-education-heading, .rec-education-panel { align-items: flex-start; flex-direction: column; } .rec-section-heading p, .rec-education-heading p { flex: 0 1 auto; } .recommendations-page .rec-education-panel .rec-primary-link { align-self: flex-start; } .rec-count { white-space: normal; } }
         @media (max-width: 22rem) { .recommendations-page { width: min(calc(100% - 1.25rem), 75rem); } .rec-panel, .rec-card, .rec-sidebar-card { padding: .85rem; } .rec-link-button, .rec-primary-link { width: 100%; } }
         @media (prefers-reduced-motion: no-preference) { .rec-card, .rec-filter { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; } .rec-card:hover { box-shadow: 0 .35rem 1rem rgb(32 48 46 / 8%); } }
         @media print { .recommendations-page { width: 100%; padding: 0; } .rec-intro .rec-link-button, .rec-filters, .rec-results-status, .rec-sidebar, .rec-education-panel a { display: none !important; } .rec-layout, .rec-overview { display: block; } .rec-panel, .rec-card, .rec-education-panel { break-inside: avoid; box-shadow: none; margin-bottom: .6rem; } .rec-model-details > *, .rec-why > * { display: block !important; } .rec-model-details summary, .rec-why summary { list-style: none; } [data-rec-cards] > [hidden] { display: block !important; } .rec-safety-notice { break-inside: avoid; } }
