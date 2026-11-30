@@ -122,7 +122,7 @@ class HealthIndicatorTrendTest extends TestCase
 
         $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Latest health measurements')
+            ->assertSee('Latest health assessment')
             ->assertSee('View health trends')
             ->assertSee('Assessment history')
             ->assertSee('Your assessment history starts here')

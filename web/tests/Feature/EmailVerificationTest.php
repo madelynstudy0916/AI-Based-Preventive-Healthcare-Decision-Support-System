@@ -281,9 +281,9 @@ class EmailVerificationTest extends TestCase
         Notification::assertSentTo($admin, VerifyEmail::class, function (VerifyEmail $notification) use ($admin): bool {
             $mail = $notification->toMail($admin);
 
-            return $mail->subject === 'Verify your CarePulse email address'
-                && $mail->greeting === 'Verify your CarePulse email address'
-                && $mail->actionText === 'Verify email address'
+            return $mail->subject === 'Verify your CarePulse Admin account'
+                && $mail->greeting === 'Verify your Admin email'
+                && $mail->actionText === 'Verify Admin Email'
                 && $mail->introLines === [
                     'A CarePulse Admin account has been created for you.',
                     'Please verify this email address before accessing the CarePulse administration area.',

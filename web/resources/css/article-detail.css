@@ -29,12 +29,30 @@
 .cp-article-detail .video-thumbnail img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
 .cp-article-detail .play-icon { position: absolute; top: 40%; left: 50%; display: grid; width: 3.5rem; height: 2.75rem; place-items: center; border-radius: var(--cp-radius-control); background: var(--cp-primary); color: var(--cp-on-primary); transform: translate(-50%, -50%); }
 .cp-article-detail .video-label { display: block; padding: .75rem 1rem; color: var(--cp-text) !important; }
-.cp-article-video-dialog { width: min(56rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); padding: 1.5rem; background: var(--cp-surface); color: var(--cp-text); }
+.cp-article-video-dialog { position: fixed; z-index: 1000; inset: 0; box-sizing: border-box; width: min(56rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); margin: auto; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); padding: 1.5rem; background: var(--cp-surface); color: var(--cp-text); }
 .cp-article-video-dialog::backdrop { background: rgb(0 20 30 / 75%); }
 .cp-article-video-dialog .dialog-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
-.cp-article-video-dialog h2 { margin: 0; font-size: 1.25rem; }
-.cp-article-video-dialog .video-frame-wrap { aspect-ratio: 16 / 9; margin-top: 1rem; }
-.cp-article-video-dialog .video-frame { width: 100%; height: 100%; border: 0; }
+.cp-article-video-dialog h2 {
+    flex: 1 1 16rem;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 1.25rem;
+}
+.cp-article-video-dialog .dialog-header button {
+    flex: 0 0 auto;
+}
+.cp-article-video-dialog .video-frame-wrap {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-top: 1rem;
+}
+.cp-article-video-dialog .video-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
 .cp-article-reader { --article-header-offset: var(--cp-header-height, 0px); margin-block: 2rem; min-width: 0; }
 .cp-article-reader [hidden] { display: none !important; }
 .cp-article-tabs { position: sticky; top: var(--article-header-offset); z-index: 20; display: flex; flex-wrap: nowrap; align-items: end; justify-content: flex-start; gap: .375rem; max-width: 100%; overflow-x: auto; margin: 0; padding: .75rem .25rem 0; background: var(--cp-page); scrollbar-width: thin; }

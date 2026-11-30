@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\UserChecklist;
 use Closure;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +37,9 @@ class RoutineNotificationPreferenceTest extends TestCase
         Model::setConnectionResolver($database);
 
         $this->user = new DatabaseFreePreferenceUser;
+        $checklist = Mockery::mock(UserChecklist::class);
+        $checklist->shouldReceive('forUser')->with($this->user)->andReturn(['groups' => []]);
+        $this->app->instance(UserChecklist::class, $checklist);
         $this->user->notificationRelation = Mockery::mock(HasMany::class);
         $this->user->notificationRelation->shouldReceive('whereNull')->with('read_at')->andReturnSelf();
         $this->user->notificationRelation->shouldReceive('count')->andReturn(0);

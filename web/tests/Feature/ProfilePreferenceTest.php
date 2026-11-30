@@ -57,10 +57,10 @@ class ProfilePreferenceTest extends TestCase
 
         $response = $this->get(route('profile.preferences.edit'))
             ->assertOk()
-            ->assertSee('value="weight_management" selected', false)
-            ->assertSee('value="vegan" selected', false)
-            ->assertSee('value="cycling" selected', false)
-            ->assertSee('value="moderate_activity" selected', false);
+            ->assertSee('value="weight_management" data-option-icon="scale" selected', false)
+            ->assertSee('value="vegan" data-option-icon="sprout" selected', false)
+            ->assertSee('value="cycling" data-option-icon="bicycle" selected', false)
+            ->assertSee('value="moderate_activity" data-option-icon="activity" selected', false);
 
         $this->assertMatchesRegularExpression(
             '/id="dietary_restriction_lactose_free"[^>]*\bchecked\b/s',
@@ -70,6 +70,74 @@ class ProfilePreferenceTest extends TestCase
             '/id="dietary_restriction_gluten_free"[^>]*\bchecked\b/s',
             $response->getContent(),
         );
+    }
+
+    public function test_recommendation_preference_dropdowns_keep_native_values_and_render_the_custom_select_fallback(): void
+    {
+        $user = User::factory()->create([
+            'health_goal' => 'improve_eating_habits',
+            'food_pattern' => 'pescatarian',
+            'movement_interest' => 'cycling',
+            'exercise_ability' => 'moderate_activity',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('profile.preferences.edit'))->assertOk();
+        $html = $response->getContent();
+
+        foreach (['health_goal', 'food_pattern', 'movement_interest', 'exercise_ability'] as $field) {
+            $response->assertSee('data-profile-preference-native', false)
+                ->assertSee('data-profile-preference-select', false)
+                ->assertSee('role="listbox"', false)
+                ->assertSee('id="' . $field . '-trigger" hidden', false)
+                ->assertSee('id="' . $field . '-options" role="listbox"', false);
+        }
+
+        foreach ([
+            'health_goal' => User::HEALTH_GOALS,
+            'food_pattern' => User::FOOD_PATTERNS,
+            'movement_interest' => User::MOVEMENT_INTERESTS,
+            'exercise_ability' => User::EXERCISE_ABILITIES,
+        ] as $field => $options) {
+            foreach ($options as $value => $label) {
+                $this->assertMatchesRegularExpression(
+                    '/<option value="' . preg_quote($value, '/') . '" data-option-icon="[a-z-]+"[^>]*>' . preg_quote($label, '/') . '<\/option>/u',
+                    $html,
+                );
+            }
+        }
+
+        $response->assertSee('value="improve_eating_habits" data-option-icon="salad" selected', false)
+            ->assertSee('value="pescatarian" data-option-icon="fish" selected', false)
+            ->assertSee('value="cycling" data-option-icon="bicycle" selected', false)
+            ->assertSee('value="moderate_activity" data-option-icon="activity" selected', false);
+    }
+
+    public function test_food_and_restriction_information_guides_cover_current_choices_without_changing_the_form(): void
+    {
+        $user = User::factory()->create();
+        $response = $this->actingAs($user)->get(route('profile.preferences.edit'))->assertOk();
+
+        foreach (['no_preference' => 'No preference', 'plant_forward' => 'Plant-forward', 'vegetarian' => 'Vegetarian', 'vegan' => 'Vegan', 'pescatarian' => 'Pescatarian'] as $value => $label) {
+            $response->assertSee('value="' . $value . '"', false)
+                ->assertSee('data-food-guide-value="' . \Illuminate\Support\Str::slug($label) . '"', false)
+                ->assertSee($label);
+        }
+
+        foreach (['none' => 'None', 'lactose_free' => 'Lactose-free', 'gluten_free' => 'Gluten-free', 'nut_avoidance' => 'Nut avoidance', 'seafood_avoidance' => 'Seafood avoidance', 'other' => 'Other'] as $value => $label) {
+            $response->assertSee('value="' . $value . '"', false)
+                ->assertSee('data-dietary-guide-value="' . \Illuminate\Support\Str::slug($label) . '"', false);
+        }
+
+        $response->assertSee('data-preference-guide-open="food"', false)
+            ->assertSee('data-preference-guide-open="restrictions"', false)
+            ->assertSee('type="button" aria-label="More information about main food pattern"', false)
+            ->assertSee('id="food-pattern-guide"', false)
+            ->assertSee('id="dietary-restrictions-guide"', false)
+            ->assertSee('Lactose-free dairy may still contain milk proteins.', false)
+            ->assertSee('Peanuts and tree nuts are different food groups.', false)
+            ->assertSee('CarePulse does not guarantee allergen-free recommendations.', false)
+            ->assertSee('niddk.nih.gov/health-information/digestive-diseases/lactose-intolerance/eating-diet-nutrition', false)
+            ->assertSee('niddk.nih.gov/health-information/digestive-diseases/celiac-disease/eating-diet-nutrition', false);
     }
 
     public function test_users_can_only_update_the_preferences_on_their_own_account(): void

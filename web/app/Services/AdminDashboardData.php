@@ -68,32 +68,36 @@ class AdminDashboardData
             COALESCE(SUM(CASE WHEN updated_at <= ? THEN 1 ELSE 0 END), 0) AS review_suggested',
             [$start, $end, CarbonImmutable::now('Asia/Kuala_Lumpur')->subMonthsNoOverflow(6)->utc()],
         )->first();
-        // Include stored draft classifications so their zero published counts remain visible.
-        $classificationCounts = EducationalArticle::query()->selectRaw(
-            'category, target_preference, SUM(CASE WHEN published_at IS NOT NULL THEN 1 ELSE 0 END) AS published',
-        )->groupBy('category', 'target_preference')->orderBy('category')->orderBy('target_preference')->get();
-        $categoryCounts = $classificationCounts->groupBy('category')
-            ->map(fn (Collection $rows): int => (int) $rows->sum('published'))->filter();
-        $contentDistribution = $this->contentDistribution($classificationCounts);
-        // Category definitions belong to the existing article model, not a category table.
-        $categories = collect(EducationalArticle::CATEGORIES)->map(
-            fn (string $label, string $key): array => ['label' => $label, 'count' => (int) ($categoryCounts[$key] ?? 0)],
-        );
-        foreach ($categoryCounts as $key => $count) {
-            if (! array_key_exists($key, EducationalArticle::CATEGORIES)) {
-                $categories->put($key, ['label' => $key === '' ? 'Uncategorised' : $key, 'count' => (int) $count]);
-            }
-        }
+        // Each published database row is one article. Expand both current editor
+        // tags and legacy category fields without multiplying article counts.
+        $publishedArticles = EducationalArticle::published()
+            ->get(['id', 'category', 'target_preference', 'article_preferences']);
+        $contentDistribution = $this->contentDistribution($publishedArticles);
+        $categories = collect($contentDistribution)
+            ->map(fn (array $category): array => ['label' => $category['label'], 'count' => $category['count']]);
 
         // A bounded SQL check for missing required text and publication details.
         // Optional media and URL validity remain covered by the article editor's validation.
-        $missing = EducationalArticle::query()->where(function (Builder $query): void {
+        $missingContentIds = EducationalArticle::query()->where(function (Builder $query): void {
             foreach (['title', 'summary', 'body', 'source_name', 'source_url'] as $column) {
                 $query->orWhereNull($column)->orWhereRaw("TRIM({$column}) = ''");
             }
-            $query->orWhereNull('reviewed_at')->orWhereNull('category')
-                ->orWhereNotIn('category', array_keys(EducationalArticle::CATEGORIES));
-        })->count();
+            $query->orWhereNull('reviewed_at');
+        })->pluck('id');
+        $unclassifiedIds = EducationalArticle::query()
+            ->where(function (Builder $query): void {
+                $query->whereNull('category')->orWhereNotIn('category', array_keys(EducationalArticle::CATEGORIES));
+            })
+            ->where(function (Builder $query): void {
+                $query->whereNull('article_preferences')->orWhere(function (Builder $json): void {
+                    foreach (array_keys(EducationalArticle::preferenceGroups()) as $group) {
+                        $json->whereJsonDoesntContainKey('article_preferences->'.$group);
+                    }
+                });
+            })->pluck('id');
+        $missing = $missingContentIds->merge($unclassifiedIds)->unique()->count();
+        $recentArticles = EducationalArticle::query()->orderByDesc('updated_at')->orderByDesc('id')
+            ->limit(5)->get(['id', 'title', 'category', 'target_preference', 'article_preferences', 'published_at', 'updated_at']);
 
         return [
             'date' => $today->format('l, j F Y'),
@@ -115,40 +119,175 @@ class AdminDashboardData
             'emptyCategories' => $categories->where('count', 0)->pluck('label')->all(),
             'engagedUsers' => $this->completedAssessments()->distinct()->count('user_id'),
             'feedbackSummary' => $feedbackSummary->get(),
-            'recentArticles' => EducationalArticle::query()->orderByDesc('updated_at')->orderByDesc('id')
-                ->limit(5)->get(['id', 'title', 'category', 'published_at', 'updated_at']),
+            'recentArticles' => $recentArticles,
+            'recentArticleCategories' => $recentArticles->mapWithKeys(fn (EducationalArticle $article): array => [
+                $article->id => $this->articleCategoryLabels($article),
+            ])->all(),
         ];
     }
 
-    private function contentDistribution(Collection $counts): array
+    /** @return list<string> */
+    private function articleCategoryLabels(EducationalArticle $article): array
     {
-        $groups = $counts->groupBy('category');
-        $labels = collect(EducationalArticle::CATEGORIES);
-        foreach ($groups->keys() as $key) {
-            if (! $labels->has($key)) {
-                $labels->put($key, $key === '' ? 'Uncategorised' : $key);
+        return array_map(
+            fn (string $category): string => EducationalArticle::CATEGORIES[$category],
+            $this->articleCategoryKeys($article),
+        );
+    }
+
+    /** @return list<string> */
+    private function articleCategoryKeys(EducationalArticle $article): array
+    {
+        $preferences = is_array($article->article_preferences) ? $article->article_preferences : [];
+        $assigned = [];
+
+        foreach (EducationalArticle::preferenceGroups() as $group => $_definition) {
+            if (array_key_exists($group, $preferences)) {
+                $category = match ($group) {
+                    'movement_interest' => 'activity',
+                    'food_pattern', 'dietary_restrictions' => 'diet',
+                };
+                $assigned[$category] = true;
             }
         }
 
-        return $labels->map(function (string $label, string $key) use ($groups): array {
-            $options = EducationalArticle::preferenceOptionsForCategory($key);
-            $selections = collect(['all' => ['key' => null, 'label' => 'All users with any preference', 'count' => 0]]);
-            foreach ($options as $value => $name) {
-                $selections->put('selection:'.$value, ['key' => $value, 'label' => $name, 'count' => 0]);
-            }
-            $rows = $groups->get($key, collect());
-            foreach ($rows as $row) {
-                $value = $row->target_preference;
-                $id = $value === null ? 'all' : 'selection:'.$value;
-                $selection = $selections->get($id, [
-                    'key' => $value, 'label' => $value === '' ? 'Unspecified selection (empty value)' : $value, 'count' => 0,
-                ]);
-                $selection['count'] += (int) $row->published;
-                $selections->put($id, $selection);
+        $legacyGroup = match ($article->category) {
+            'diet' => 'food_pattern',
+            'activity' => 'movement_interest',
+            default => null,
+        };
+        if ($legacyGroup !== null && ! array_key_exists($legacyGroup, $preferences)) {
+            $assigned[$article->category] = true;
+        }
+
+        return array_values(array_filter(array_keys(EducationalArticle::CATEGORIES), fn (string $key): bool => isset($assigned[$key])));
+    }
+
+    private function contentDistribution(Collection $articles): array
+    {
+        $groups = EducationalArticle::preferenceGroups();
+        $categoryArticles = ['diet' => [], 'activity' => []];
+        $selectionArticles = ['diet' => [], 'activity' => []];
+        $selectionLabels = ['diet' => [], 'activity' => []];
+
+        foreach ($articles as $article) {
+            $preferences = is_array($article->article_preferences) ? $article->article_preferences : [];
+            $assigned = array_fill_keys($this->articleCategoryKeys($article), true);
+
+            foreach ($groups as $group => $definition) {
+                if (! array_key_exists($group, $preferences)) {
+                    continue;
+                }
+
+                $category = match ($group) {
+                    'movement_interest' => 'activity',
+                    'food_pattern', 'dietary_restrictions' => 'diet',
+                };
+                $values = is_array($preferences[$group]) ? $preferences[$group] : [];
+                $values = array_unique(array_filter(
+                    $values,
+                    fn ($value): bool => is_string($value) && array_key_exists($value, $definition['options']),
+                ));
+                foreach ($values as $value) {
+                    $selectionKey = $group === 'dietary_restrictions' ? $group.':'.$value : $value;
+                    $selectionLabels[$category][$selectionKey] = $group === 'dietary_restrictions'
+                        ? 'Dietary restrictions · '.$definition['options'][$value]
+                        : $definition['options'][$value];
+                    $selectionArticles[$category][$selectionKey][$article->id] = true;
+                }
             }
 
-            return ['label' => $label, 'count' => (int) $rows->sum('published'), 'selections' => $selections->values()->all()];
-        })->sortByDesc('count')->values()->all();
+            // Legacy fields remain the fallback for their category only when the
+            // editor has not configured that corresponding preference group.
+            $legacyGroup = match ($article->category) {
+                'diet' => 'food_pattern',
+                'activity' => 'movement_interest',
+                default => null,
+            };
+            if ($legacyGroup !== null && ! array_key_exists($legacyGroup, $preferences)) {
+                $value = $article->target_preference;
+                $options = EducationalArticle::preferenceOptionsForCategory($article->category);
+                if ($value === null) {
+                    $selectionKey = 'all';
+                    $selectionLabels[$article->category][$selectionKey] = 'All users with any preference';
+                } else {
+                    $selectionKey = $value;
+                    $selectionLabels[$article->category][$selectionKey] = $value === ''
+                        ? 'Unspecified selection (empty value)'
+                        : ($options[$value] ?? $value);
+                }
+                $selectionArticles[$article->category][$selectionKey][$article->id] = true;
+            }
+
+            foreach (array_keys($assigned) as $category) {
+                $categoryArticles[$category][$article->id] = true;
+            }
+
+            if ($assigned === []) {
+                $categoryArticles['uncategorised'][$article->id] = true;
+                $selectionKey = is_string($article->category) && $article->category !== ''
+                    ? 'legacy:'.$article->category
+                    : 'none';
+                $selectionArticles['uncategorised'][$selectionKey][$article->id] = true;
+                $selectionLabels['uncategorised'][$selectionKey] = $selectionKey === 'none'
+                    ? 'No valid category assignment'
+                    : 'Invalid legacy category · '.$article->category;
+            }
+        }
+
+        $distribution = [];
+        foreach (EducationalArticle::CATEGORIES as $key => $label) {
+            $selections = [];
+            foreach ($selectionLabels[$key] as $selectionKey => $selectionLabel) {
+                $selections[] = [
+                    'key' => $selectionKey,
+                    'label' => $selectionLabel,
+                    'count' => count($selectionArticles[$key][$selectionKey] ?? []),
+                ];
+            }
+            // Keep the editor's configured legacy options visible when their count is zero.
+            foreach (EducationalArticle::preferenceOptionsForCategory($key) as $value => $name) {
+                $selectionKey = $value;
+                if (! collect($selections)->contains('key', $selectionKey)) {
+                    $selections[] = ['key' => $value, 'label' => $name, 'count' => 0];
+                }
+            }
+            if ($key === 'diet') {
+                foreach ($groups['dietary_restrictions']['options'] as $value => $name) {
+                    $selectionKey = 'dietary_restrictions:'.$value;
+                    if (! collect($selections)->contains('key', $selectionKey)) {
+                        $selections[] = ['key' => $selectionKey, 'label' => 'Dietary restrictions · '.$name, 'count' => 0];
+                    }
+                }
+            }
+            if (! collect($selections)->contains('key', 'all')) {
+                array_unshift($selections, ['key' => 'all', 'label' => 'All users with any preference', 'count' => 0]);
+            }
+
+            $distribution[] = [
+                'label' => $label,
+                'count' => count($categoryArticles[$key] ?? []),
+                'selections' => $selections,
+            ];
+        }
+
+        if (isset($categoryArticles['uncategorised'])) {
+            $selections = [];
+            foreach ($selectionLabels['uncategorised'] as $selectionKey => $selectionLabel) {
+                $selections[] = [
+                    'key' => $selectionKey,
+                    'label' => $selectionLabel,
+                    'count' => count($selectionArticles['uncategorised'][$selectionKey]),
+                ];
+            }
+            $distribution[] = [
+                'label' => 'Uncategorised',
+                'count' => count($categoryArticles['uncategorised']),
+                'selections' => $selections,
+            ];
+        }
+
+        return $distribution;
     }
 
     private function completedAssessments(): Builder

@@ -26,18 +26,15 @@ class AppServiceProvider extends ServiceProvider
             $isAdmin = $notifiable->isAdmin();
 
             return (new MailMessage)
-                ->subject('Verify your CarePulse email address')
-                ->greeting('Verify your CarePulse email address')
+                ->subject($isAdmin ? 'Verify your CarePulse Admin account' : 'Verify your CarePulse email address')
+                ->greeting($isAdmin ? 'Verify your Admin email' : 'Verify your CarePulse email address')
                 ->line($isAdmin
                     ? 'A CarePulse Admin account has been created for you.'
                     : 'Welcome to CarePulse. Verify your email address to complete your account setup.')
                 ->line($isAdmin
                     ? 'Please verify this email address before accessing the CarePulse administration area.'
                     : 'If you did not create this account, you can ignore this email.')
-                ->action(
-                    'Verify email address',
-                    $url,
-                );
+                ->action($isAdmin ? 'Verify Admin Email' : 'Verify email address', $url);
         });
 
         ResetPassword::toMailUsing(function ($notifiable, string $token): MailMessage {

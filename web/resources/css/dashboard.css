@@ -19,7 +19,7 @@
 .user-dashboard .dashboard-quick-actions { grid-column: span 4; }
 .user-dashboard .dashboard-date { display: flex; align-items: center; gap: var(--cp-space-2); margin: var(--cp-space-3) 0 var(--cp-space-6); color: var(--cp-muted); font-size: .875rem; }
 .user-dashboard .dashboard-summary-heading { margin-bottom: var(--cp-space-2); font-size: 1rem !important; }
-.user-dashboard .dashboard-summary { max-width: 65ch; line-height: 1.65; }
+.user-dashboard .dashboard-summary { max-width: none; line-height: 1.65; }
 .user-dashboard .dashboard-assessment-result { padding-left: var(--cp-space-3); border-left: .1875rem solid var(--cp-border); }
 .user-dashboard .dashboard-assessment-result-accent { border-left-color: var(--cp-info); }
 .user-dashboard .dashboard-assessment-result-title { display: block; color: var(--cp-text); font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
