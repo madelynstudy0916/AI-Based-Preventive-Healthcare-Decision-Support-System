@@ -13,7 +13,8 @@ import './account-deletion';
 import './profile-preference-selects';
 import './dietary-preference-guides';
 import './confirmation-dialog';
-import { initializeGlobalSubmissionProtection } from './form-submission-protection';
+import { initializeGlobalSubmissionProtection } from './form-submission-protection.js';
+import { initializeConditionalLoadingOverlay } from './conditional-loading-overlay.js';
 import './measurement-guidance';
 import './blood-pressure-ocr';
 import './oximeter-ocr';
@@ -131,6 +132,7 @@ if (!motionPreference.matches && 'IntersectionObserver' in window && revealEleme
     }
 }
 
+initializeConditionalLoadingOverlay(document, window);
 initializeGlobalSubmissionProtection(document);
 
 const connectFormErrors = (root) => {

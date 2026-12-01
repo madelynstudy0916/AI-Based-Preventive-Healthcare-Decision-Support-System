@@ -136,5 +136,6 @@
         </x-card>
     </main>
     <x-footer />
+    <x-loading-overlay />
 </body>
 </html>

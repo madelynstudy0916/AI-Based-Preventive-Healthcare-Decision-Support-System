@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './loading-overlay.css';
 @import './dashboard.css';
 @import './my-health.css';
 @import './measurement-guidance.css';

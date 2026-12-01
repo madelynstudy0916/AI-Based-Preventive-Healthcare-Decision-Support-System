@@ -1,7 +1,10 @@
+import { beginConditionalLoading } from './conditional-loading-overlay.js';
+
 export const initializeGlobalSubmissionProtection = (documentRef, {
     HTMLFormElementClass = globalThis.HTMLFormElement,
     HTMLButtonElementClass = globalThis.HTMLButtonElement,
     HTMLInputElementClass = globalThis.HTMLInputElement,
+    beginLoading = beginConditionalLoading,
 } = {}) => {
     documentRef.addEventListener('submit', (event) => {
         if (event.defaultPrevented) return;
@@ -23,6 +26,9 @@ export const initializeGlobalSubmissionProtection = (documentRef, {
 
         form.dataset.submitting = 'true';
         form.setAttribute('aria-busy', 'true');
+        if (form.matches('[data-loading-overlay]')) {
+            beginLoading(form.dataset.loadingMessage || 'Please wait…');
+        }
         const submitter = event.submitter;
         if (submitter instanceof HTMLButtonElementClass || submitter instanceof HTMLInputElementClass) {
             if (submitter.name) {

@@ -18,5 +18,6 @@
     @endif
     <main id="main-content" class="experience-main">@yield('content')</main>
     <x-footer />
+    <x-loading-overlay />
 </body>
 </html>

@@ -123,6 +123,11 @@ if (dashboard) {
             reportButton.setAttribute('aria-busy', 'true');
             status.textContent = 'Generating the selected-period PDF report…';
             status.classList.remove('admin-load-error');
+            const loadingEvent = new CustomEvent('carepulse:loading:start', {
+                detail: { message: 'Preparing your report…', finish: () => {} },
+            });
+            document.dispatchEvent(loadingEvent);
+            const finishLoading = loadingEvent.detail.finish;
             const controller = new AbortController();
             const timeout = window.setTimeout(() => controller.abort(), 60000);
             try {
@@ -146,11 +151,14 @@ if (dashboard) {
                 link.remove();
                 window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
                 status.textContent = 'Your PDF report is ready and uses the selected reporting period.';
-            } catch {
-                status.textContent = 'Unable to generate the report. Your dashboard data is unchanged. Please try again.';
+            } catch (error) {
+                status.textContent = controller.signal.aborted || error instanceof TypeError
+                    ? 'We could not confirm whether the report finished generating. Check your downloads before trying again; the request was not automatically retried.'
+                    : 'Unable to generate the report. Your dashboard data is unchanged. Please try again.';
                 status.classList.add('admin-load-error');
             } finally {
                 window.clearTimeout(timeout);
+                finishLoading();
                 reportButton.disabled = false;
                 reportButton.removeAttribute('aria-busy');
             }

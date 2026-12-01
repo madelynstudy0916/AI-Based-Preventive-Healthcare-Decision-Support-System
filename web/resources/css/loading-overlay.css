@@ -1,0 +1,132 @@
+/* From Uiverse.io by SmookyDev - [https://uiverse.io/SmookyDev/shaggy-donkey-90](https://uiverse.io/SmookyDev/shaggy-donkey-90)
+MIT License, Copyright (c) SmookyDev (SMOOKY DEV) */
+
+.carepulse-loading-overlay[hidden],
+.carepulse-loading-overlay [hidden] {
+    display: none !important;
+}
+
+.carepulse-loading-overlay {
+    position: fixed;
+    z-index: 10000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(0 31 63 / 48%);
+}
+
+.carepulse-loading-overlay__panel {
+    display: grid;
+    width: min(100%, 30rem);
+    justify-items: center;
+    padding: 1.5rem 1rem;
+    border: 1px solid #D9E2DF;
+    border-radius: .75rem;
+    background: #fff;
+    box-shadow: 0 1rem 3rem rgb(0 31 63 / 22%);
+    color: #001F3F;
+    text-align: center;
+}
+
+.carepulse-loading-overlay__status {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+}
+
+.carepulse-loading-overlay__center {
+    display: flex;
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+    margin: 5px;
+    font-size: clamp(.65rem, calc((100vw - 5rem) / 26), 1rem);
+}
+
+.carepulse-loading-overlay__wave {
+    width: 1.8rem;
+    height: 150px;
+    margin: 0 clamp(2px, 1vw, 4px);
+    border-radius: .4rem;
+    background-color: #ff6b6b;
+    animation: carepulse-loading-wave 1.5s linear infinite;
+    transform-origin: center;
+}
+
+.carepulse-loading-overlay__wave:nth-child(2) { animation-delay: .1s; }
+.carepulse-loading-overlay__wave:nth-child(3) { animation-delay: .2s; }
+.carepulse-loading-overlay__wave:nth-child(4) { animation-delay: .3s; }
+.carepulse-loading-overlay__wave:nth-child(5) { animation-delay: .4s; }
+.carepulse-loading-overlay__wave:nth-child(6) { animation-delay: .5s; }
+.carepulse-loading-overlay__wave:nth-child(7) { animation-delay: .6s; }
+.carepulse-loading-overlay__wave:nth-child(8) { animation-delay: .7s; }
+.carepulse-loading-overlay__wave:nth-child(9) { animation-delay: .8s; }
+.carepulse-loading-overlay__wave:nth-child(10) { animation-delay: .9s; }
+
+@keyframes carepulse-loading-wave {
+    0% {
+        transform: scale(0);
+        filter: hue-rotate(90deg) blur(100px);
+    }
+    25% {
+        transform: scale(0);
+        filter: hue-rotate(120deg) blur(50px);
+    }
+    50% {
+        transform: scale(1);
+        filter: hue-rotate(180deg) blur(25px);
+    }
+    25% {
+        transform: scale(0);
+        filter: hue-rotate(360deg) blur(2px);
+    }
+    100% {
+        transform: scale(0);
+        filter: hue-rotate(0deg) blur(0);
+    }
+}
+
+.carepulse-loading-overlay__message,
+.carepulse-loading-overlay__recovery {
+    max-width: 100%;
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: .95rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.carepulse-loading-overlay__message {
+    font-weight: 700;
+}
+
+.carepulse-loading-overlay__recovery {
+    color: #52636F;
+}
+
+.carepulse-loading-overlay__dismiss {
+    min-height: 2.75rem;
+    padding: .625rem 1rem;
+    border: 1px solid #D9E2DF;
+    border-radius: .5rem;
+    background: #F0F4C4;
+    color: #001F3F;
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.carepulse-loading-overlay__dismiss:focus-visible {
+    outline: 3px solid #1E488F;
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .carepulse-loading-overlay__wave {
+        animation: none;
+        transform: scale(.65);
+        filter: none;
+    }
+}
