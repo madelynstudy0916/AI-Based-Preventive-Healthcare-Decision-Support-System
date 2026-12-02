@@ -1,3 +1,5 @@
+import { BLOOD_PRESSURE_LIMITS } from './blood-pressure-policy.js';
+
 const panel = document.querySelector('[data-bp-ocr]');
 const systolicField = document.getElementById('value_primary');
 const diastolicField = document.getElementById('value_secondary');
@@ -87,13 +89,15 @@ if (isBloodPressureForm && pulseField instanceof HTMLInputElement) {
         pulseReview.className = '';
         acknowledgementContainer.hidden = true;
         review.hidden = false;
-        // Compare only values accepted by the existing numeric form controls
-        // and server's 0..400 limits. This does not change Save validation.
-        const pressuresValid = [systolicField, diastolicField].every(field =>
-            field.value.trim() !== '' && field.validity.valid
-            && Number.isFinite(field.valueAsNumber) && field.valueAsNumber >= 0 && field.valueAsNumber <= 400);
+        const pressureValid = (field, limits) => field.value.trim() !== ''
+            && field.validity.valid
+            && Number.isFinite(field.valueAsNumber)
+            && field.valueAsNumber >= limits.min
+            && field.valueAsNumber <= limits.max;
+        const pressuresValid = pressureValid(systolicField, BLOOD_PRESSURE_LIMITS.systolic)
+            && pressureValid(diastolicField, BLOOD_PRESSURE_LIMITS.diastolic);
         if (!pressuresValid) {
-            pressureReview.textContent = 'Enter valid Systolic and Diastolic values from 0 to 400 mmHg in the existing fields, then click Check Reading again.';
+            pressureReview.textContent = `Enter valid Systolic values from ${BLOOD_PRESSURE_LIMITS.systolic.min} to ${BLOOD_PRESSURE_LIMITS.systolic.max} mmHg and Diastolic values from ${BLOOD_PRESSURE_LIMITS.diastolic.min} to ${BLOOD_PRESSURE_LIMITS.diastolic.max} mmHg in the fields, then click Check Reading again.`;
             reviewedSignature = '';
             checked = false;
             updateSubmissionRequirement();
@@ -168,17 +172,24 @@ if (panel instanceof HTMLElement && isBloodPressureForm) {
     const scanButton = panel.querySelector('[data-bp-ocr-scan]');
     const status = panel.querySelector('[data-bp-ocr-status]');
     const preview = panel.querySelector('[data-bp-ocr-preview]');
+    const filename = panel.querySelector('[data-measurement-upload-filename]');
+    const removeButton = panel.querySelector('[data-measurement-upload-remove]');
     const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
     const maxBytes = 2 * 1024 * 1024;
     let previewUrl;
     let activeRequest;
     let revision = 0;
+    let appliedOcrReadings = null;
 
-    const setStatus = (message) => { status.textContent = message; };
+    const setStatus = (message, isError = false) => {
+        status.textContent = message;
+        status.setAttribute('role', isError ? 'alert' : 'status');
+        status.dataset.state = isError ? 'error' : 'status';
+    };
     const fileError = (file) => {
         if (!file) return 'Choose a JPEG, PNG or WEBP monitor photo first.';
-        if (file.size > maxBytes) return 'The image must be 2 MB or smaller. You can still enter the values manually.';
-        if (file.type && !allowedTypes.has(file.type)) return 'Choose a JPEG, PNG or WEBP monitor photo. You can still enter the values manually.';
+        if (file.size === 0 || file.size > maxBytes) return 'Choose an image larger than 0 bytes and no larger than 2 MB. You can still enter the values manually.';
+        if (!allowedTypes.has(file.type)) return 'Choose a JPEG, PNG or WEBP monitor photo. You can still enter the values manually.';
         return null;
     };
     const clearPreview = () => {
@@ -188,18 +199,47 @@ if (panel instanceof HTMLElement && isBloodPressureForm) {
         preview.hidden = true;
     };
 
-    fileInput.addEventListener('change', () => {
+    const clearAppliedOcrReadings = () => {
+        if (!appliedOcrReadings) return;
+        readingFields.forEach((field, index) => {
+            if (field.value !== appliedOcrReadings[index]) return;
+            field.value = '';
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        appliedOcrReadings = null;
+    };
+
+    const handleFileChange = () => {
         revision += 1;
         activeRequest?.abort();
         clearPreview();
+        clearAppliedOcrReadings();
         const file = fileInput.files?.[0];
+        filename.textContent = file?.name || 'No image selected';
+        removeButton.disabled = !file;
+        if (!file) {
+            setStatus('Image removed. Manually entered measurements were kept.');
+            return;
+        }
         const error = fileError(file);
-        setStatus(error || 'Photo selected. Click Scan to recognise the readings.');
+        setStatus(error || 'Photo selected. Click Scan to recognise the readings.', Boolean(error));
         if (!error) {
             previewUrl = URL.createObjectURL(file);
             preview.src = previewUrl;
             preview.hidden = false;
         }
+    };
+
+    fileInput.addEventListener('change', handleFileChange);
+    fileInput.addEventListener('cancel', () => {
+        setStatus('Image selection cancelled. Your current image and entries were kept.');
+    });
+    removeButton.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        fileInput.value = '';
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
     });
     for (const field of readingFields) {
         field.addEventListener('input', () => { revision += 1; });
@@ -216,7 +256,7 @@ if (panel instanceof HTMLElement && isBloodPressureForm) {
         const file = fileInput.files?.[0];
         const error = fileError(file);
         if (error) {
-            setStatus(error);
+            setStatus(error, true);
             fileInput.focus();
             return;
         }
@@ -256,7 +296,7 @@ if (panel instanceof HTMLElement && isBloodPressureForm) {
                 const fallback = response.status === 503
                     ? 'Image scanning is temporarily unavailable. You can still enter the blood pressure values manually.'
                     : "We couldn't clearly read the monitor display. Try another photo or enter the values manually.";
-                setStatus(typeof result?.message === 'string' ? result.message : fallback);
+                setStatus(typeof result?.message === 'string' ? result.message : fallback, true);
                 return;
             }
 
@@ -264,6 +304,7 @@ if (panel instanceof HTMLElement && isBloodPressureForm) {
             diastolicField.value = String(result.diastolic);
             const hasPulse = isReading(result.pulse);
             if (pulseField instanceof HTMLInputElement) pulseField.value = hasPulse ? String(result.pulse) : '';
+            appliedOcrReadings = readingFields.map(field => field.value);
             for (const field of readingFields) {
                 field.dispatchEvent(new Event('input', { bubbles: true }));
                 field.dispatchEvent(new Event('change', { bubbles: true }));
@@ -276,10 +317,12 @@ if (panel instanceof HTMLElement && isBloodPressureForm) {
             if (fileInput.files?.[0] === file) setStatus('Image scanning is temporarily unavailable. Your entries were kept; you can enter the blood pressure values manually.');
         } finally {
             clearTimeout(timeout);
-            activeRequest = null;
-            panel.removeAttribute('aria-busy');
-            scanButton.disabled = false;
-            scanButton.textContent = originalLabel;
+            if (activeRequest === controller) {
+                activeRequest = null;
+                panel.removeAttribute('aria-busy');
+                scanButton.disabled = false;
+                scanButton.textContent = originalLabel;
+            }
         }
     });
 }

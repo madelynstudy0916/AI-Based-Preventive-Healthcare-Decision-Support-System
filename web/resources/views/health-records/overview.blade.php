@@ -31,6 +31,9 @@
         @if (session('status'))
             <p class="flash" role="status">{{ session('status') }}</p>
         @endif
+        @if (session('highBloodPressureReading'))
+            <x-blood-pressure-high-guidance />
+        @endif
         @if (session('treeGrowth'))
             <p class="flash" role="status">Your Health Tree grew today. This is one check-in day, even if you record more measurements today.</p>
         @endif

@@ -27,12 +27,20 @@ test('BP OCR pulse autofill, temporary reading review and explicit Save', async 
                 res.setHeader('Content-Type', 'application/javascript');
                 return res.end(await readFile(path.join(root, 'resources/js/blood-pressure-ocr.js')));
             }
+            if (pathname === '/blood-pressure-policy.js') {
+                res.setHeader('Content-Type', 'application/javascript');
+                return res.end(await readFile(path.join(root, 'resources/js/blood-pressure-policy.js')));
+            }
+            if (pathname === '/blood-pressure-validation.js') {
+                res.setHeader('Content-Type', 'application/javascript');
+                return res.end(await readFile(path.join(root, 'resources/js/blood-pressure-validation.js')));
+            }
             if (['/blood_pressure.html', '/weight.html'].includes(pathname)) {
                 let html = await readFile(path.join(process.env.BP_BROWSER_FIXTURES, pathname.slice(1)), 'utf8');
                 html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
                 html = html.replace(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/g, origin);
                 res.setHeader('Content-Type', 'text/html');
-                return res.end(html.replace('</body>', '<script type="module" src="/blood-pressure-ocr.js"></script></body>'));
+                return res.end(html.replace('</body>', '<script type="module" src="/blood-pressure-ocr.js"></script><script type="module" src="/blood-pressure-validation.js"></script></body>'));
             }
             const target = path.resolve(root, 'public', '.' + pathname);
             if (!target.startsWith(path.join(root, 'public') + path.sep)) throw new Error('Outside fixture root');
@@ -68,6 +76,8 @@ test('BP OCR pulse autofill, temporary reading review and explicit Save', async 
         const check = () => page.getByRole('button', { name: 'Check Reading', exact: true }).click();
         const review = page.locator('[data-bp-reading-review]');
         await page.goto(`${origin}/blood_pressure.html`);
+        const filename = page.locator('[data-measurement-upload-filename]');
+        const removeImage = page.getByRole('button', { name: 'Remove selected image' });
         await page.evaluate(() => {
             window.bpEvents = [];
             for (const id of ['value_primary', 'value_secondary', 'bp_ocr_pulse']) {
@@ -77,6 +87,18 @@ test('BP OCR pulse autofill, temporary reading review and explicit Save', async 
         });
         await scan(); assert.equal(requests, 0);
         await upload(png);
+        assert.equal(await filename.textContent(), 'monitor.png');
+        assert.equal(await removeImage.isEnabled(), true);
+        await page.locator('[data-bp-ocr-preview]').waitFor({ state: 'visible' });
+        await page.fill('#value_primary', '111'); await page.fill('#value_secondary', '66');
+        await removeImage.click();
+        assert.equal(await page.locator('[data-bp-ocr-file]').inputValue(), '');
+        assert.equal(await filename.textContent(), 'No image selected');
+        assert.equal(await page.locator('[data-bp-ocr-preview]').isVisible(), false);
+        assert.deepEqual(await values(), ['111', '66']);
+        assert.equal(await page.evaluate(() => !!window.bpSubmitted), false);
+        await upload(png);
+        assert.equal(await filename.textContent(), 'monitor.png');
         await page.locator('[data-bp-ocr-preview]').waitFor({ state: 'visible' });
         await page.fill('#value_primary', '111'); await page.fill('#value_secondary', '66');
         await scan(); await done();
@@ -134,12 +156,12 @@ test('BP OCR pulse autofill, temporary reading review and explicit Save', async 
                 await input.fill(original); await check();
             });
         }
-        for (const [id, value] of [['value_primary', ''], ['value_secondary', ''], ['value_primary', '401'], ['value_secondary', '-1']]) {
+        for (const [id, value] of [['value_primary', ''], ['value_secondary', ''], ['value_primary', '261'], ['value_secondary', '39']]) {
             await t.test(`invalid ${id} ${value || 'empty'} prevents a misleading review`, async () => {
                 const input = page.locator(`#${id}`);
                 const original = await input.inputValue();
                 await input.fill(value); await check();
-                assert.match(await page.locator('[data-bp-review-pressure]').textContent(), /Enter valid Systolic and Diastolic/);
+                assert.match(await page.locator('[data-bp-review-pressure]').textContent(), /Enter valid Systolic values from 60 to 260.*Diastolic values from 40 to 215/);
                 assert.equal(await page.locator('[data-bp-review-pulse]').textContent(), '');
                 await input.fill(original);
             });
