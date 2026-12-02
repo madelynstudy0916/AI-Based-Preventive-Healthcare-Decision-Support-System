@@ -52,7 +52,10 @@ class NewPasswordController extends Controller
         if ($status === Password::PASSWORD_RESET) {
             return redirect()
                 ->route('login')
-                ->with('status', 'Your password has been reset. You can now sign in.');
+                ->with(
+                    'password_reset_success',
+                    'Your password has been successfully reset. You can now sign in using your new password.'
+                );
         }
 
         return back()->withErrors([
