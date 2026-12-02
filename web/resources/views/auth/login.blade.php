@@ -6,6 +6,18 @@
 @section('content')
     <h1>Sign in</h1>
     <p>Sign in to view your health records and submit an estimate.</p>
+    @if (session('password_reset_success'))
+        <x-alert type="success" role="status" aria-live="polite" class="password-reset-success success">
+            <svg class="password-reset-success-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+                <path d="m8 12 2.5 2.5L16.5 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="password-reset-success-copy">
+                <strong class="password-reset-success-heading">Password reset successful!</strong>
+                <span>{{ session('password_reset_success') }}</span>
+            </span>
+        </x-alert>
+    @endif
     @if ($errors->any())
         <x-alert type="error" role="alert">{{ $errors->first() }}</x-alert>
     @endif
