@@ -121,6 +121,99 @@ class NewPasswordRequirementsTest extends TestCase
         $this->assertTrue(Hash::check(self::VALID_PASSWORD, $resetUser->fresh()->password));
     }
 
+    public function test_successful_password_reset_flashes_feedback_once_and_replaces_the_password(): void
+    {
+        $oldPassword = 'legacy-password';
+        $user = $this->makeUser('reset-feedback@example.test', $oldPassword);
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $token = Password::createToken($user);
+        $successMessage = 'Your password has been successfully reset. You can now sign in using your new password.';
+
+        $response = $this->post(route('password.store'), [
+            'token' => $token,
+            'email' => $user->email,
+            'password' => self::VALID_PASSWORD,
+            'password_confirmation' => self::VALID_PASSWORD,
+        ]);
+
+        $response->assertRedirect(route('login'))
+            ->assertSessionHas('password_reset_success', $successMessage);
+        $this->assertGuest();
+        $this->assertTrue(Hash::check(self::VALID_PASSWORD, $user->fresh()->password));
+        $this->assertFalse(Hash::check($oldPassword, $user->fresh()->password));
+
+        $loginPage = $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('Password reset successful!')
+            ->assertSee($successMessage)
+            ->assertSee('role="status"', false)
+            ->assertSee('aria-live="polite"', false)
+            ->assertSee('password-reset-success success', false)
+            ->assertSee('password-reset-success-icon', false);
+
+        $content = (string) $loginPage->getContent();
+        $alertPosition = strpos($content, 'password-reset-success');
+        $emailPosition = strpos($content, 'name="email"');
+        $this->assertNotFalse($alertPosition);
+        $this->assertNotFalse($emailPosition);
+        $this->assertLessThan($emailPosition, $alertPosition);
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('Password reset successful!');
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => self::VALID_PASSWORD,
+        ])->assertRedirect(route('home'));
+
+        auth()->logout();
+
+        $this->post(route('login.store'), [
+            'email' => $user->email,
+            'password' => $oldPassword,
+        ])->assertSessionHasErrors('email');
+    }
+
+    public function test_invalid_expired_and_reused_reset_tokens_never_show_success_feedback(): void
+    {
+        $user = $this->makeUser('invalid-reset-feedback@example.test', 'legacy-password');
+        $payload = [
+            'email' => $user->email,
+            'password' => self::VALID_PASSWORD,
+            'password_confirmation' => self::VALID_PASSWORD,
+        ];
+
+        $this->post(route('password.store'), $payload + ['token' => 'invalid-token'])
+            ->assertSessionHasErrors('email')
+            ->assertSessionMissing('password_reset_success');
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('Password reset successful!');
+
+        $expiredToken = Password::createToken($user);
+        $this->travel(61)->minutes();
+        $this->post(route('password.store'), $payload + ['token' => $expiredToken])
+            ->assertSessionHasErrors('email')
+            ->assertSessionMissing('password_reset_success');
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('Password reset successful!');
+
+        $this->travelBack();
+        $validToken = Password::createToken($user);
+        $this->post(route('password.store'), $payload + ['token' => $validToken])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('password_reset_success');
+
+        $this->post(route('password.store'), $payload + ['token' => $validToken])
+            ->assertSessionHasErrors('email')
+            ->assertSessionMissing('password_reset_success');
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('Password reset successful!');
+    }
+
     public function test_login_and_current_password_confirmation_accept_a_legacy_password(): void
     {
         $user = $this->makeUser('legacy-login@example.test', 'legacy-password');
