@@ -5,6 +5,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
+        "test:calendar": "node --test tests/js/article-calendar.test.js",
         "test:review": "node --test tests/js/article-review.test.js",
         "test:admin-reply": "node --test tests/js/admin-article-feedback.test.js",
         "test:blood-pressure": "node --test tests/js/blood-pressure-review.test.js"

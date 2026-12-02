@@ -1,0 +1,144 @@
+/* All picker styling is scoped; native controls remain available without JS. */
+.cp-time-picker {
+    min-width: 0;
+    width: 100%;
+    position: relative;
+}
+.cp-time-picker .cp-time-picker__native {
+    position: absolute;
+    width: 1px !important;
+    height: 1px !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+.cp-time-picker .cp-time-picker__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .6rem .75rem;
+    border: 1px solid var(--cp-input-border);
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-surface) !important;
+    color: var(--cp-primary) !important;
+    font: inherit;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.cp-time-picker__trigger::after { content: ''; width: .45rem; height: .45rem; border-right: 2px solid var(--cp-muted); border-bottom: 2px solid var(--cp-muted); transform: rotate(45deg); }
+.cp-time-picker__trigger[aria-expanded="true"]::after { transform: rotate(225deg); }
+.cp-time-picker .cp-time-picker__date { margin-bottom: .5rem; width: 100%; min-width: 0; }
+.cp-time-picker .cp-time-picker__panel {
+    /* Use the application's light theme tokens even when the surrounding theme is dark. */
+    color-scheme: light;
+    --cp-time-surface: var(--cp-surface);
+    display: grid;
+    gap: .75rem;
+    width: 100%;
+    max-width: 26rem;
+    min-width: 0;
+    margin-top: .5rem;
+    padding: .75rem;
+    border: 1px solid var(--cp-border);
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-time-surface) !important;
+    color: var(--cp-text) !important;
+    font-family: inherit;
+}
+.cp-time-picker .cp-time-picker__panel[hidden],
+.cp-time-picker .cp-time-picker__option[hidden],
+.cp-time-picker .cp-time-picker__clear[hidden] { display: none; }
+html[data-theme="dark"] .cp-time-picker__panel {
+    --cp-time-surface: #ffffff;
+    --cp-text: #001F3F;
+    --cp-muted: #52636F;
+    --cp-primary: #00804C;
+    --cp-primary-hover: #00663D;
+    --cp-on-primary: #F6F7ED;
+    --cp-border: #D9E2DF;
+    --cp-selected: #F0F4C4;
+    --cp-focus: #1E488F;
+}
+.cp-time-picker__header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.cp-time-picker__context { color: var(--cp-muted); font-size: .875rem; }
+.cp-time-picker__preview { color: var(--cp-primary); font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cp-time-picker__columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; min-width: 0; position: relative; }
+.cp-time-picker__columns::before {
+    content: '';
+    position: absolute;
+    top: calc(1.5rem + 50% - .75rem);
+    height: 2.75rem;
+    inset-inline: 0;
+    transform: translateY(-50%);
+    border: 1px solid var(--cp-border);
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-selected);
+    pointer-events: none;
+}
+.cp-time-picker__column { min-width: 0; }
+.cp-time-picker__column-label { display: block; height: 1.5rem; text-align: center; color: var(--cp-muted); font-size: .75rem; font-weight: 650; }
+.cp-time-picker__wheel {
+    position: relative;
+    height: 13.75rem;
+    perspective: 650px;
+    overflow: hidden;
+    border-radius: var(--cp-radius-control);
+    touch-action: pan-x;
+    user-select: none;
+    cursor: grab;
+}
+.cp-time-picker__wheel:active { cursor: grabbing; }
+.cp-time-picker__wheel::after {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: linear-gradient(to bottom, var(--cp-time-surface), transparent 38%, transparent 62%, var(--cp-time-surface));
+    pointer-events: none;
+}
+.cp-time-picker__option {
+    position: absolute;
+    top: 50%;
+    inset-inline: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 2.75rem;
+    color: var(--cp-muted);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+    backface-visibility: hidden;
+}
+.cp-time-picker__option--selected { color: var(--cp-primary); font-weight: 750; }
+.cp-time-picker .cp-time-picker__help { margin: 0; color: var(--cp-muted); font-size: .75rem; line-height: 1.5; }
+.cp-time-picker__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.cp-time-picker .cp-time-picker__actions button {
+    min-height: 2.75rem;
+    padding: .5rem .75rem;
+    border: 1px solid var(--cp-border);
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-time-surface) !important;
+    color: var(--cp-text) !important;
+    font: inherit;
+    font-size: .875rem;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.cp-time-picker .cp-time-picker__actions .cp-time-picker__apply { background: var(--cp-primary) !important; color: var(--cp-on-primary) !important; border-color: var(--cp-primary); }
+.cp-time-picker .cp-time-picker__actions .cp-time-picker__apply:hover { background: var(--cp-primary-hover) !important; }
+.cp-time-picker :is(button, .cp-time-picker__wheel, .cp-time-picker__date):focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 2px; }
+.cp-time-picker__trigger[aria-invalid="true"] { border-color: var(--cp-danger); }
+.cp-time-picker button:disabled { opacity: .6; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+    .cp-time-picker__wheel { perspective: none; }
+    .cp-time-picker__option { filter: none !important; }
+}

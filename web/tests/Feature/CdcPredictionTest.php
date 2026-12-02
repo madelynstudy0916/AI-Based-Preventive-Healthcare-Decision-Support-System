@@ -211,8 +211,17 @@ class CdcPredictionTest extends TestCase
         $this->fakeCdc(0.5, ['HighBP' => 0]);
         $this->submitCdc(['HighBP' => 0])->assertRedirect();
         $second = $owner->predictionResults()->latest('id')->first();
-        $this->get(route('prediction.show', $second->id))->assertOk()->assertSee('0.6000 → 0.5000')->assertSee('Reported high blood pressure')->assertSee('legacy-pima-1');
-        $this->get(route('prediction.show', $legacy->id))->assertOk()->assertSee('Legacy Pima')->assertSee('not stored');
+        $this->get(route('prediction.show', $second->id))->assertOk()->assertSee('0.6000 → 0.5000')->assertSee('Reported high blood pressure')->assertSee('legacy-pima-1')
+            ->assertSee('data-guide-page="results"', false)
+            ->assertSee('data-guide-target="assessment-result-summary"', false)
+            ->assertSee('data-guide-target="assessment-explanation"', false)
+            ->assertSee('data-guide-target="assessment-recommendations"', false)
+            ->assertSee('data-guide-topic-url="'.route('prediction.show', $second->id).'"', false);
+        $this->get(route('prediction.show', $legacy->id))->assertOk()->assertSee('Legacy Pima')->assertSee('not stored')
+            ->assertSee('data-guide-page="results"', false)
+            ->assertSee('data-guide-target="assessment-result-summary"', false)
+            ->assertSee('data-guide-target="assessment-explanation"', false)
+            ->assertSee('data-guide-target="assessment-recommendations"', false);
         $this->get(route('health-records.index'))->assertOk()->assertSee('CDC Logistic Regression')->assertSee('Legacy Pima')->assertSee('legacy-pima-1');
         $this->get(route('dashboard'))->assertOk()->assertSee('Latest health assessment')->assertDontSee('CDC Logistic Regression');
         $range = ['start_date' => now()->subDay()->toDateString(), 'end_date' => now()->addDay()->toDateString()];

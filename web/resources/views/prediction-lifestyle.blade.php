@@ -20,7 +20,7 @@
     </div>
     @if (session('status'))<x-alert>{{ session('status') }}</x-alert>@endif
     @if (isset($apiError))<x-alert type="error">{{ $apiError }}</x-alert>@endif
-    <form id="rf-assessment" class="lifestyle-form" method="POST" action="{{ route('prediction.review') }}" data-rf-assessment novalidate>
+    <form id="rf-assessment" class="lifestyle-form" method="POST" action="{{ route('prediction.review') }}" data-rf-assessment data-guide-protect-unsaved novalidate>
         @csrf
         <p id="rf-select-instructions" class="sr-only">Use the arrow keys to explore choices, Enter or Space to select, and Escape to close. You can type to find a choice.</p>
         @foreach (['check-circle', 'x-circle', 'male', 'female', 'clock', 'calendar', 'pulse', 'heart', 'records', 'check', 'chevron-down'] as $glyph)
@@ -56,7 +56,7 @@
             $activityOptions = collect($assessment->activities())->mapWithKeys(fn ($definition, $code) => [$code => $definition[0]])->all();
         @endphp
         <section class="assessment-step" data-rf-step="about" aria-labelledby="rf-about-heading"><x-card class="assessment-question-card">
-            <h2 id="rf-about-heading" tabindex="-1">About you</h2>
+            <h2 id="rf-about-heading" tabindex="-1" data-guide-target="assessment-questionnaire">About you</h2>
             <p class="lifestyle-section-intro">Start with your background and measurements. Answer only what you know; you can pause if information is unavailable.</p>
             @include('partials.lifestyle-input', ['field' => 'diagnosed', 'label' => 'Have you already been diagnosed with diabetes or prediabetes by a healthcare professional?', 'options' => ['no' => 'No', 'yes' => 'Yes'], 'known' => false, 'help' => 'This preliminary answer provides context and is not a model input. A known diagnosis leads to existing-care guidance.'])
             <div data-rf-existing-care hidden><x-alert>Your existing care comes first. <a href="{{ route('prediction.existing-care') }}">Continue to existing-care guidance</a>.</x-alert></div>
@@ -72,7 +72,7 @@
             <div class="assessment-controls" data-rf-controls hidden><span>Next: Health history</span><button type="button" data-rf-next>Continue</button></div>
         </x-card></section>
         <section class="assessment-step" data-rf-step="health" aria-labelledby="rf-health-heading"><x-card class="assessment-question-card">
-            <h2 id="rf-health-heading" tabindex="-1">Health history</h2>
+            <h2 id="rf-health-heading" tabindex="-1" data-guide-target="assessment-questionnaire">Health history</h2>
             @include('partials.lifestyle-input', ['field' => 'HighBP', 'label' => 'Has a healthcare professional ever told you that you have high blood pressure?', 'options' => $yesNo, 'help' => 'Pregnancy-only and borderline/pre-high blood pressure are outside the source yes category. This does not ask for a current reading.'])
             @include('partials.lifestyle-input', ['field' => 'HighChol', 'label' => 'Has a healthcare professional ever told you that your blood cholesterol is high?', 'options' => $yesNo, 'help' => 'Use a known test history. Never-tested or unsure is not automatically No.'])
             @include('partials.lifestyle-input', ['field' => 'Smoker', 'label' => 'Have you smoked at least 100 cigarettes in your entire life?', 'options' => $yesNo, 'help' => 'About five packs of 20. Include former smoking; vaping alone is not this cigarette variable.'])
@@ -80,7 +80,7 @@
             <div class="assessment-controls" data-rf-controls hidden><button type="button" class="secondary" data-rf-back>Back</button><button type="button" data-rf-next>Continue</button></div>
         </x-card></section>
         <section class="assessment-step" data-rf-step="activity" aria-labelledby="rf-activity-heading"><x-card class="assessment-question-card">
-            <h2 id="rf-activity-heading" tabindex="-1">Physical activity</h2>
+            <h2 id="rf-activity-heading" tabindex="-1" data-guide-target="assessment-questionnaire">Physical activity</h2>
             <p>Think about the past month, excluding your regular job duties. Record actual activity types and usual frequency and duration. The survey calculation determines qualifying moderate-equivalent minutes; ordinary minutes are not automatically the same.</p>
             @include('partials.lifestyle-input', ['field' => 'activity_any', 'label' => 'Did you do any physical activity or exercise outside your regular job during the past month?', 'options' => ['yes' => 'Yes', 'no' => 'No'], 'help' => 'Include activity such as walking for exercise, gardening or sport. If you cannot answer, leave this unanswered and return later.'])
             <div data-rf-activities>
@@ -102,7 +102,7 @@
             <div class="assessment-controls" data-rf-controls hidden><button type="button" class="secondary" data-rf-back>Back</button><button type="button" data-rf-next>Continue</button></div>
         </x-card></section>
         <section class="assessment-step" data-rf-step="diet" aria-labelledby="rf-diet-heading"><x-card class="assessment-question-card">
-            <h2 id="rf-diet-heading" tabindex="-1">Fruit and vegetables</h2>
+            <h2 id="rf-diet-heading" tabindex="-1" data-guide-target="assessment-questionnaire">Fruit and vegetables</h2>
             <p>For the past month, count how often you ate or drank each category, including meals and snacks at home or elsewhere. These are frequencies, not serving sizes. Use whole-number counts with a daily, weekly or monthly period.</p>
             @foreach (\App\Services\CdcLifestyleAssessment::FOODS as $field => [$label, $help])
                 <fieldset class="assessment-privacy"><legend>{{ $label }}</legend>

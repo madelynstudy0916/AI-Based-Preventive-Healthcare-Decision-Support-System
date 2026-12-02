@@ -12,6 +12,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class EducationalArticleReplyService
@@ -51,6 +52,11 @@ class EducationalArticleReplyService
     public function send(EducationalArticleReview $review, User $admin, string $response): bool
     {
         [$created, $deliveryId] = DB::transaction(function () use ($review, $admin, $response): array {
+            $article = EducationalArticle::query()->whereKey($review->educational_article_id)->lockForUpdate()->first();
+            if ($article === null) {
+                throw ValidationException::withMessages(['reply' => 'This article is no longer available. No response was sent.']);
+            }
+
             $lockedReview = EducationalArticleReview::query()
                 ->whereKey($review->id)
                 ->lockForUpdate()
@@ -78,7 +84,7 @@ class EducationalArticleReplyService
 
             $recipient = User::query()->findOrFail($lockedReview->user_id);
             $articleId = $lockedReview->educational_article_id;
-            $articleTitle = EducationalArticle::query()->whereKey($articleId)->value('title');
+            $articleTitle = $article->title;
             $safeArticleTitle = filled($articleTitle) ? trim((string) $articleTitle) : 'CarePulse education article';
             $recipient->inAppNotifications()->firstOrCreate(
                 ['deduplication_key' => "article-feedback-reply:{$lockedReview->id}"],

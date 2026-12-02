@@ -810,7 +810,7 @@ class EducationalArticleReviewTest extends TestCase
             ->assertRedirect(route('education.private-feedback.show', $review->id));
     }
 
-    public function test_deleted_review_notification_shows_safe_unavailable_state(): void
+    public function test_deleted_article_notification_shows_safe_unavailable_state_and_preserves_feedback(): void
     {
         $author = User::factory()->create();
         $admin = User::factory()->create(['role' => 'admin']);
@@ -823,8 +823,9 @@ class EducationalArticleReviewTest extends TestCase
         ])->assertRedirect();
 
         $notification = $author->inAppNotifications()->firstOrFail();
-        $article->delete(); // Existing article-to-review cascade removes the review.
-        $this->assertDatabaseMissing('educational_article_reviews', ['id' => $review->id]);
+        $article->delete();
+        $this->assertSoftDeleted($article);
+        $this->assertModelExists($review);
 
         $this->actingAs($author)->get($notification->action_url)->assertOk()
             ->assertSee('This feedback is no longer available')
@@ -878,7 +879,7 @@ class EducationalArticleReviewTest extends TestCase
             ->assertDontSee('<script>alert("x")</script>', false);
     }
 
-    public function test_article_rating_relationships_and_cascading_delete_are_configured(): void
+    public function test_article_rating_relationships_preserve_reviews_when_an_article_is_soft_deleted(): void
     {
         $user = User::factory()->create();
         $article = $this->article();
@@ -888,7 +889,8 @@ class EducationalArticleReviewTest extends TestCase
         $this->assertSame($user->id, $review->user->id);
         $this->assertSame($review->id, $user->educationalArticleReviews()->first()->id);
         $article->delete();
-        $this->assertDatabaseMissing('educational_article_reviews', ['id' => $review->id]);
+        $this->assertModelExists($review);
+        $this->assertNull($review->fresh()->educationalArticle);
     }
 
     public function test_sqlite_migration_has_expected_columns_and_cascading_foreign_keys(): void

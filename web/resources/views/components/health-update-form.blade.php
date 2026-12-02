@@ -170,7 +170,7 @@
         <x-oximeter-scanner />
     @endif
 
-    <form method="POST" action="{{ $measurement ? route('health-measurements.update', $measurement) : route('health-records.store') }}">
+    <form method="POST" action="{{ $measurement ? route('health-measurements.update', $measurement) : route('health-records.store') }}" data-guide-protect-unsaved>
         @csrf
         @if ($measurement)
             @method('PUT')
@@ -238,9 +238,14 @@
             </div>
             <div class="health-update-field">
                 <label for="measured_time">Time measured <span class="muted">(Malaysia time)</span></label>
-                <input id="measured_time" name="measured_time" type="time" value="{{ $measuredTime }}" required>
-                @error('measured_time') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
-                @error('measured_at') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                <x-time-wheel label="Measurement time" :minute-step="1">
+                    <input id="measured_time" name="measured_time" type="time" value="{{ $measuredTime }}" required
+                        aria-describedby="measured-time-errors" @if ($errors->has('measured_time') || $errors->has('measured_at')) aria-invalid="true" @endif>
+                </x-time-wheel>
+                <div id="measured-time-errors">
+                    @error('measured_time') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                    @error('measured_at') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                </div>
             </div>
 
             @if ($isGlucose || $isActivityContext)

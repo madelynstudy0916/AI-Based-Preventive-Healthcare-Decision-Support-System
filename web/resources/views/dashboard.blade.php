@@ -80,7 +80,7 @@
                     <time datetime="{{ $assessmentDate->format('c') }}">{{ \App\Support\DisplayTime::format($assessmentDate, 'j M Y, g:i a') }} MYT</time>
                 </p>
                 <h3 class="dashboard-summary-heading">Assessment summary</h3>
-                <x-dashboard-assessment-summary :result="$latestAssessment" class="dashboard-summary" />
+                <x-dashboard-assessment-summary :result="$latestAssessment" class="dashboard-summary" data-guide-target="dashboard-assessment" />
                 <div class="dashboard-inputs-heading">
                     <h3>Measurements from your latest assessment</h3>
                     <p>Saved with this assessment on {{ \App\Support\DisplayTime::format($assessmentDate, 'j M Y') }}.</p>
@@ -97,7 +97,7 @@
                     <a class="text-action dashboard-detail-link" href="{{ route('prediction.show', $latestAssessment->id) }}">View assessment and explanation <x-icon name="arrow" size="18" /></a>
                 @endif
             @else
-                <div class="dashboard-empty-assessment">
+                <div class="dashboard-empty-assessment" data-guide-target="dashboard-assessment" data-guide-state="empty">
                     <span class="icon-tile tone-blue"><x-icon name="records" size="24" /></span>
                     <h3>No saved assessments yet</h3>
                     <p>Start an assessment using the button above. Your summary and recorded inputs will appear here.</p>
@@ -105,7 +105,7 @@
             @endif
         </section>
 
-        <aside class="dashboard-panel dashboard-quick-actions" aria-labelledby="quick-actions-heading">
+        <aside class="dashboard-panel dashboard-quick-actions" aria-labelledby="quick-actions-heading" data-guide-target="dashboard-quick-actions">
             <p class="eyebrow">Keep everything together</p>
             <h2 id="quick-actions-heading">Quick actions</h2>
             <p>Find the details you need, whenever you need them.</p>

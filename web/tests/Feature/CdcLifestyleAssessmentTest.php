@@ -108,7 +108,12 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->assertDatabaseHas('in_app_notifications', ['prediction_result_id' => $saved->id, 'type' => 'assessment_completed']);
         $response = $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('CDC Detailed Lifestyle Random Forest')
             ->assertSee('Not a clinical probability')->assertSee('cannot rule out diabetes')->assertSee('90.00 moderate-equivalent min/week')
-            ->assertSee('1.64 times/day')->assertDontSee('Strongest upward contributions');
+            ->assertSee('1.64 times/day')->assertDontSee('Strongest upward contributions')
+            ->assertSee('data-guide-page="results"', false)
+            ->assertSee('data-guide-target="assessment-result-summary"', false)
+            ->assertSee('data-guide-target="assessment-explanation"', false)
+            ->assertSee('data-guide-target="assessment-recommendations"', false)
+            ->assertSee('data-guide-topic-url="'.route('prediction.show', $saved->id).'"', false);
         $this->preview('result', $response->getContent());
         $this->get(route('dashboard'))->assertOk()->assertSee('Latest health assessment')->assertDontSee('CDC Detailed Lifestyle Random Forest')->assertSee('Fruit frequency (including pure juice)')->assertSee('1.64')
             ->assertViewHas('latestCdcAssessment', fn ($item) => $item->id === $saved->id)

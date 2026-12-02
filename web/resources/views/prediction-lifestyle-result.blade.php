@@ -7,7 +7,7 @@
     <x-page-header eyebrow="Assessments / Saved result" title="Your diabetes assessment" description="Saved {{ \App\Support\DisplayTime::format($prediction->assessment_date) }} MYT · Based on the answers saved with this assessment." />
 @if ($latest && $latest->id !== $prediction->id)<p class="lifestyle-latest-link"><a class="button-secondary" href="{{ route('prediction.show', $latest->id) }}">View latest assessment</a></p>@endif
 
-    <section class="lifestyle-outcome {{ $resultData['class'] === 1 ? 'is-class-one' : '' }}" aria-labelledby="result-outcome-heading">
+    <section class="lifestyle-outcome {{ $resultData['class'] === 1 ? 'is-class-one' : '' }}" aria-labelledby="result-outcome-heading" data-guide-target="assessment-result-summary">
         <div><p class="eyebrow">Model prediction</p>
             @if ($resultData['class'] === null)<h2 id="result-outcome-heading">Assessment unavailable</h2><p>We could not display a valid prediction. Please review the assessment or try again.</p>
             @elseif ($resultData['class'] === 1)<h2 id="result-outcome-heading">Diabetes predicted</h2><p>Your answers match patterns in survey reports of diabetes. This does not confirm that you have diabetes.</p>
@@ -67,7 +67,7 @@
                 <p>Explore recommendations based on this assessment or browse health education resources.</p>
             </header>
             <div class="lifestyle-next-actions" aria-label="Personalised recommendations and health education">
-                <a class="lifestyle-next-action lifestyle-next-action--primary" href="{{ route('recommendations.index', ['prediction_result' => $prediction->id]) }}"><x-icon name="heart-handshake" size="20" /><span>View Personalised Recommendations</span></a>
+                <a class="lifestyle-next-action lifestyle-next-action--primary" href="{{ route('recommendations.index', ['prediction_result' => $prediction->id]) }}" data-guide-target="assessment-recommendations"><x-icon name="heart-handshake" size="20" /><span>View Personalised Recommendations</span></a>
                 <a class="lifestyle-next-action lifestyle-next-action--secondary" href="{{ route('education.index') }}"><x-icon name="book-open" size="20" /><span>Explore Health Education</span></a>
             </div>
             @if ($resultData['hasMissing'])<a class="lifestyle-next-review-link" href="#original-answers">Review assessment answers</a>@endif
@@ -79,7 +79,7 @@
         </aside>
     </div>
 
-    <section class="lifestyle-interpretation"><h2>Understand this result</h2><p>The model compares your answers with patterns in a US health survey. It does not tell you whether you have diabetes now or will develop it later.</p></section>
+    <section class="lifestyle-interpretation" data-guide-target="assessment-explanation"><h2>Understand this result</h2><p>The model compares your answers with patterns in a US health survey. It does not tell you whether you have diabetes now or will develop it later.</p></section>
     <details class="lifestyle-disclosure" id="original-answers"><summary>Your original answers <span>Review all saved answers</span></summary>
         @if ($summary !== [])<div class="assessment-review-grid">@foreach ($summary as $section)<article><h3>{{ $section['title'] }}</h3><dl class="assessment-answer-list">@foreach ($section['answers'] as $label => $value)<div><dt>{{ $label }}</dt><dd>{{ $value }}</dd></div>@endforeach</dl></article>@endforeach</div>@else<p>Some original answers are unavailable in this saved record.</p>@endif
     </details>

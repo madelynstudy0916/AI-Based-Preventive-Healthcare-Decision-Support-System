@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminArticleCalendarController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\ArticleReadingActivityController;
@@ -301,8 +302,18 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
             Route::post('/', 'store')->name('store');
             Route::get('/{article}/edit', 'edit')->name('edit');
             Route::put('/{article}', 'update')->name('update');
+            Route::delete('/{article}', 'destroy')->whereNumber('article')->name('destroy');
             Route::patch('/{article}/publish', 'publish')->name('publish');
             Route::patch('/{article}/unpublish', 'unpublish')->name('unpublish');
+            Route::patch('/{article}/schedule/cancel', 'cancelSchedule')->name('schedule.cancel');
+        });
+
+    Route::prefix('admin/articles')
+        ->name('admin.articles.')
+        ->controller(AdminArticleCalendarController::class)
+        ->group(function () {
+            Route::get('/calendar', 'index')->middleware('cache.headers:private;no_store;max_age=0')->name('calendar');
+            Route::get('/calendar/events', 'events')->middleware('cache.headers:private;no_store;max_age=0')->name('calendar.events');
         });
 
     Route::get('/admin/article-feedback', [EducationalArticleReviewController::class, 'index'])

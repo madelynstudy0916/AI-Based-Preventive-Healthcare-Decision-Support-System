@@ -19,6 +19,10 @@ export const initializeGlobalSubmissionProtection = (documentRef, {
         if (form.matches('[data-admin-reply-form]')
             && form.querySelector('[data-send-confirmed]')?.value !== '1') return;
 
+        if (form.matches('[data-article-editor]')
+            && event.submitter instanceof HTMLButtonElementClass
+            && event.submitter.matches('[data-schedule]')) return;
+
         if (form.dataset.submitting === 'true') {
             event.preventDefault();
             return;

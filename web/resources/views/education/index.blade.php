@@ -87,13 +87,13 @@
         </section>
 
         <section class="cp-education-library" aria-labelledby="all-articles-heading">
-            <div class="cp-education-section-heading cp-library-heading">
+            <div class="cp-education-section-heading cp-library-heading" data-guide-target="education-library" @if ($articles->isEmpty()) data-guide-state="empty" @endif>
                 <div><p class="cp-education-eyebrow">Browse the library</p><h2 id="all-articles-heading">All Published Articles</h2></div>
                 <p>{{ $articles->total() }} {{ $articles->total() === 1 ? 'article' : 'articles' }} available</p>
             </div>
             @forelse ($articles as $article)
                 @php($categoryLabel = match ($article->category) { 'diet' => 'Nutrition Education', 'activity' => 'Activity Education', default => 'General Education' })
-                <article class="cp-education-article-card">
+                <article class="cp-education-article-card" @if ($loop->first) data-guide-target="education-article" @endif>
                     <div class="cp-education-article-content">
                         <span class="cp-education-category">{{ $categoryLabel }}</span>
                         <h3><a href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">{{ $article->title }}</a></h3>
@@ -107,7 +107,7 @@
                     <a class="cp-education-read-action" href="{{ route($isAdminPreview ? 'admin.education.show' : 'education.show', $article) }}">Read Article <span aria-hidden="true">→</span></a>
                 </article>
             @empty
-                <div class="cp-education-empty"><strong>No published articles yet</strong><p>Published health education articles will appear here.</p></div>
+                <div class="cp-education-empty" data-guide-target="education-article" data-guide-state="empty"><strong>No published articles yet</strong><p>Published health education articles will appear here.</p></div>
             @endforelse
             <div class="cp-education-results-pagination" aria-live="polite">
                 <p class="cp-education-result-count">

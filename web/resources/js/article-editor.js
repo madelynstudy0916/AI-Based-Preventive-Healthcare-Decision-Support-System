@@ -41,6 +41,7 @@ export function errorSection(field) {
     if (/^(title|summary|body|takeaways|practical_example)(\.|$)/.test(field)) return 0;
     if (/^(preference_categories|article_preferences)(\.|$)/.test(field)) return 1;
     if (/^(references|youtube_urls|youtube_titles)(\.|$)/.test(field)) return 2;
+    if (field === 'scheduled_at') return 3;
     return 3;
 }
 
@@ -54,6 +55,16 @@ function setupEditor(form) {
     const all = selector => [...form.querySelectorAll(selector)];
     const sections = all('[data-editor-section]');
     const groups = all('[data-preference-group]');
+    const scheduleDialog = find('[data-schedule-confirmation]');
+    const scheduleDialogMessage = find('[data-schedule-confirmation-message]');
+    const scheduleDialogTitle = find('[data-schedule-confirmation-title-value]');
+    const scheduleDialogDate = find('[data-schedule-confirmation-date]');
+    const scheduleDialogTime = find('[data-schedule-confirmation-time]');
+    const scheduleConfirmButton = find('[data-schedule-confirm-submit]');
+    const scheduleCancelButton = find('[data-schedule-confirm-cancel]');
+    let scheduleConfirmed = false;
+    let pendingScheduleSubmitter = null;
+    let scheduleReturnFocus = null;
     const rowsContainer = find('[data-reference-rows]');
     const rows = () => [...rowsContainer.children];
     const nav = all('[data-go-section]');
@@ -328,6 +339,7 @@ function setupEditor(form) {
         const exactName = key.replace(/\.([^.]+)/g, '[$1]');
         const exact = all('input,textarea').find(input => input.name === exactName || input.name === `${exactName}[]`);
         if (exact && !exact.disabled) return exact;
+        if (key === 'scheduled_at') return find('[name="scheduled_at"]');
         if (key.startsWith('article_preferences.')) return document.getElementById(`category-${key.split('.')[1]}`);
         if (key.startsWith('preference_categories')) return groups[0].querySelector('legend input');
         if (key.startsWith('references.')) return rows()[Number(key.split('.')[1])]?.querySelector('[data-reference-url]') || rows()[0].querySelector('input');
@@ -347,19 +359,100 @@ function setupEditor(form) {
     form.addEventListener('input', changed);
     form.addEventListener('change', changed);
     window.addEventListener('beforeunload', event => { if (dirty && !submitting) { event.preventDefault(); event.returnValue = ''; } });
+    form.addEventListener('submit', event => {
+        if (scheduleConfirmed) {
+            scheduleConfirmed = false;
+            return;
+        }
+
+        const submitter = event.submitter;
+        if (!(submitter instanceof HTMLButtonElement) || !submitter.matches('[data-schedule]')) return;
+
+        event.preventDefault();
+        if (scheduleDialog instanceof HTMLDialogElement && scheduleDialog.open) return;
+
+        pendingScheduleSubmitter = submitter;
+        scheduleReturnFocus = submitter;
+
+        const title = field('title').value.trim() || 'Untitled article';
+        const value = find('[name="scheduled_at"]')?.value || '';
+        const [date, time] = value.split('T');
+        const [year, month, day] = (date || '').split('-').map(Number);
+        const parsedDate = new Date(Date.UTC(year, month - 1, day));
+        const validDate = Number.isInteger(year) && Number.isInteger(month) && Number.isInteger(day)
+            && month >= 1 && month <= 12 && day >= 1 && day <= 31
+            && parsedDate.getUTCDate() === day;
+        const dateLabel = validDate
+            ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+                .format(parsedDate)
+            : 'the selected date';
+        const [hour, minute] = (time || '').split(':').map(Number);
+        const validTime = Number.isInteger(hour) && hour >= 0 && hour <= 23
+            && Number.isInteger(minute) && minute >= 0 && minute <= 59;
+        const timeLabel = validTime
+            ? new Intl.DateTimeFormat('en-MY', { hour: 'numeric', minute: '2-digit', hourCycle: 'h12', timeZone: 'UTC' })
+                .format(new Date(Date.UTC(2020, 0, 1, hour, minute)))
+            : 'the selected time';
+        const action = submitter.textContent.trim();
+        const message = 'Review these details before scheduling the article.';
+
+        if (scheduleDialogMessage) scheduleDialogMessage.textContent = message;
+        if (scheduleDialogTitle) scheduleDialogTitle.textContent = title;
+        if (scheduleDialogDate) scheduleDialogDate.textContent = dateLabel;
+        if (scheduleDialogTime) scheduleDialogTime.textContent = `${timeLabel} MYT (Asia/Kuala_Lumpur)`;
+        if (scheduleConfirmButton) scheduleConfirmButton.textContent = action;
+
+        if (!(scheduleDialog instanceof HTMLDialogElement) || typeof scheduleDialog.showModal !== 'function') {
+            pendingScheduleSubmitter = null;
+            if (window.confirm(`${message} ${title} — ${dateLabel} at ${timeLabel} Malaysia time?`)) {
+                scheduleConfirmed = true;
+                form.requestSubmit(submitter);
+            } else {
+                scheduleReturnFocus?.focus({ preventScroll: true });
+                scheduleReturnFocus = null;
+            }
+            return;
+        }
+
+        scheduleDialog.showModal();
+        scheduleCancelButton?.focus({ preventScroll: true });
+    });
+    scheduleCancelButton?.addEventListener('click', () => scheduleDialog?.close('cancel'));
+    scheduleConfirmButton?.addEventListener('click', () => {
+        if (!(pendingScheduleSubmitter instanceof HTMLButtonElement) || !pendingScheduleSubmitter.isConnected) return;
+        const submitter = pendingScheduleSubmitter;
+        pendingScheduleSubmitter = null;
+        scheduleConfirmed = true;
+        scheduleDialog?.close('confirm');
+        form.requestSubmit(submitter);
+    });
+    scheduleDialog?.addEventListener('close', () => {
+        if (scheduleDialog.returnValue !== 'confirm') {
+            pendingScheduleSubmitter = null;
+            scheduleReturnFocus?.focus({ preventScroll: true });
+        }
+        scheduleReturnFocus = null;
+    });
     form.addEventListener('keydown', event => {
         if (event.key !== 'Enter' || !event.target.matches('input')) return;
         event.preventDefault();
         if (event.target.type !== 'checkbox') form.requestSubmit(find('[data-save-draft]'));
     });
     form.addEventListener('submit', event => {
+        if (event.defaultPrevented) return;
         if (submitting) { event.preventDefault(); return; }
         submitting = true;
-        const publishing = event.submitter?.value === 'publish';
+        const intentValue = event.submitter?.value || 'draft';
+        const publishing = intentValue === 'publish';
+        const scheduling = intentValue === 'schedule';
         // Retain the chosen action before disabling submit controls.
-        const intent = document.createElement('input'); intent.type = 'hidden'; intent.name = 'intent'; intent.value = publishing ? 'publish' : 'draft'; form.append(intent);
+        if (!form.querySelector('input[type="hidden"][name="intent"]')) {
+            const intent = document.createElement('input'); intent.type = 'hidden'; intent.name = 'intent'; intent.value = intentValue; form.append(intent);
+        }
         all('button[type="submit"]').forEach(button => { button.disabled = true; });
-        const status = find('[data-save-status]'); status.hidden = false; status.textContent = publishing ? 'Publishing article…' : 'Saving draft…';
+        const status = find('[data-save-status]');
+        status.hidden = false;
+        status.textContent = scheduling ? 'Saving article schedule…' : publishing ? 'Saving article…' : 'Saving draft…';
         form.setAttribute('aria-busy', 'true');
     });
     window.addEventListener('pageshow', event => {

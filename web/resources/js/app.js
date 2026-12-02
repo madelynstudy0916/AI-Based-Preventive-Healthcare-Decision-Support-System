@@ -1,4 +1,6 @@
 import './navigation';
+import './time-wheel.js';
+import './user-guide';
 import './user-checklist';
 import './admin-article-filters';
 import './assessment';

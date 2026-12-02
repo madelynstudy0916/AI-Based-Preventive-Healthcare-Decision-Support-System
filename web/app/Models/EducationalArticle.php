@@ -5,10 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class EducationalArticle extends Model
 {
+    use SoftDeletes;
+
     public const CATEGORIES = [
         'diet' => 'Diet education',
         'activity' => 'Activity education',
@@ -125,6 +128,7 @@ class EducationalArticle extends Model
     {
         return [
             'published_at' => 'datetime',
+            'scheduled_at' => 'datetime',
             'reviewed_at' => 'date',
             'takeaways' => 'array',
             'article_preferences' => 'array',
@@ -137,6 +141,11 @@ class EducationalArticle extends Model
     public function scopePublished(Builder $query): Builder
     {
         return $query->whereNotNull('published_at');
+    }
+
+    public function scopeScheduled(Builder $query): Builder
+    {
+        return $query->whereNull('published_at')->whereNotNull('scheduled_at');
     }
 
     public function scopeRelatedTo(Builder $query, self $article): Builder
@@ -304,6 +313,11 @@ class EducationalArticle extends Model
     public function isPublished(): bool
     {
         return $this->published_at !== null;
+    }
+
+    public function isScheduled(): bool
+    {
+        return $this->published_at === null && $this->scheduled_at !== null;
     }
 
     public function setTitleAttribute(?string $value): void

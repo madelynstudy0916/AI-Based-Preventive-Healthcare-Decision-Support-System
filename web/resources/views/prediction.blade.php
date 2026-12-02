@@ -17,7 +17,7 @@
     @if (isset($apiError))<x-alert type="error" role="alert">{{ $apiError }}</x-alert>@endif
     <noscript><p>All four sections are shown together without JavaScript. Select Review Answers to validate them before any model request.</p></noscript>
 
-    <form method="POST" action="{{ route('prediction.review') }}" data-cdc-assessment data-start-section="{{ request('section', '') }}" novalidate>
+    <form method="POST" action="{{ route('prediction.review') }}" data-cdc-assessment data-start-section="{{ request('section', '') }}" data-guide-protect-unsaved novalidate>
         @csrf
         <section class="assessment-error-summary" id="assessment-error-summary" data-error-summary role="alert" tabindex="-1" @if (! $errors->any()) hidden @endif>
             <div class="assessment-error-heading">
@@ -42,7 +42,7 @@
             <div class="assessment-layout">
                 <x-card class="assessment-question-card">
                     <p class="eyebrow">Before you begin</p>
-                    <h2 id="assessment-intro-heading" tabindex="-1">A quick check before we start</h2>
+                    <h2 id="assessment-intro-heading" tabindex="-1" data-guide-target="assessment-questionnaire">A quick check before we start</h2>
                     <div id="question-diagnosed" data-question="diagnosed" data-label="Previous diagnosis" tabindex="-1" @class(['assessment-question', 'assessment-question-invalid' => $errors->has('diagnosed')])>
                         <fieldset>
                             <legend>Have you already been diagnosed with diabetes or prediabetes by a healthcare professional? <span class="assessment-required">Required</span></legend>
@@ -71,7 +71,7 @@
                 <div class="assessment-layout">
                     <x-card class="assessment-question-card">
                         <p class="eyebrow">Section {{ $loop->iteration }} of {{ count($sections) }}</p>
-                        <h2 id="heading-{{ $key }}" tabindex="-1">{{ $section['title'] }}</h2>
+                        <h2 id="heading-{{ $key }}" tabindex="-1" data-guide-target="assessment-questionnaire">{{ $section['title'] }}</h2>
                         @foreach ($section['questions'] as $name => $question)
                             <div id="question-{{ $name }}" data-question="{{ $name }}" data-label="{{ $question['label'] }}" data-guidance="{{ $question['help'] }}" tabindex="-1" @class(['assessment-question', 'assessment-question-invalid' => $errors->has($name)])>
                                 @if (isset($question['options']) && count($question['options']) === 2)

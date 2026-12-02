@@ -16,7 +16,11 @@ if (dialog instanceof HTMLDialogElement) {
             delete form.dataset.confirmed;
             return;
         }
-        if (typeof dialog.showModal !== 'function' || dialog.open) return;
+        if (dialog.open || form.dataset.submitting === 'true') {
+            event.preventDefault();
+            return;
+        }
+        if (typeof dialog.showModal !== 'function') return;
 
         event.preventDefault();
         pendingForm = form;
@@ -37,6 +41,17 @@ if (dialog instanceof HTMLDialogElement) {
     });
 
     cancelButton?.addEventListener('click', () => dialog.close('cancel'));
+
+    dialog.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        if (event.shiftKey && document.activeElement === cancelButton) {
+            event.preventDefault();
+            confirmButton?.focus();
+        } else if (!event.shiftKey && document.activeElement === confirmButton) {
+            event.preventDefault();
+            cancelButton?.focus();
+        }
+    });
 
     confirmButton?.addEventListener('click', () => {
         if (!(pendingForm instanceof HTMLFormElement) || !pendingForm.isConnected) return;

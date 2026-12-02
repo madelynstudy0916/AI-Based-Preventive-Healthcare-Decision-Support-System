@@ -182,7 +182,7 @@
                     <p class="rec-prototype-note">CarePulse is a preventive-health research prototype. This guidance is not a diagnosis.</p>
                 </aside>
             @elseif (! $recommendation)
-                <section class="rec-panel rec-feature rec-empty-overview">
+                <section class="rec-panel rec-feature rec-empty-overview" data-guide-target="recommendation-cards" data-guide-state="no-result">
                     <span class="rec-kicker">Getting started</span>
                     <h2>No saved assessment yet</h2>
                     <p>Complete a health assessment first so CarePulse can use your saved result together with your preferences.</p>
@@ -190,7 +190,7 @@
                 </section>
                 <aside class="rec-panel rec-context"><h2>Your assessment</h2><p>Assessment details will appear here when a saved result is available.</p></aside>
             @else
-                <section class="rec-panel rec-feature rec-empty-overview">
+                <section class="rec-panel rec-feature rec-empty-overview" data-guide-target="recommendation-cards" data-guide-state="no-matches">
                     <span class="rec-kicker">A place to begin</span>
                     <h2>No matching guidance is available yet</h2>
                     <p>CarePulse could not find an active rule for this saved result and preference snapshot.</p>
@@ -223,7 +223,7 @@
                                 $categoryKey = is_string($item->category) ? $item->category : '';
                                 $categoryLabel = $categoryLabels[$categoryKey] ?? ($categoryKey !== '' ? \Illuminate\Support\Str::headline($categoryKey) : 'Guidance');
                             @endphp
-                            <article class="rec-card{{ $loop->first ? ' rec-card--feature' : '' }}" @if ($categoryKey !== '') data-category="{{ $categoryKey }}" @endif>
+                            <article class="rec-card{{ $loop->first ? ' rec-card--feature' : '' }}" data-guide-target="recommendation-cards" @if ($categoryKey !== '') data-category="{{ $categoryKey }}" @endif>
                                 <div class="rec-card-topline"><span class="rec-category-icon" aria-hidden="true">✦</span><span class="rec-category-label">{{ $categoryLabel }}</span></div>
                                 <h3>{{ $item->title }}</h3>
                                 <p class="rec-guidance">{{ $item->recommendation_text }}</p>
@@ -260,7 +260,7 @@
                 </aside>
             </div>
         @elseif ($recommendation)
-            <section class="rec-panel rec-empty-recommendations" aria-label="No matching guidance"><h2>No matching guidance is available yet</h2><p>CarePulse could not find an active rule for this saved result and preference snapshot.</p></section>
+            <section class="rec-panel rec-empty-recommendations" aria-label="No matching guidance" data-guide-target="recommendation-cards" data-guide-state="no-matches"><h2>No matching guidance is available yet</h2><p>CarePulse could not find an active rule for this saved result and preference snapshot.</p></section>
         @endif
 
         <section class="rec-education" aria-labelledby="rec-education-heading">

@@ -37,7 +37,7 @@
             <p class="cp-checklist-footnote">Article activity requires 30 active seconds and visiting every section through the final section. This records engagement, not reading comprehension.</p>
         </section>
         <div class="cp-checklist-controls">
-            <button class="cp-checklist-fab" type="button" data-checklist-toggle aria-label="Open your checklist" aria-expanded="false" aria-controls="user-checklist-panel"><span class="cp-checklist-fab-face"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 6 2 2 3-4M11 6h10M3 13l2 2 3-4M11 13h10M3 20l2 2 3-4M11 20h10" /></svg></span></button>
+            <button class="cp-checklist-fab" type="button" data-checklist-toggle data-guide-target="daily-checklist-toggle" aria-label="Open your checklist" aria-expanded="false" aria-controls="user-checklist-panel"><span class="cp-checklist-fab-face"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 6 2 2 3-4M11 6h10M3 13l2 2 3-4M11 13h10M3 20l2 2 3-4M11 20h10" /></svg></span></button>
             <button class="cp-checklist-fab" type="button" data-checklist-top aria-label="Back to top"><span class="cp-checklist-fab-face"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7" /></svg></span></button>
         </div>
         <script type="application/json" data-checklist-initial>{!! \Illuminate\Support\Js::encode($checklistState) !!}</script>

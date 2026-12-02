@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ArticleFeedbackReplyDelivery;
 use App\Models\EducationalArticle;
+use App\Models\InAppNotification;
+use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Services\ArticleEditor;
+use App\Services\ArticlePublicationService;
 use App\Services\YouTubeVideoMetadata;
 use App\Support\DisplayTime;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -13,9 +17,11 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -103,10 +109,25 @@ class EducationalArticleController extends Controller
     public function manage(Request $request): View
     {
         $filters = $this->validatedListingFilters($request);
+        $queryFilters = $this->queryFilters($filters);
+
+        return view('admin.articles.index', [
+            'articles' => $this->filteredArticles($filters)->orderByDesc('created_at')->orderByDesc('id')->paginate(10)->appends($queryFilters),
+            'filters' => $filters,
+            'listingQuery' => $queryFilters,
+            'preferenceGroups' => EducationalArticle::preferenceGroups(),
+        ]);
+    }
+
+    private function filteredArticles(array $filters): Builder
+    {
         $articles = EducationalArticle::query()
             ->when($filters['search'] !== '', fn (Builder $query) => $query->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($filters['search']).'%']))
-            ->when($filters['status'] === 'draft', fn (Builder $query) => $query->whereNull('published_at'))
+            ->when($filters['status'] === 'draft', fn (Builder $query) => $query->whereNull('published_at')->whereNull('scheduled_at'))
             ->when($filters['status'] === 'published', fn (Builder $query) => $query->whereNotNull('published_at'));
+        if ($filters['status'] === 'scheduled') {
+            $articles->scheduled();
+        }
 
         if ($filters['category'] !== '') {
             $this->filterByPreferenceGroup($articles, $filters['category'], $filters['preference'] ?: null);
@@ -116,6 +137,8 @@ class EducationalArticleController extends Controller
             $column = $filters['date_basis'];
             if ($column === 'published_at') {
                 $articles->whereNotNull('published_at');
+            } elseif ($column === 'scheduled_at') {
+                $articles->whereNull('published_at')->whereNotNull('scheduled_at');
             }
             if ($filters['from'] !== '') {
                 $articles->where($column, '>=', DisplayTime::localDayStartUtc($filters['from']));
@@ -125,14 +148,7 @@ class EducationalArticleController extends Controller
             }
         }
 
-        $queryFilters = $this->queryFilters($filters);
-
-        return view('admin.articles.index', [
-            'articles' => $articles->orderByDesc('created_at')->orderByDesc('id')->paginate(10)->appends($queryFilters),
-            'filters' => $filters,
-            'listingQuery' => $queryFilters,
-            'preferenceGroups' => EducationalArticle::preferenceGroups(),
-        ]);
+        return $articles;
     }
 
     public function create(): View
@@ -172,7 +188,8 @@ class EducationalArticleController extends Controller
     private function save(Request $request, EducationalArticle $article, ArticleEditor $editor, YouTubeVideoMetadata $videoMetadata): RedirectResponse
     {
         $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
-        $publishing = $request->input('intent') === 'publish';
+        $intent = $request->input('intent', 'draft');
+        $publishing = in_array($intent, ['publish', 'schedule'], true);
         $input = $request->all();
         $videoValidator = Validator::make($input, [
             'youtube_urls' => ['nullable', 'array', 'list', 'max:3'],
@@ -191,8 +208,63 @@ class EducationalArticleController extends Controller
             $data = $editor->validate($input, $publishing, $article->exists ? $article : null);
         }
 
+        $scheduledAt = null;
+        if ($intent === 'schedule') {
+            $scheduleValidator = Validator::make($input, [
+                'scheduled_at' => ['required', 'date_format:Y-m-d\TH:i'],
+            ], [
+                'scheduled_at.required' => 'Choose a Malaysia-time date and time for publication.',
+                'scheduled_at.date_format' => 'Enter a valid publication date and time.',
+            ]);
+            $scheduleValidator->after(function ($validator) use ($input): void {
+                if (! is_string($input['scheduled_at'] ?? null) || $validator->errors()->has('scheduled_at')) {
+                    return;
+                }
+
+                try {
+                    if (DisplayTime::localToUtc($input['scheduled_at']) <= now()) {
+                        $validator->errors()->add('scheduled_at', 'Choose a publication time in the future.');
+                    }
+                } catch (\InvalidArgumentException) {
+                    $validator->errors()->add('scheduled_at', 'Enter a valid publication date and time.');
+                }
+            });
+            $scheduleInput = $scheduleValidator->validate();
+            $scheduledAt = DisplayTime::localToUtc($scheduleInput['scheduled_at']);
+        }
+
         try {
-            $article->fill($data)->forceFill(['published_at' => $publishing ? now() : null])->save();
+            [$savedArticle, $wasPublished] = DB::transaction(function () use ($article, $data, $intent, $scheduledAt): array {
+                $record = $article->exists
+                    ? EducationalArticle::query()->whereKey($article->getKey())->lockForUpdate()->firstOrFail()
+                    : new EducationalArticle;
+
+                if ($intent === 'schedule' && $record->isPublished()) {
+                    throw ValidationException::withMessages([
+                        'intent' => 'Future revisions cannot be scheduled for an already published article.',
+                    ]);
+                }
+
+                $wasPublished = $record->isPublished();
+                $record->fill($data);
+
+                if ($intent === 'schedule') {
+                    $record->forceFill(['published_at' => null, 'scheduled_at' => $scheduledAt]);
+                } elseif ($intent === 'publish') {
+                    $record->forceFill([
+                        'published_at' => $wasPublished ? $record->getOriginal('published_at') : now(),
+                        'scheduled_at' => $record->scheduled_at,
+                    ]);
+                } else {
+                    $record->forceFill(['published_at' => null, 'scheduled_at' => null]);
+                }
+
+                $record->save();
+
+                return [$record, $wasPublished];
+            });
+        } catch (ValidationException $exception) {
+            return back()->withInput()->withErrors($exception->errors());
         } catch (QueryException $exception) {
             report($exception);
 
@@ -201,40 +273,118 @@ class EducationalArticleController extends Controller
             ]);
         }
 
-        return $publishing
-            ? redirect()->route('admin.articles.index', $listingQuery)->with('status', 'Article published.')
-            : redirect()->route('admin.articles.edit', ['article' => $article, ...$listingQuery])->with('status', 'Draft saved. Choose Publish only when the article is ready.');
-    }
-
-    public function publish(Request $request, EducationalArticle $article, ArticleEditor $editor, YouTubeVideoMetadata $videoMetadata): RedirectResponse
-    {
-        $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
-        // The index action publishes saved content; the editor submits current inputs via store/update.
-        $editor->rejectImages($request->all());
-        $data = [
-            ...$article->only(['title', 'summary', 'body', 'takeaways', 'practical_example', 'youtube_urls', 'youtube_titles']),
-            'preference_categories' => array_keys($article->article_preferences ?? []),
-            'article_preferences' => $article->article_preferences ?? [],
-            'references' => $article->referenceEntries(),
-        ];
-        $data['youtube_titles'] = $videoMetadata->resolveTitles($data['youtube_urls'] ?? [], $data['youtube_titles'] ?? []);
-        $validator = $editor->validator($data, true, $article);
-        if ($validator->fails()) {
-            return redirect()->route('admin.articles.edit', ['article' => $article, ...$listingQuery])->withErrors($validator);
+        if ($intent === 'schedule') {
+            return redirect()->route('admin.articles.edit', ['article' => $savedArticle, ...$listingQuery])
+                ->with('status', 'Article scheduled for '.DisplayTime::format($scheduledAt, 'j M Y, g:i A').' MYT.');
         }
 
-        $article->forceFill(['published_at' => now()])->save();
+        if ($intent === 'publish') {
+            return redirect()->route('admin.articles.index', $listingQuery)
+                ->with('status', $wasPublished
+                    ? 'Article updates saved. Its original publication time is unchanged.'
+                    : 'Article published.');
+        }
 
-        return redirect()->route('admin.articles.index', $listingQuery)->with('status', 'Article published.');
+        return redirect()->route('admin.articles.edit', ['article' => $savedArticle, ...$listingQuery])
+            ->with('status', 'Draft saved. Choose Publish only when the article is ready.');
+    }
+
+    public function publish(Request $request, EducationalArticle $article, ArticleEditor $editor, YouTubeVideoMetadata $videoMetadata, ArticlePublicationService $publication): RedirectResponse
+    {
+        $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
+        $editor->rejectImages($request->all());
+        $titles = $videoMetadata->resolveTitles($article->youtube_urls ?? [], $article->youtube_titles ?? []);
+
+        try {
+            $published = $publication->publishNow((int) $article->getKey(), now(), $titles);
+        } catch (ValidationException $exception) {
+            return redirect()->route('admin.articles.edit', ['article' => $article, ...$listingQuery])->withErrors($exception->errors());
+        }
+
+        return redirect()->route('admin.articles.index', $listingQuery)
+            ->with('status', $published ? 'Article published.' : 'Article is already published.');
     }
 
     public function unpublish(Request $request, EducationalArticle $article, ArticleEditor $editor): RedirectResponse
     {
         $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
         $editor->rejectImages($request->all());
-        $article->forceFill(['published_at' => null])->save();
+        DB::transaction(function () use ($article): void {
+            $record = EducationalArticle::query()->whereKey($article->getKey())->lockForUpdate()->firstOrFail();
+            $record->forceFill(['published_at' => null, 'scheduled_at' => null])->save();
+        });
 
         return redirect()->route('admin.articles.index', $listingQuery)->with('status', 'Article unpublished and hidden from readers.');
+    }
+
+    public function cancelSchedule(Request $request, EducationalArticle $article, ArticleEditor $editor): RedirectResponse
+    {
+        $listingQuery = $this->queryFilters($this->validatedListingFilters($request));
+        $editor->rejectImages($request->all());
+        $cancelled = DB::transaction(function () use ($article): bool {
+            $record = EducationalArticle::query()->whereKey($article->getKey())->lockForUpdate()->firstOrFail();
+            if (! $record->isScheduled()) {
+                return false;
+            }
+
+            $record->forceFill(['scheduled_at' => null])->save();
+
+            return true;
+        });
+
+        return redirect()->route('admin.articles.index', $listingQuery)->with(
+            'status',
+            $cancelled ? 'Schedule cancelled. The article remains unpublished.' : 'This article no longer has a pending schedule.',
+        );
+    }
+
+    public function destroy(Request $request, int $article): RedirectResponse
+    {
+        $filters = $this->validatedListingFilters($request);
+        $pagination = Validator::make($request->query(), ['page' => ['sometimes', 'integer', 'min:1']])->validate();
+        $listingQuery = $this->queryFilters($filters);
+
+        try {
+            $deleted = DB::transaction(function () use ($article): bool {
+                $record = EducationalArticle::withTrashed()->whereKey($article)->lockForUpdate()->firstOrFail();
+                if ($record->trashed()) {
+                    return false;
+                }
+
+                $record->forceFill(['scheduled_at' => null])->save();
+                $record->delete();
+
+                ArticleFeedbackReplyDelivery::query()
+                    ->whereHas('review', fn (Builder $query) => $query->where('educational_article_id', $article))
+                    ->whereIn('email_state', ['pending', 'retryable'])
+                    ->update(['email_state' => 'cancelled', 'next_attempt_at' => null, 'failure_code' => 'article_deleted']);
+
+                $deliveries = NotificationDelivery::query()
+                    ->where('source_type', 'educational_article')->where('source_id', $article);
+                (clone $deliveries)->whereIn('email_state', ['pending', 'retryable'])
+                    ->update(['email_state' => 'cancelled', 'next_attempt_at' => null, 'email_slot_date' => null, 'failure_code' => 'article_deleted']);
+
+                // Keep notification history, with an available destination for existing article links.
+                InAppNotification::query()->where(function (Builder $query) use ($deliveries, $article): void {
+                    $query->whereIn('id', (clone $deliveries)->select('in_app_notification_id'))
+                        ->orWhere('action_url', route('education.show', $article));
+                })->update(['action_url' => route('education.index')]);
+
+                return true;
+            }, attempts: 3);
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return redirect()->route('admin.articles.index', [...$listingQuery, 'page' => $pagination['page'] ?? 1])
+                ->withErrors(['delete' => 'The article could not be deleted. Please try again.']);
+        }
+
+        $page = min((int) ($pagination['page'] ?? 1), max(1, (int) ceil($this->filteredArticles($filters)->count() / 10)));
+
+        return redirect()->route('admin.articles.index', [...$listingQuery, ...($page > 1 ? ['page' => $page] : [])])
+            ->with('status', $deleted
+                ? 'Article deleted. It is no longer available to readers and any scheduled publication has been cancelled.'
+                : 'This article has already been deleted.');
     }
 
     /** @return array<string, mixed> */
@@ -245,8 +395,8 @@ class EducationalArticleController extends Controller
             'search' => ['sometimes', 'nullable', 'string', 'max:120'],
             'category' => ['sometimes', 'nullable', 'string', Rule::in(array_keys($groups))],
             'preference' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'status' => ['sometimes', 'string', Rule::in(['all', 'draft', 'published'])],
-            'date_basis' => ['sometimes', 'string', Rule::in(['created_at', 'updated_at', 'published_at'])],
+            'status' => ['sometimes', 'string', Rule::in(['all', 'draft', 'published', 'scheduled'])],
+            'date_basis' => ['sometimes', 'string', Rule::in(['created_at', 'updated_at', 'published_at', 'scheduled_at'])],
             'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ]);

@@ -14,12 +14,20 @@
             <div class="eyebrow">Administrator tools</div>
             <h1>Education articles</h1>
             <p class="muted">Keep content general and educational; do not include diagnoses or personal treatment advice.</p>
+            <nav class="article-view-switch" aria-label="Article management view">
+                <a href="{{ route('admin.articles.index') }}" aria-current="page">List</a>
+                <a href="{{ route('admin.articles.calendar') }}">Calendar</a>
+            </nav>
         </div>
         <a class="button" href="{{ route('admin.articles.create') }}">Create article</a>
     </header>
 
     @if (session('status'))
         <div class="flash" role="status">{{ session('status') }}</div>
+    @endif
+
+    @if ($errors->has('delete'))
+        <div class="alert-error" role="alert">{{ $errors->first('delete') }}</div>
     @endif
 
     @php($activeDateFilters = $filters['from'] !== '' || $filters['to'] !== '')
@@ -58,6 +66,7 @@
                     <option value="all" @selected($filters['status'] === 'all')>All statuses</option>
                     <option value="draft" @selected($filters['status'] === 'draft')>Draft</option>
                     <option value="published" @selected($filters['status'] === 'published')>Published</option>
+                    <option value="scheduled" @selected($filters['status'] === 'scheduled')>Scheduled</option>
                 </select>
             </div>
         </div>
@@ -74,6 +83,7 @@
                         <option value="created_at" @selected($filters['date_basis'] === 'created_at')>Created date (can find drafts)</option>
                         <option value="updated_at" @selected($filters['date_basis'] === 'updated_at')>Last updated date (can find drafts)</option>
                         <option value="published_at" @selected($filters['date_basis'] === 'published_at')>Published date (published only)</option>
+                        <option value="scheduled_at" @selected($filters['date_basis'] === 'scheduled_at')>Scheduled date (pending schedules)</option>
                     </select>
                 </div>
                 <div class="filter-field">
@@ -85,7 +95,7 @@
                     <input id="article-date-to" name="to" type="date" value="{{ $filters['to'] }}">
                 </div>
             </div>
-            <p class="filter-note">Created and updated date filters can match drafts. Published-date filters require a publication timestamp. There is no separate draft-save date.</p>
+            <p class="filter-note">Created and updated date filters can match drafts. Published-date filters use the actual publication time; scheduled-date filters match pending schedules.</p>
         </details>
 
         @if ($errors->has('preference'))<p class="filter-error" role="alert">{{ $errors->first('preference') }}</p>@endif
@@ -115,7 +125,8 @@
             <div class="article-card-content">
                 <div class="article-card-heading">
                     <h2>{{ $article->title ?: 'Untitled article' }}</h2>
-                    <span class="publication-badge {{ $article->isPublished() ? 'is-published' : 'is-draft' }}">{{ $article->isPublished() ? 'Published' : 'Draft' }}</span>
+                    @php($publicationStatus = $article->isPublished() ? 'published' : ($article->isScheduled() ? 'scheduled' : 'draft'))
+                    <span class="publication-badge is-{{ $publicationStatus }}">{{ ucfirst($publicationStatus) }}</span>
                 </div>
                 <div class="article-classifications" aria-label="Article categories and preferences">
                     @foreach ($unmappedMainCategories as $category)
@@ -136,6 +147,7 @@
                     @if ($article->created_at)<span><strong>Created</strong> <time datetime="{{ $article->created_at->toIso8601String() }}">{{ \App\Support\DisplayTime::format($article->created_at, 'j M Y, g:i A') }} MYT</time></span>@endif
                     @if ($article->updated_at)<span><strong>Last updated</strong> <time datetime="{{ $article->updated_at->toIso8601String() }}">{{ \App\Support\DisplayTime::format($article->updated_at, 'j M Y, g:i A') }} MYT</time></span>@endif
                     @if ($article->published_at)<span><strong>Published</strong> <time datetime="{{ $article->published_at->toIso8601String() }}">{{ \App\Support\DisplayTime::format($article->published_at, 'j M Y, g:i A') }} MYT</time></span>@endif
+                    @if ($article->isScheduled() && $article->scheduled_at)<span><strong>Scheduled</strong> <time datetime="{{ $article->scheduled_at->toIso8601String() }}">{{ \App\Support\DisplayTime::format($article->scheduled_at, 'j M Y, g:i A') }} MYT</time></span>@endif
                 </div>
             </div>
             <div class="actions article-actions">
@@ -146,13 +158,32 @@
                         @method('PATCH')
                         <button class="danger article-unpublish-action" type="submit">Unpublish</button>
                     </form>
+                @elseif ($article->isScheduled())
+                    <form method="POST" action="{{ route('admin.articles.publish', ['article' => $article, ...$listingQuery]) }}">
+                        @csrf
+                        @method('PATCH')
+                        <button class="article-publish-action" type="submit">Publish now</button>
+                    </form>
+                    <form method="POST" action="{{ route('admin.articles.schedule.cancel', ['article' => $article, ...$listingQuery]) }}" data-confirm-action data-confirm-title="Cancel this schedule?" data-confirm-message="This article will remain unpublished and return to Draft." data-confirm-label="Cancel schedule">
+                        @csrf
+                        @method('PATCH')
+                        <button class="secondary article-cancel-schedule-action" type="submit">Cancel schedule</button>
+                    </form>
                 @else
                     <form method="POST" action="{{ route('admin.articles.publish', ['article' => $article, ...$listingQuery]) }}">
                         @csrf
                         @method('PATCH')
-                        <button class="article-publish-action" type="submit">Publish</button>
+                        <button class="article-publish-action" type="submit">Publish now</button>
                     </form>
                 @endif
+                <form method="POST" action="{{ route('admin.articles.destroy', ['article' => $article, ...$listingQuery, 'page' => $articles->currentPage()]) }}"
+                      data-confirm-action data-confirm-danger data-confirm-title="Delete article?"
+                      data-confirm-message="Delete “{{ filled($article->title) ? $article->title : 'Untitled article' }}”? This removes the article from users’ access and cancels any scheduled publication. Ratings, feedback and historical records will be preserved."
+                      data-confirm-label="Delete article">
+                    @csrf
+                    @method('DELETE')
+                    <button class="danger article-delete-action" type="submit" data-loading-label="Deleting…" aria-label="Delete {{ filled($article->title) ? $article->title : 'Untitled article' }}">Delete</button>
+                </form>
             </div>
         </article>
     @empty
@@ -171,6 +202,7 @@
 
     @if ($articles->hasPages())<div class="pagination-wrap">{{ $articles->links('admin.articles.pagination') }}</div>@endif
 </main>
+<x-confirmation-dialog />
 <x-footer />
 </body>
 </html>

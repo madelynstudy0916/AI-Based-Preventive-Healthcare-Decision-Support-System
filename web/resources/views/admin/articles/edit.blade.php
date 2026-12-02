@@ -14,7 +14,15 @@
     @if (session('status'))
         <p class="flash" role="status">{{ session('status') }}</p>
     @endif
-    <p class="ae-note">{{ $article->isPublished() ? 'This article is published. Saving a draft hides it from readers until you publish again.' : 'This article is a draft. Saving changes does not publish it.' }}</p>
+    <p class="ae-note">
+        @if ($article->isPublished())
+            This article is published. Saving published updates keeps it visible and preserves its original publication time. Saving a draft explicitly unpublishes it.
+        @elseif ($article->isScheduled())
+            This article is scheduled for {{ \App\Support\DisplayTime::format($article->scheduled_at, 'j M Y, g:i A') }} MYT. Update the schedule, publish now, or save a draft to cancel it.
+        @else
+            This article is a draft. Saving changes does not publish it.
+        @endif
+    </p>
     @include('admin.articles.form', ['action' => route('admin.articles.update', ['article' => $article, ...$listingQuery]), 'method' => 'PUT'])
 </main>
 <x-footer />

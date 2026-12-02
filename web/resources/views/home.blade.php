@@ -23,7 +23,7 @@
             <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> {{ $localNow->format('l, j F Y') }} · Malaysia time</p>
             <h1 id="home-heading">{{ $greeting }},<br><span class="gradient-text">{{ $user->name }}.</span></h1>
             <p>Your space to check in, find a little clarity and choose your next step. It's good to have you here.</p>
-            <div class="experience-actions">
+            <div class="experience-actions" data-guide-target="home-shortcuts" data-guide-state="{{ $latestRecord ? 'has-records' : 'empty' }}">
                 <a class="button" href="{{ $latestRecord ? route('my-health', ['add' => 1]) . '#add-update' : route('prediction.create') }}"><x-icon name="plus" size="18" /> {{ $latestRecord ? 'Add a health update' : 'Start your first assessment' }}</a>
                 <a class="text-action" href="{{ route('dashboard') }}">Open detailed dashboard <x-icon size="18" /></a>
             </div>

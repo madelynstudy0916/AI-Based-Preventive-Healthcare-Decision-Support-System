@@ -24,7 +24,7 @@
         Dietary restrictions are user-declared preferences or restrictions. They are not treated as confirmed allergies or medical conditions. Exercise ability is self-reported.
     </aside>
 
-    <form class="profile-form panel" method="POST" action="{{ route('profile.preferences.update') }}">
+    <form class="profile-form panel" method="POST" action="{{ route('profile.preferences.update') }}" data-guide-protect-unsaved>
         @csrf
         @method('PUT')
 
@@ -126,7 +126,7 @@
             </div>
         </section>
 
-        <section class="profile-section" aria-labelledby="reminder-preferences-heading">
+        <section class="profile-section" aria-labelledby="reminder-preferences-heading" data-guide-target="reminder-settings">
             <h2 id="reminder-preferences-heading">Reminder Preferences</h2>
             <div class="reminder-option">
                 <input type="hidden" name="health_update_reminders_enabled" value="0">
@@ -164,11 +164,13 @@
 
             <div class="form-field">
                 <label for="daily_activity_reminder_time">Preferred daily reminder time (Malaysia time)</label>
-                <input id="daily_activity_reminder_time" name="daily_activity_reminder_time" type="time" step="60"
-                    value="{{ old('daily_activity_reminder_time', $user->daily_activity_reminder_time) }}"
-                    aria-describedby="daily_activity_reminder_time-help{{ $errors->has('daily_activity_reminder_time') ? ' daily_activity_reminder_time-error' : '' }}"
-                    @if ($errors->has('daily_activity_reminder_time')) aria-invalid="true" @endif>
-                <span class="field-help" id="daily_activity_reminder_time-help">Choose a time when enabling daily reminders. Use 24-hour time, such as 08:30 or 18:45.</span>
+                <x-time-wheel label="Notification time" :minute-step="5">
+                    <input id="daily_activity_reminder_time" name="daily_activity_reminder_time" type="time" step="60"
+                        value="{{ old('daily_activity_reminder_time', $user->daily_activity_reminder_time) }}"
+                        aria-describedby="daily_activity_reminder_time-help{{ $errors->has('daily_activity_reminder_time') ? ' daily_activity_reminder_time-error' : '' }}"
+                        @if ($errors->has('daily_activity_reminder_time')) aria-invalid="true" @endif>
+                </x-time-wheel>
+                <span class="field-help" id="daily_activity_reminder_time-help">Choose a time when enabling daily reminders. Times use Malaysia time.</span>
                 @error('daily_activity_reminder_time') <p class="field-error" id="daily_activity_reminder_time-error" role="alert">{{ $message }}</p> @enderror
             </div>
 

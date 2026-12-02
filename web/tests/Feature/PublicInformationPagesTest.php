@@ -12,8 +12,21 @@ class PublicInformationPagesTest extends TestCase
             ->assertOk()
             ->assertSee('How Our AI Works')
             ->assertSee('data-reveal', false)
-            ->assertSee('Final dataset details will be shown here once the selected assessment model is finalised and verified.')
-            ->assertSee('Final held-out evaluation results will be displayed after the selected model is finalised and verified.')
+            ->assertSee('Random Forest')
+            ->assertSee('CDC Behavioral Risk Factor Surveillance System (BRFSS), 2015')
+            ->assertSee('441,456')
+            ->assertSee('295,016')
+            ->assertSee('21,655 respondents')
+            ->assertSee('61.6%')
+            ->assertSee('85.4%')
+            ->assertSee('not a diagnosis')
+            ->assertSee('rule-based service')
+            ->assertSee('https://www.cdc.gov/brfss/about/index.htm', false)
+            ->assertSee('https://scikit-learn.org/stable/modules/ensemble.html#forest', false)
+            ->assertDontSee('will be shown here')
+            ->assertDontSee('The final input variables will reflect')
+            ->assertDontSee('The selected model and its supporting evidence will be published')
+            ->assertDontSee('pending verification')
             ->assertDontSee('Pima');
 
         $this->get(route('public.privacy'))
@@ -40,13 +53,22 @@ class PublicInformationPagesTest extends TestCase
             ->assertSee('Privacy &amp; My Health Data', false);
     }
 
-    public function test_ai_page_shows_no_unverified_model_metrics_or_metadata(): void
+    public function test_ai_page_describes_the_verified_model_inputs_and_target_classes(): void
     {
         $this->get(route('public.ai'))
             ->assertOk()
-            ->assertSee('The final input variables will reflect the selected validated prototype model configuration.')
-            ->assertDontSee('Accuracy')
-            ->assertDontSee('ROC-AUC:')
-            ->assertDontSee('Logistic Regression');
+            ->assertSee('high blood pressure')
+            ->assertSee('high cholesterol')
+            ->assertSee('Body mass index (BMI)')
+            ->assertSee('Moderate-equivalent minutes of non-work physical activity per week')
+            ->assertSee('Fruit frequency per day')
+            ->assertSee('Vegetable frequency per day')
+            ->assertSee('Class 1')
+            ->assertSee('Class 0')
+            ->assertSee('Diabetes predicted')
+            ->assertSee('Diabetes not predicted')
+            ->assertSee('pregnancy')
+            ->assertDontSee('Logistic Regression')
+            ->assertDontSee('Pima');
     }
 }
