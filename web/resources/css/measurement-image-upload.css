@@ -1,0 +1,165 @@
+/* From Uiverse.io by Yaya12085 - [https://uiverse.io/Yaya12085/yellow-goat-62](https://uiverse.io/Yaya12085/yellow-goat-62)
+MIT License, Copyright (c) Yaya12085 (Yaya Mohamed) */
+.carepulse-measurement-upload {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.carepulse-measurement-upload__dropzone {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: .65rem;
+    min-width: 0;
+    padding: clamp(1.25rem, 5vw, 2rem);
+    border: 2px dashed var(--cp-primary);
+    border-radius: 1rem;
+    background: var(--cp-surface-alt, var(--cp-page));
+    color: var(--cp-text);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+.carepulse-measurement-upload__dropzone:hover {
+    border-color: var(--cp-primary-hover, var(--cp-primary));
+    background: color-mix(in srgb, var(--cp-selected) 45%, var(--cp-surface));
+}
+
+.carepulse-measurement-upload__dropzone:focus-within {
+    outline: 3px solid var(--cp-primary);
+    outline-offset: 3px;
+}
+
+.carepulse-measurement-upload__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.carepulse-measurement-upload__icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    color: var(--cp-primary);
+}
+
+.carepulse-measurement-upload__label {
+    color: var(--cp-text);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.carepulse-measurement-upload__browse {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: .5rem 1rem;
+    border: 1px solid var(--cp-primary);
+    border-radius: .55rem;
+    background: var(--cp-primary);
+    color: var(--cp-on-primary, #fff);
+    font-size: .9rem;
+    font-weight: 650;
+}
+
+.carepulse-measurement-upload__restrictions {
+    margin: 0;
+    color: var(--cp-muted);
+    font-size: .875rem;
+    line-height: 1.5;
+}
+
+.carepulse-measurement-upload__filename-bar {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+    min-height: 3rem;
+    padding: .45rem .55rem .45rem .8rem;
+    border: 1px solid var(--cp-border);
+    border-radius: .65rem;
+    background: var(--cp-surface);
+    color: var(--cp-text);
+}
+
+.carepulse-measurement-upload__filename {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.carepulse-measurement-upload .carepulse-measurement-upload__filename-bar button.carepulse-measurement-upload__remove {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2.75rem;
+    width: 2.75rem !important;
+    height: 2.75rem;
+    min-height: 2.75rem !important;
+    padding: .45rem !important;
+    border: 1px solid var(--cp-border) !important;
+    border-radius: .5rem !important;
+    background: var(--cp-surface) !important;
+    color: var(--cp-danger) !important;
+    cursor: pointer;
+}
+
+.carepulse-measurement-upload .carepulse-measurement-upload__filename-bar button.carepulse-measurement-upload__remove:hover:not(:disabled) {
+    background: var(--cp-danger-bg, var(--cp-surface-alt)) !important;
+}
+
+.carepulse-measurement-upload .carepulse-measurement-upload__filename-bar button.carepulse-measurement-upload__remove:disabled {
+    color: var(--cp-muted) !important;
+    cursor: not-allowed;
+    opacity: .65;
+}
+
+.carepulse-measurement-upload__remove svg {
+    width: 1.2rem;
+    height: 1.2rem;
+}
+
+.carepulse-measurement-upload__preview {
+    display: block;
+    max-width: 100%;
+    max-height: 18rem;
+    justify-self: start;
+    border: 1px solid var(--cp-border);
+    border-radius: .65rem;
+    object-fit: contain;
+}
+
+.carepulse-measurement-upload__preview[hidden] {
+    display: none;
+}
+
+.carepulse-measurement-upload__status {
+    margin: 0;
+    color: var(--cp-muted);
+    font-size: .9rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.carepulse-measurement-upload__status[data-state="error"] {
+    color: var(--cp-danger);
+    font-weight: 650;
+}
+
+.carepulse-measurement-upload :focus-visible {
+    outline: 3px solid var(--cp-primary);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .carepulse-measurement-upload__dropzone {
+        transition: none;
+    }
+}

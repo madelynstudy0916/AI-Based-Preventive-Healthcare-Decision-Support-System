@@ -19,6 +19,7 @@ import { initializeGlobalSubmissionProtection } from './form-submission-protecti
 import { initializeConditionalLoadingOverlay } from './conditional-loading-overlay.js';
 import './measurement-guidance';
 import './blood-pressure-ocr';
+import './blood-pressure-validation';
 import './oximeter-ocr';
 import { initializePasswordPolicies } from './password-validation';
 

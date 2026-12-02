@@ -4,6 +4,8 @@
 @import './dashboard.css';
 @import './my-health.css';
 @import './measurement-guidance.css';
+@import './measurement-image-upload.css';
+@import './blood-pressure-guidance.css';
 @import './user-checklist.css';
 @import './user-guide.css';
 
@@ -800,8 +802,37 @@ html[data-theme="dark"] .recommendation-methodology .methodology-cta { color: va
 .admin-edit-page .admin-management-actions { gap: .75rem; margin-top: .25rem; padding-top: 1.25rem; border-top: 1px solid var(--cp-border); }
 .admin-edit-page .admin-management-actions button { min-width: 8rem; }
 .admin-edit-page .experience-footer { width: min(calc(100% - 2rem), 72rem); margin-top: auto; }
-.cp-dialog.cp-confirmation-dialog { position: fixed; inset: 0; width: min(35rem, calc(100% - 2rem)); margin: auto; }
-.confirmation-dialog-content { width: 100%; overflow-wrap: anywhere; }
+.cp-dialog.cp-confirmation-dialog {
+    position: fixed;
+    inset: 0;
+    place-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    overflow: auto;
+    border: 0;
+    border-radius: 0;
+    padding: 1rem;
+    background: transparent;
+    box-shadow: none;
+}
+.cp-dialog.cp-confirmation-dialog[open] { display: grid; animation: none; }
+.cp-confirmation-dialog::backdrop { background: rgb(32 48 46 / 55%); }
+.confirmation-dialog-content {
+    box-sizing: border-box;
+    width: min(35rem, 100%);
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    border: 1px solid var(--cp-border);
+    border-radius: var(--cp-radius-card);
+    padding: clamp(1.25rem, 4vw, 2rem);
+    background: var(--cp-surface);
+    box-shadow: 0 1rem 3rem rgb(32 48 46 / 25%);
+    overflow-wrap: anywhere;
+}
 .confirmation-dialog-content h2 { margin: 0; color: var(--cp-text); font-size: 1.25rem; }
 .confirmation-dialog-content > p { margin: var(--cp-space-3) 0 0; color: var(--cp-muted); line-height: 1.6; }
 .confirmation-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cp-space-3); margin-top: var(--cp-space-8); }
@@ -819,6 +850,8 @@ html[data-theme="dark"] .recommendation-methodology .methodology-cta { color: va
     .admin-management-header > .button { width: 100%; text-align: center; }
     .confirmation-dialog-actions { flex-direction: column-reverse; }
     .confirmation-dialog-actions button { width: 100%; }
+    .cp-dialog.cp-confirmation-dialog { padding: .75rem; }
+    .confirmation-dialog-content { max-height: calc(100dvh - 1.5rem); }
 }
 
 @theme {

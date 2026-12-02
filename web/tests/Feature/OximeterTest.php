@@ -23,6 +23,7 @@ class OximeterTest extends TestCase
             $response = $this->get(route('my-health', ['type' => $type, 'add' => 1]))->assertOk();
             if ($type === 'heart_rate') {
                 $response->assertSee('data-oximeter-file', false)->assertSee('id="oxygen_saturation"', false)
+                    ->assertSee('No image selected')->assertSee('Upload heart-rate image')
                     ->assertDontSee('name="oxygen_saturation"', false)
                     ->assertDontSee('save_oxygen_saturation', false);
             } else {

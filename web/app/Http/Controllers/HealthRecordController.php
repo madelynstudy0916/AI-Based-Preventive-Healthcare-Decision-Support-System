@@ -116,7 +116,12 @@ class HealthRecordController extends Controller
         // still have those records, so old assessment history remains reachable
         // without keeping a redundant My Health page in normal navigation.
         if (! $user->healthRecords()->exists()) {
-            return redirect()->route('my-health');
+            $redirect = redirect()->route('my-health');
+            if (session('highBloodPressureReading')) {
+                $redirect->with('highBloodPressureReading', true);
+            }
+
+            return $redirect;
         }
 
         $measurementType = $request->validate([

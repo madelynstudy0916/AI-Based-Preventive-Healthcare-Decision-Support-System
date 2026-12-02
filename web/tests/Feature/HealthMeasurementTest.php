@@ -155,6 +155,132 @@ class HealthMeasurementTest extends TestCase
         $this->assertDatabaseCount('health_measurements', 0);
     }
 
+    public function test_blood_pressure_entry_policy_accepts_inclusive_boundaries_and_high_readings(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        foreach ([
+            ['120', '80', false],
+            ['60', '40', false],
+            ['260', '215', true],
+            ['190', '125', true],
+            ['181', '80', true],
+            ['170', '121', true],
+            ['180', '120', false],
+        ] as [$systolic, $diastolic, $veryHigh]) {
+            $this->post(route('health-records.store'), [
+                'measurement_type' => 'blood_pressure',
+                'value_primary' => $systolic,
+                'value_secondary' => $diastolic,
+                'measured_at' => DisplayTime::localInput(now()->subHour()),
+            ])->assertRedirect(route('health-records.index'))
+                ->assertSessionHas('highBloodPressureReading', $veryHigh);
+        }
+
+        $this->assertDatabaseCount('health_measurements', 7);
+        $this->assertDatabaseHas('health_measurements', [
+            'measurement_type' => 'blood_pressure',
+            'value_primary' => '190.0000',
+            'value_secondary' => '125.0000',
+        ]);
+    }
+
+    public function test_blood_pressure_invalid_direct_submissions_are_rejected_with_field_errors(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $base = [
+            'measurement_type' => 'blood_pressure',
+            'measured_at' => DisplayTime::localInput(now()->subHour()),
+        ];
+
+        foreach ([
+            [['value_primary' => '80', 'value_secondary' => '120'], ['value_primary']],
+            [['value_primary' => '120', 'value_secondary' => '120'], ['value_secondary']],
+            [['value_primary' => '500', 'value_secondary' => '499'], ['value_primary', 'value_secondary']],
+            [['value_primary' => '-50', 'value_secondary' => '80'], ['value_primary']],
+            [['value_primary' => '0', 'value_secondary' => '80'], ['value_primary']],
+            [['value_primary' => '59', 'value_secondary' => '40'], ['value_primary']],
+            [['value_primary' => '261', 'value_secondary' => '80'], ['value_primary']],
+            [['value_primary' => '120', 'value_secondary' => '39'], ['value_secondary']],
+            [['value_primary' => '120', 'value_secondary' => '216'], ['value_secondary']],
+            [['value_primary' => '120.001', 'value_secondary' => '80'], ['value_primary']],
+            [['value_primary' => 'not-a-number', 'value_secondary' => '80'], ['value_primary']],
+            [['value_primary' => 'Infinity', 'value_secondary' => '80'], ['value_primary']],
+            [['value_primary' => '120'], ['value_secondary']],
+            [['value_secondary' => '80'], ['value_primary']],
+        ] as [$readings, $errorFields]) {
+            $this->from(route('health-records.create', ['type' => 'blood_pressure']))
+                ->post(route('health-records.store'), array_merge($base, $readings))
+                ->assertRedirect(route('health-records.create', ['type' => 'blood_pressure']))
+                ->assertSessionHasErrors($errorFields);
+        }
+
+        $this->assertDatabaseCount('health_measurements', 0);
+    }
+
+    public function test_blood_pressure_updates_are_validated_without_rewriting_historical_values(): void
+    {
+        $user = User::factory()->create();
+        $measurement = $user->healthMeasurements()->create($this->attributes(
+            'blood_pressure',
+            80,
+            ['value_secondary' => 120],
+        ));
+        $this->actingAs($user);
+
+        $this->put(route('health-measurements.update', $measurement), [
+            'measurement_type' => 'blood_pressure',
+            'value_primary' => '80',
+            'value_secondary' => '120',
+            'measured_at' => DisplayTime::localInput($measurement->measured_at),
+        ])->assertSessionHasErrors('value_primary');
+
+        $this->assertDatabaseHas('health_measurements', [
+            'id' => $measurement->id,
+            'value_primary' => '80.0000',
+            'value_secondary' => '120.0000',
+        ]);
+
+        $this->put(route('health-measurements.update', $measurement), [
+            'measurement_type' => 'blood_pressure',
+            'value_primary' => '190',
+            'value_secondary' => '125',
+            'measured_at' => DisplayTime::localInput($measurement->measured_at),
+        ])->assertRedirect()
+            ->assertSessionHas('highBloodPressureReading', true);
+
+        $this->assertDatabaseHas('health_measurements', [
+            'id' => $measurement->id,
+            'value_primary' => '190.0000',
+            'value_secondary' => '125.0000',
+        ]);
+    }
+
+    public function test_saved_high_reading_guidance_is_retained_after_redirect(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        $this->post(route('health-records.store'), [
+                'measurement_type' => 'blood_pressure',
+                'value_primary' => '190',
+                'value_secondary' => '125',
+                'measured_at' => DisplayTime::localInput(now()->subHour()),
+            ])
+            ->assertRedirect(route('health-records.index'))
+            ->assertSessionHas('highBloodPressureReading', true);
+
+        $this->get(route('health-records.index'))
+            ->assertRedirect(route('my-health'));
+
+        $this->get(route('my-health'))
+            ->assertOk()
+            ->assertSee('Very high reading guidance')
+            ->assertSee('get emergency medical help now')
+            ->assertSee('Saving this reading does not mean it is safe.');
+    }
+
     public function test_measurement_history_filter_and_legacy_records_are_kept_separate(): void
     {
         $user = User::factory()->create();
