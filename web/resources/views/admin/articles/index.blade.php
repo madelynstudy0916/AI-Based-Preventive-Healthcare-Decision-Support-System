@@ -121,7 +121,7 @@
         @php($metadata = $article->listingPreferenceMetadata())
         @php($mappingCategories = array_column($metadata['mappings'], 'category'))
         @php($unmappedMainCategories = array_values(array_diff($metadata['main_categories'], $mappingCategories)))
-        <article class="article article-card">
+        <article id="article-{{ $article->getKey() }}" class="article article-card" @if (($focusArticleId ?? null) === $article->getKey()) data-calendar-target tabindex="-1" @endif>
             <div class="article-card-content">
                 <div class="article-card-heading">
                     <h2>{{ $article->title ?: 'Untitled article' }}</h2>
@@ -202,6 +202,18 @@
 
     @if ($articles->hasPages())<div class="pagination-wrap">{{ $articles->links('admin.articles.pagination') }}</div>@endif
 </main>
+@if (($focusArticleId ?? null) !== null)
+    <script>
+        (() => {
+            const card = document.querySelector('[data-calendar-target]');
+            if (!card) return;
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+            card.focus({ preventScroll: true });
+            window.setTimeout(() => card.removeAttribute('data-calendar-target'), 4500);
+        })();
+    </script>
+@endif
 <x-confirmation-dialog />
 <x-footer />
 </body>

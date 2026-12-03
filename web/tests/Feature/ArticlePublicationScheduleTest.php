@@ -236,6 +236,68 @@ class ArticlePublicationScheduleTest extends TestCase
         $this->assertNotContains($scheduled->id, array_column($november, 'articleId'));
         $this->assertNotContains($scheduled->id, array_column($publishedOnly, 'articleId'));
         $this->assertNotContains($published->id, array_column($scheduledOnly, 'articleId'));
+        $this->assertSame(route('admin.articles.index', ['focus_article' => $published->id]).'#article-'.$published->id,
+            collect($november)->firstWhere('articleId', $published->id)['manageUrl']);
+        $this->assertSame(route('admin.articles.index', ['focus_article' => $scheduled->id]).'#article-'.$scheduled->id,
+            collect($december)->firstWhere('articleId', $scheduled->id)['manageUrl']);
+    }
+
+    public function test_calendar_article_link_focuses_management_card_even_when_hidden_by_filters_or_pagination(): void
+    {
+        $this->admin();
+        $articles = collect(range(1, 12))->map(fn (int $index) => EducationalArticle::forceCreate([
+            'title' => sprintf('Calendar focus article %02d', $index),
+            'summary' => 'A concise educational summary.',
+            'body' => 'General health education content.',
+            'published_at' => now()->subDays($index),
+        ]));
+        $target = $articles->first();
+
+        $this->get(route('admin.articles.index', [
+            'focus_article' => $target->getKey(),
+            'search' => 'no matching article',
+            'status' => 'scheduled',
+            'page' => 9,
+        ]))
+            ->assertOk()
+            ->assertSee('id="article-'.$target->getKey().'"', false)
+            ->assertSee('data-calendar-target', false)
+            ->assertSee('Calendar focus article 01')
+            ->assertDontSee('Calendar focus article 02');
+
+        $deleted = $articles->last();
+        $deleted->delete();
+        $this->get(route('admin.articles.index', ['focus_article' => $deleted->getKey()]))->assertNotFound();
+    }
+
+    public function test_calendar_returns_all_publication_counts_for_a_day_without_double_counting(): void
+    {
+        $this->admin();
+        foreach ([
+            ['title' => 'Published one', 'published_at' => '2026-12-03 02:00:00'],
+            ['title' => 'Published two', 'published_at' => '2026-12-03 04:00:00'],
+            ['title' => 'Scheduled one', 'scheduled_at' => '2026-12-03 06:00:00'],
+        ] as $timestamps) {
+            EducationalArticle::forceCreate([
+                'title' => $timestamps['title'],
+                'summary' => 'A concise educational summary.',
+                'body' => 'General health education content.',
+                ...array_diff_key($timestamps, ['title' => true]),
+            ]);
+        }
+
+        $events = $this->getJson(route('admin.articles.calendar.events', [
+            'date' => '2026-12-03', 'view' => 'month', 'status' => 'all',
+        ]))->assertOk()->json('events');
+        $this->assertCount(3, $events);
+        $this->assertSame(2, collect($events)->where('status', 'published')->count());
+        $this->assertSame(1, collect($events)->where('status', 'scheduled')->count());
+        $this->assertCount(2, $this->getJson(route('admin.articles.calendar.events', [
+            'date' => '2026-12-03', 'view' => 'month', 'status' => 'published',
+        ]))->assertOk()->json('events'));
+        $this->assertCount(1, $this->getJson(route('admin.articles.calendar.events', [
+            'date' => '2026-12-03', 'view' => 'month', 'status' => 'scheduled',
+        ]))->assertOk()->json('events'));
     }
 
     public function test_publishing_now_and_ordinary_published_edits_preserve_actual_publication_time(): void

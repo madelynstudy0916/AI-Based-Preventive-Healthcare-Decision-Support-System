@@ -3684,3 +3684,5 @@ html.auth-page-shell { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
     .education-article-list *, .education-article-list *::before, .education-article-list *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+.education-article-list .article-card[data-calendar-target] { outline: 3px solid color-mix(in srgb, var(--cp-primary) 60%, white); outline-offset: 4px; box-shadow: 0 0 0 7px color-mix(in srgb, var(--cp-success-bg) 75%, transparent); transition: outline-color .25s ease, box-shadow .25s ease; }

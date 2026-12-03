@@ -108,6 +108,30 @@ class EducationalArticleController extends Controller
 
     public function manage(Request $request): View
     {
+        if ($request->query->has('focus_article')) {
+            $focusId = Validator::make($request->query(), [
+                'focus_article' => ['required', 'integer', 'min:1'],
+            ])->validate()['focus_article'];
+
+            $articles = EducationalArticle::query()
+                ->whereKey($focusId)
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->paginate(10, ['*'], 'page', 1);
+            abort_if($articles->isEmpty(), 404);
+
+            return view('admin.articles.index', [
+                'articles' => $articles,
+                'filters' => [
+                    'search' => '', 'category' => '', 'preference' => '', 'status' => 'all',
+                    'date_basis' => 'updated_at', 'from' => '', 'to' => '',
+                ],
+                'listingQuery' => [],
+                'preferenceGroups' => EducationalArticle::preferenceGroups(),
+                'focusArticleId' => (int) $focusId,
+            ]);
+        }
+
         $filters = $this->validatedListingFilters($request);
         $queryFilters = $this->queryFilters($filters);
 
@@ -116,6 +140,7 @@ class EducationalArticleController extends Controller
             'filters' => $filters,
             'listingQuery' => $queryFilters,
             'preferenceGroups' => EducationalArticle::preferenceGroups(),
+            'focusArticleId' => null,
         ]);
     }
 

@@ -38,6 +38,15 @@ if (root instanceof HTMLElement) {
     const dialogSummary = root.querySelector('[data-event-summary]');
     const dialogListView = root.querySelector('[data-event-list-view]');
     const dialogList = root.querySelector('[data-event-list]');
+    const dailyView = root.querySelector('[data-daily-view]');
+    const dailyCounts = root.querySelector('[data-daily-counts]');
+    const dailyPublishedSection = root.querySelector('[data-daily-published-section]');
+    const dailyScheduledSection = root.querySelector('[data-daily-scheduled-section]');
+    const dailyPublishedCount = root.querySelector('[data-daily-published-count]');
+    const dailyScheduledCount = root.querySelector('[data-daily-scheduled-count]');
+    const dailyPublishedList = root.querySelector('[data-daily-published-list]');
+    const dailyScheduledList = root.querySelector('[data-daily-scheduled-list]');
+    const dailyEmpty = root.querySelector('[data-daily-empty]');
     const dialogDetails = root.querySelector('[data-event-detail-view]');
     const dialogStatus = root.querySelector('[data-event-status]');
     const dialogDate = root.querySelector('[data-event-date]');
@@ -77,6 +86,9 @@ if (root instanceof HTMLElement) {
     let activeRequest = null;
     let hasLoaded = false;
     let renderedView = null;
+    let selectedDate = null;
+    let dailyFilter = 'all';
+    let dialogMode = null;
 
     const dateFromIso = value => {
         const [year, month, day] = value.split('-').map(Number);
@@ -143,8 +155,8 @@ if (root instanceof HTMLElement) {
                     : null;
             if (typeof dialog.showModal === 'function') dialog.showModal();
             else dialog.setAttribute('open', '');
+            dialogClose.focus({ preventScroll: true });
         }
-        dialogClose.focus({ preventScroll: true });
     };
     const showEventDetails = (event, trigger = null) => {
         dialogTitle.textContent = event.title;
@@ -159,9 +171,11 @@ if (root instanceof HTMLElement) {
         dialogListView.hidden = true;
         dialogDetails.hidden = false;
         dialogActions.hidden = false;
-        dialogView.hidden = !event.viewUrl;
-        if (event.viewUrl) dialogView.href = event.viewUrl;
+        dialogView.hidden = !event.manageUrl;
+        if (event.manageUrl) dialogView.href = event.manageUrl;
         dialogEdit.href = event.editUrl;
+        dialogMode = 'detail';
+        dailyView.hidden = true;
         showDialog(trigger);
     };
     const makeEventButton = (event, className = 'apc-event') => {
@@ -202,8 +216,50 @@ if (root instanceof HTMLElement) {
             dialogList.append(item);
         });
         dialogListView.hidden = false;
+        dailyView.hidden = true;
         dialogDetails.hidden = true;
         dialogActions.hidden = true;
+        dialogMode = 'week-list';
+        showDialog(trigger);
+    };
+    const renderDailyEvent = event => {
+        const item = document.createElement('li');
+        item.className = `apc-daily-article is-${event.status}`;
+        const meta = appendText(item, 'div', 'apc-daily-article-meta');
+        appendText(meta, 'span', `apc-event-status is-${event.status}`, eventStatusText(event));
+        const time = appendText(meta, 'time', '', event.time);
+        time.dateTime = event.dateTime;
+        const link = appendText(item, 'a', 'apc-daily-article-link', event.title);
+        link.href = event.manageUrl;
+        link.setAttribute('aria-label', `Manage ${event.title}`);
+        appendText(link, 'span', 'apc-daily-article-arrow', '↗').setAttribute('aria-hidden', 'true');
+        return item;
+    };
+    const showDailyDetails = (date, requestedFilter = status, trigger = null) => {
+        selectedDate = date;
+        dailyFilter = requestedFilter;
+        root.querySelectorAll('.apc-month-day.is-selected, .apc-agenda-day.is-selected').forEach(cell => cell.classList.remove('is-selected'));
+        root.querySelector(`.apc-month-day[data-date="${date}"], .apc-agenda-day[data-date="${date}"]`)?.classList.add('is-selected');
+        const dayEvents = getEventMap().get(date) || [];
+        const published = dayEvents.filter(event => event.status === 'published');
+        const scheduled = dayEvents.filter(event => event.status === 'scheduled');
+        dialogTitle.textContent = formatDate(dateFromIso(date));
+        dialogSummary.textContent = 'Publication activity for this date. Times are shown in Malaysia time (Asia/Kuala_Lumpur).';
+        dailyCounts.replaceChildren();
+        appendText(dailyCounts, 'span', 'is-published', `${published.length} Published`);
+        appendText(dailyCounts, 'span', 'is-scheduled', `${scheduled.length} Scheduled`);
+        dailyPublishedCount.textContent = `(${published.length})`;
+        dailyScheduledCount.textContent = `(${scheduled.length})`;
+        dailyPublishedList.replaceChildren(...published.map(renderDailyEvent));
+        dailyScheduledList.replaceChildren(...scheduled.map(renderDailyEvent));
+        dailyPublishedSection.hidden = requestedFilter === 'scheduled';
+        dailyScheduledSection.hidden = requestedFilter === 'published';
+        dailyEmpty.hidden = dayEvents.length > 0;
+        dialogListView.hidden = true;
+        dailyView.hidden = false;
+        dialogDetails.hidden = true;
+        dialogActions.hidden = true;
+        dialogMode = 'daily';
         showDialog(trigger);
     };
     const renderMonthWeekdays = () => {
@@ -228,63 +284,72 @@ if (root instanceof HTMLElement) {
             if (date.getUTCMonth() !== dateFromIso(anchor).getUTCMonth()) cell.classList.add('is-outside-month');
             if (iso === today) cell.classList.add('is-today');
 
-            const dateTime = document.createElement('time');
-            dateTime.className = 'apc-day-number';
-            dateTime.dateTime = iso;
-            dateTime.setAttribute('aria-label', formatDate(date));
-            dateTime.textContent = String(date.getUTCDate());
-            cell.append(dateTime);
-
-            const list = document.createElement('ul');
-            list.className = 'apc-day-events';
-            cell.append(list);
+            const dateButton = appendText(cell, 'button', 'apc-calendar-date-button', String(date.getUTCDate()));
+            dateButton.type = 'button';
+            dateButton.setAttribute('aria-label', `Show publication details for ${formatDate(date)}`);
+            dateButton.addEventListener('click', () => showDailyDetails(iso, status, dateButton));
+            if (iso === selectedDate) cell.classList.add('is-selected');
             grid.append(cell);
-            dayEntries.push({ cell, date, events: eventMap.get(iso) || [], list });
+            dayEntries.push({ cell, date, events: eventMap.get(iso) || [] });
         });
 
-        dayEntries.forEach(({ cell, date, events: dayEvents, list }) => {
-            const slots = Math.max(1, Math.floor((cell.clientHeight - 31) / 22));
-            const visibleCount = dayEvents.length > slots ? Math.max(0, slots - 1) : dayEvents.length;
-            dayEvents.slice(0, visibleCount).forEach(event => {
-                const item = document.createElement('li');
-                item.append(makeEventButton(event));
-                list.append(item);
+        dayEntries.forEach(({ cell, date, events: dayEvents }) => {
+            const counts = dayEvents.reduce((result, event) => {
+                result[event.status] = (result[event.status] || 0) + 1;
+                return result;
+            }, {});
+            const indicators = appendText(cell, 'div', 'apc-day-counts');
+            ['published', 'scheduled'].forEach(type => {
+                if (!counts[type]) return;
+                const count = appendText(indicators, 'button', `apc-day-count is-${type}`, `${counts[type]} ${type === 'published' ? 'Published' : 'Scheduled'}`);
+                count.type = 'button';
+                count.setAttribute('aria-label', `Show ${counts[type]} ${type} article${counts[type] === 1 ? '' : 's'} for ${formatDate(date)}`);
+                count.addEventListener('click', event => {
+                    event.stopPropagation();
+                    showDailyDetails(isoDate(date), type, count);
+                });
             });
-
-            const hiddenCount = dayEvents.length - visibleCount;
-            if (hiddenCount < 1) return;
-
-            const item = document.createElement('li');
-            const more = document.createElement('button');
-            more.type = 'button';
-            more.className = 'apc-more-events';
-            more.textContent = `+${hiddenCount} more`;
-            more.setAttribute('aria-label', `Show ${hiddenCount} more article${hiddenCount === 1 ? '' : 's'} on ${formatDate(date)}`);
-            more.addEventListener('click', () => showEventList(isoDate(date), dayEvents.slice(visibleCount), more));
-            item.append(more);
-            list.append(item);
         });
     };
     const renderAgenda = dates => {
         agenda.replaceChildren();
         const eventMap = getEventMap();
-        const entries = dates
-            .map(date => ({ date, events: eventMap.get(isoDate(date)) || [] }))
-            .filter(entry => entry.events.length > 0);
+        const entries = dates.map(date => ({ date, events: eventMap.get(isoDate(date)) || [] }))
+            .filter(entry => view === 'month' || entry.events.length > 0);
 
         entries.forEach(({ date, events: dayEvents }) => {
             const item = document.createElement('li');
             item.className = 'apc-agenda-day';
-            const title = appendText(item, 'h3', 'apc-agenda-date', formatDate(date));
-            title.dataset.date = isoDate(date);
-            const list = document.createElement('ul');
-            list.className = 'apc-agenda-events';
-            dayEvents.forEach(event => {
-                const eventItem = document.createElement('li');
-                eventItem.append(makeEventButton(event, 'apc-event apc-agenda-event'));
-                list.append(eventItem);
-            });
-            item.append(list);
+            item.dataset.date = isoDate(date);
+            const dateButton = appendText(item, 'button', 'apc-agenda-date', formatDate(date));
+            dateButton.type = 'button';
+            dateButton.addEventListener('click', () => showDailyDetails(isoDate(date), status, dateButton));
+            if (view === 'month') {
+                const counts = dayEvents.reduce((result, event) => {
+                    result[event.status] = (result[event.status] || 0) + 1;
+                    return result;
+                }, {});
+                const indicators = appendText(item, 'div', 'apc-day-counts apc-agenda-counts');
+                ['published', 'scheduled'].forEach(type => {
+                    if (!counts[type]) return;
+                    const count = appendText(indicators, 'button', `apc-day-count is-${type}`, `${counts[type]} ${type === 'published' ? 'Published' : 'Scheduled'}`);
+                    count.type = 'button';
+                    count.addEventListener('click', event => {
+                        event.stopPropagation();
+                        showDailyDetails(isoDate(date), type, count);
+                    });
+                });
+            } else {
+                const list = document.createElement('ul');
+                list.className = 'apc-agenda-events';
+                dayEvents.forEach(event => {
+                    const eventItem = document.createElement('li');
+                    eventItem.append(makeEventButton(event, 'apc-event apc-agenda-event'));
+                    list.append(eventItem);
+                });
+                item.append(list);
+            }
+            if (isoDate(date) === selectedDate) item.classList.add('is-selected');
             agenda.append(item);
         });
 
@@ -461,6 +526,7 @@ if (root instanceof HTMLElement) {
             events = [...new Map(batches.flat().map(event => [event.key, event])).values()];
             hasLoaded = true;
             render(savedWeekScroll);
+            if (dialog.open && dialogMode === 'daily' && selectedDate) showDailyDetails(selectedDate, dailyFilter);
         } catch (reason) {
             if (request.signal.aborted || activeRequest !== request) return;
             console.error('Article publication calendar could not load events.', reason);
@@ -500,6 +566,7 @@ if (root instanceof HTMLElement) {
     }));
     statusButtons.forEach(button => button.addEventListener('click', () => {
         status = button.dataset.calendarStatus;
+        if (dialog.open && dialogMode === 'daily') dailyFilter = status;
         statusButtons.forEach(option => {
             const selected = option === button;
             option.setAttribute('aria-pressed', String(selected));
@@ -507,11 +574,16 @@ if (root instanceof HTMLElement) {
         });
         loadEvents();
     }));
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+    });
     dialogClose.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => {
         dialogListView.hidden = true;
+        dailyView.hidden = true;
         dialogDetails.hidden = false;
         dialogActions.hidden = false;
+        dialogMode = null;
         if (focusReturn instanceof HTMLElement && focusReturn.isConnected) focusReturn.focus({ preventScroll: true });
         else heading.focus({ preventScroll: true });
         focusReturn = null;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
     eventMinutesInMalaysia,
@@ -9,6 +10,12 @@ import {
     weekDates,
     isoDate,
 } from '../../resources/js/article-calendar-model.js';
+
+const [calendarCss, calendarJs, calendarView] = await Promise.all([
+    readFile(new URL('../../resources/css/article-calendar.css', import.meta.url), 'utf8'),
+    readFile(new URL('../../resources/js/article-calendar.js', import.meta.url), 'utf8'),
+    readFile(new URL('../../resources/views/admin/articles/calendar.blade.php', import.meta.url), 'utf8'),
+]);
 
 test('month grid includes adjacent dates and starts on Monday', () => {
     const dates = monthGridDates('2026-12-15');
@@ -47,4 +54,40 @@ test('nearby event times cluster accessibly without losing event details', () =>
 
     assert.deepEqual(groups.map(group => group.events.map(event => event.key)), [['first', 'nearby'], ['later']]);
     assert.equal(groups[0].minute, 14 * 60 + 40);
+});
+
+test('publication drawer is hidden until the native dialog is open', () => {
+    const closedRule = calendarCss.match(/\.cp-article-calendar dialog\.apc-event-dialog:not\(\[open\]\)\s*\{([^}]*)\}/s)?.[1] || '';
+    const openRule = calendarCss.match(/\.cp-article-calendar dialog\.apc-event-dialog\[open\]\s*\{([^}]*)\}/s)?.[1] || '';
+
+    assert.match(closedRule, /display:\s*none\s*!important/);
+    assert.match(closedRule, /visibility:\s*hidden/);
+    assert.match(closedRule, /pointer-events:\s*none/);
+    assert.match(openRule, /display:\s*flex/);
+    assert.match(openRule, /pointer-events:\s*auto/);
+    assert.match(calendarView, /<dialog class="cp-dialog apc-event-dialog" data-event-dialog/);
+    assert.doesNotMatch(calendarView, /<dialog[^>]*\sopen(?:\s|=|>)/);
+});
+
+test('drawer markup and calendar controls match the JavaScript lifecycle selectors', () => {
+    for (const selector of [
+        'data-event-dialog', 'data-event-close', 'data-daily-view',
+        'data-daily-published-list', 'data-daily-scheduled-list',
+        'data-calendar-today', 'data-calendar-previous', 'data-calendar-next',
+        'data-calendar-view="month"', 'data-calendar-view="week"',
+        'data-calendar-status="all"', 'data-calendar-status="published"',
+        'data-calendar-status="scheduled"',
+    ]) assert.ok(calendarView.includes(selector), 'calendar markup is missing selector: ' + selector);
+
+    for (const lifecycleHook of [
+        'dialog.showModal()', 'dialog.close()', "dialog.addEventListener('close'",
+        "dialog.addEventListener('click'",
+        "dialogClose.addEventListener('click'",
+        'focusReturn.focus(', "previousButton.addEventListener('click'",
+        "nextButton.addEventListener('click'", "todayButton.addEventListener('click'",
+        "button.addEventListener('click'",
+        "dateButton.addEventListener('click', () => showDailyDetails",
+        'showDailyDetails(isoDate(date), type, count)',
+        "statusButtons.forEach(button => button.addEventListener('click'",
+    ]) assert.ok(calendarJs.includes(lifecycleHook), 'calendar JavaScript is missing lifecycle hook: ' + lifecycleHook);
 });

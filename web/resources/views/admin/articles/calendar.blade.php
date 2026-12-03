@@ -86,6 +86,18 @@
                 <div data-event-list-view hidden>
                     <ol class="apc-event-list" data-event-list></ol>
                 </div>
+                <div data-daily-view hidden>
+                    <div class="apc-daily-counts" data-daily-counts></div>
+                    <section class="apc-daily-section is-published" data-daily-published-section>
+                        <h3>Published <span data-daily-published-count></span></h3>
+                        <ol data-daily-published-list></ol>
+                    </section>
+                    <section class="apc-daily-section is-scheduled" data-daily-scheduled-section>
+                        <h3>Scheduled <span data-daily-scheduled-count></span></h3>
+                        <ol data-daily-scheduled-list></ol>
+                    </section>
+                    <p class="apc-daily-empty" data-daily-empty hidden>No articles match this date and filter.</p>
+                </div>
                 <div data-event-detail-view hidden>
                     <p class="apc-event-status" data-event-status></p>
                     <dl class="apc-event-details">
@@ -94,7 +106,7 @@
                         <div data-event-categories-row hidden><dt>Categories</dt><dd data-event-categories></dd></div>
                     </dl>
                     <div class="apc-event-actions" data-event-actions>
-                        <a class="button" data-event-view hidden>View article</a>
+                        <a class="button" data-event-view hidden>Manage article</a>
                         <a class="button secondary" data-event-edit>Edit article</a>
                     </div>
                 </div>

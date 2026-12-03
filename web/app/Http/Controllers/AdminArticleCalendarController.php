@@ -94,7 +94,7 @@ class AdminArticleCalendarController extends Controller
             'dateTime' => $time->format('Y-m-d\TH:i:sP'),
             'categories' => $article->listingPreferenceMetadata()['main_categories'],
             'editUrl' => route('admin.articles.edit', $article),
-            'viewUrl' => $published ? route('admin.education.show', $article) : null,
+            'manageUrl' => route('admin.articles.index', ['focus_article' => $article->getKey()]).'#article-'.$article->getKey(),
         ];
     }
 }
