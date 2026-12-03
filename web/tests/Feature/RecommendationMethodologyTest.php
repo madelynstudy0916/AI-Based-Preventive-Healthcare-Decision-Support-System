@@ -63,6 +63,28 @@ class RecommendationMethodologyTest extends TestCase
             ->assertDontSee('Possible extension for educational articles');
     }
 
+    public function test_evidence_section_uses_professional_system_language_and_preserves_limitations(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('research.recommendation-methodology'))
+            ->assertOk()
+            ->assertSee('Recommendation Reliability and Scope')
+            ->assertSee('CarePulse uses predefined rules to provide consistent and explainable preventive health guidance. Recommendations support health awareness and informed lifestyle decisions without replacing professional medical advice.')
+            ->assertSee('Clinical content is not validated here')
+            ->assertSee('Independent educational content discovery')
+            ->assertSee('No recommendation accuracy percentage')
+            ->assertSee('Frequently Asked Questions')
+            ->assertSee('How is the recommendation logic verified?')
+            ->assertSee('Software-level verification checks whether the implementation returns expected rule matches and selections for defined conditions and synthetic inputs, including boundary values and suppression behaviour.')
+            ->assertSee('These checks verify implementation consistency; they do not establish clinical validity, safety or effectiveness.')
+            ->assertSee('System Notice.')
+            ->assertSee('The interactive rule explorer uses synthetic health profiles to demonstrate recommendation logic without accessing personal health records or modifying stored data. It is intended for informational purposes and does not provide medical diagnosis or treatment.')
+            ->assertDontSee('Questions a tutor may ask')
+            ->assertDontSee('Presentation disclaimer')
+            ->assertDontSee('supplied service implementation')
+            ->assertDontSee('Tutor-facing');
+    }
+
     public function test_synthetic_demo_matches_boolean_numeric_allowed_values_and_restriction_rules(): void
     {
         $rule = RecommendationRule::create([

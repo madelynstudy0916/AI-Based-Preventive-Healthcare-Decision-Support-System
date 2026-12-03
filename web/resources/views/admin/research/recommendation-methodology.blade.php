@@ -2,7 +2,7 @@
 
 @section('title', 'Personalised Recommendation Methodology | CarePulse')
 @section('body-class', 'carepulse-admin-research')
-@section('description', 'Tutor-facing explanation of CarePulse recommendation rules and a synthetic, read-only demonstration.')
+@section('description', 'System-focused explanation of CarePulse recommendation rules and a synthetic, read-only rule explorer.')
 
 @section('navigation')
     <x-admin-navigation />
@@ -18,10 +18,10 @@
 
     <header class="methodology-hero">
         <div class="methodology-hero-copy">
-            <p class="methodology-chip"><span aria-hidden="true">✧</span> Recommendation research</p>
+            <p class="methodology-chip"><span aria-hidden="true">✧</span> Recommendation methodology</p>
             <h1 id="methodology-title">Every recommendation<br>has <em>a reason.</em></h1>
             <p>Explore how CarePulse uses explicit rules, saved risk-assessment results and personal preferences to select preventive guidance — and see each decision step.</p>
-            <a class="methodology-cta" href="#live-demo">Explore the live rule demo <span aria-hidden="true">↗</span></a>
+            <a class="methodology-cta" href="#live-demo">Explore the rule explorer <span aria-hidden="true">↗</span></a>
         </div>
         <div class="methodology-hero-flow" aria-label="Recommendation process overview">
             <div class="methodology-hero-step"><span class="methodology-icon" aria-hidden="true">♡</span><span><strong>Health profile &amp; preferences</strong><small>Inputs from saved user information</small></span><b aria-hidden="true">✓</b></div>
@@ -67,7 +67,7 @@
             <section class="methodology-demo-panel" id="live-demo" aria-labelledby="demo-title">
                 <header class="methodology-demo-banner">
                     <div><p class="eyebrow">02 / INTERACTIVE RULE EXPLORER</p><h2 id="demo-title">Change the input. Trace the decision.</h2><p>Try synthetic values to see matching, suppression and final selection — using the {{ $counts['active'] }} active rule definitions.</p></div>
-                    <span class="methodology-demo-badge"><i aria-hidden="true"></i> Synthetic demo only</span>
+                    <span class="methodology-demo-badge"><i aria-hidden="true"></i> Synthetic inputs only</span>
                 </header>
                 <div class="methodology-demo-layout">
                     <form class="methodology-demo-form" method="GET" action="{{ route('research.recommendation-methodology') }}" aria-describedby="synthetic-help">
@@ -154,34 +154,34 @@
 
             <section class="methodology-panel" id="method-comparison" aria-labelledby="comparison-title">
                 <div class="methodology-section-heading"><div><p class="eyebrow">05 / METHOD SELECTION</p><h2 id="comparison-title">Why choose a rule-based approach?</h2></div></div>
-                <p class="methodology-section-intro">Different recommendation methods need different data and create different trade-offs. This prototype uses explicit preferences and predefined knowledge.</p>
-                <div class="methodology-comparison-wrap"><table class="methodology-comparison-table"><thead><tr><th scope="col">Approach</th><th scope="col">What it uses</th><th scope="col">Fit for this prototype</th></tr></thead><tbody>
+                <p class="methodology-section-intro">Different recommendation methods need different data and create different trade-offs. CarePulse currently uses saved preferences and predefined guidance rules.</p>
+                <div class="methodology-comparison-wrap"><table class="methodology-comparison-table"><thead><tr><th scope="col">Approach</th><th scope="col">What it uses</th><th scope="col">Use in CarePulse</th></tr></thead><tbody>
                     <tr class="is-current"><th scope="row">Rule-based / knowledge-based <span>Selected</span></th><td>Predefined conditions, authorised risk results and user preferences.</td><td>Traceable decisions and works without recommendation training histories. Rules require expert review and upkeep.</td></tr>
-                    <tr><th scope="row">Collaborative filtering</th><td>Previous interactions or ratings from users with similar preferences.</td><td>Not selected: this project has not established a sufficient recommendation-feedback dataset.</td></tr>
+                    <tr><th scope="row">Collaborative filtering</th><td>Previous interactions or ratings from users with similar preferences.</td><td>Not used: CarePulse does not have a sufficiently established recommendation-feedback dataset.</td></tr>
                     <tr><th scope="row">Content-based filtering</th><td>Attributes of content and a user's interest profile.</td><td>Used separately for educational article discovery by matching saved preferences with article metadata.</td></tr>
-                    <tr><th scope="row">Machine-learned personalisation</th><td>Suitable labelled or behavioural data and a training/evaluation process.</td><td>Future research option. This project has not validated a recommendation model.</td></tr>
+                    <tr><th scope="row">Machine-learned personalisation</th><td>Suitable labelled or behavioural data and a training/evaluation process.</td><td>Potential future capability. CarePulse has not validated a machine-learned recommendation model.</td></tr>
                 </tbody></table></div>
             </section>
 
             <section class="methodology-panel" id="evidence-limits" aria-labelledby="evidence-title">
-                <div class="methodology-section-heading"><div><p class="eyebrow">06 / EVIDENCE &amp; BOUNDARIES</p><h2 id="evidence-title">What the evidence can — and cannot — prove</h2></div></div>
-                <p class="methodology-section-intro">Rule matching can be tested as software behaviour. It does not by itself prove that recommendations are medically safe or clinically effective.</p>
+                <div class="methodology-section-heading"><div><p class="eyebrow">06 / EVIDENCE &amp; BOUNDARIES</p><h2 id="evidence-title">Recommendation Reliability and Scope</h2></div></div>
+                <p class="methodology-section-intro">CarePulse uses predefined rules to provide consistent and explainable preventive health guidance. Recommendations support health awareness and informed lifestyle decisions without replacing professional medical advice.</p>
                 <div class="methodology-limit-grid">
-                    <article><span aria-hidden="true">!</span><h3>Clinical content is not validated here</h3><p>Rule thresholds and recommendation text need appropriate evidence and review. This prototype offers preventive guidance, not diagnosis or treatment.</p></article>
+                    <article><span aria-hidden="true">!</span><h3>Clinical content is not validated here</h3><p>Rule thresholds and recommendation text need appropriate evidence and review. CarePulse provides preventive guidance, not diagnosis or treatment.</p></article>
                     <article><span aria-hidden="true">&#8599;</span><h3>Independent educational content discovery</h3><p>Educational articles are selected through a separate preference-based discovery mechanism using saved user preferences and article metadata.</p></article>
                     <article><span aria-hidden="true">≠</span><h3>No recommendation accuracy percentage</h3><p>Priority values order rules; they are not confidence scores. No rule-selection accuracy percentage has been measured or claimed.</p></article>
                     <article><span aria-hidden="true">✓</span><h3>Algorithm tests are not clinical validation</h3><p>Automated tests can check boundaries, specificity and repeatability. Clinical safety and usefulness need separate validation with appropriate expertise and evidence.</p></article>
                 </div>
-                <h3 class="methodology-faq-title">Questions a tutor may ask</h3>
+                <h3 class="methodology-faq-title">Frequently Asked Questions</h3>
                 <details class="methodology-faq"><summary>“How does the algorithm calculate a recommendation?”</summary><p>It checks every active rule against the available result, feature values, preferences and dietary restrictions. Rules whose conditions all pass become matches; the service then applies its priority ordering and redundancy suppression checks.</p></details>
                 <details class="methodology-faq"><summary>“Is priority a weighted recommendation score?”</summary><p>No. Priority is used to order matched rules and as part of one preference-specific suppression check. It is not a confidence, probability or weighted health score.</p></details>
-                <details class="methodology-faq"><summary>“How do you prove the result is correct?”</summary><p>Software tests can verify that implementation outputs follow the stored rules for selected and boundary inputs. They do not establish that the rules or health guidance are clinically correct.</p></details>
-                <p class="methodology-disclaimer"><strong>Presentation disclaimer.</strong> This is a read-only illustrative prototype based on current active rules and the supplied service implementation. It does not read live health records, change backend calculations or establish clinical usefulness.</p>
+                <details class="methodology-faq"><summary>&ldquo;How is the recommendation logic verified?&rdquo;</summary><p>Software-level verification checks whether the implementation returns expected rule matches and selections for defined conditions and synthetic inputs, including boundary values and suppression behaviour. These checks verify implementation consistency; they do not establish clinical validity, safety or effectiveness.</p></details>
+                <p class="methodology-disclaimer"><strong>System Notice.</strong> The interactive rule explorer uses synthetic health profiles to demonstrate recommendation logic without accessing personal health records or modifying stored data. It is intended for informational purposes and does not provide medical diagnosis or treatment.</p>
             </section>
 
             <section class="methodology-panel methodology-reference-panel" aria-labelledby="references-title">
                 <div class="methodology-section-heading"><div><p class="eyebrow">07 / RESEARCH FOUNDATIONS</p><h2 id="references-title">References &amp; further reading</h2></div></div>
-                <p class="methodology-section-intro">The literature supports why a knowledge-based approach can be a defensible design choice. CarePulse rule correctness still requires implementation tests.</p>
+                <p class="methodology-section-intro">Selected literature on chronic-disease recommenders, explainability and hybrid approaches is listed below. These references provide context; they do not validate CarePulse rules, whose implementation still requires software-level verification.</p>
                 <ol class="methodology-references">
                     <li><span>1</span><p>Vieira, A. et al. (2023). “A systematic review on recommendation systems applied to chronic diseases.” <em>Intelligent Data Analysis, 27</em>(5), 1223–1265.</p><a href="https://doi.org/10.3233/IDA-220394" target="_blank" rel="noopener noreferrer">DOI: 10.3233/IDA-220394 ↗</a></li>
                     <li><span>2</span><p>Adomavicius, G. &amp; Tuzhilin, A. (2005). “Toward the Next Generation of Recommender Systems: A Survey of the State-of-the-Art and Possible Extensions.” <em>IEEE Transactions on Knowledge and Data Engineering, 17</em>(6), 734–749.</p><a href="https://doi.org/10.1109/TKDE.2005.99" target="_blank" rel="noopener noreferrer">DOI: 10.1109/TKDE.2005.99 ↗</a></li>
