@@ -19,6 +19,7 @@ class HealthMeasurement extends Model
         'blood_pressure' => 'Blood pressure',
         'weight' => 'Weight',
         'heart_rate' => 'Heart rate',
+        'oxygen_saturation' => 'Oxygen saturation', // Historical display only; not a recordable type.
     ];
 
     public const UNITS = [
@@ -26,6 +27,7 @@ class HealthMeasurement extends Model
         'blood_pressure' => 'mmHg',
         'weight' => 'kg',
         'heart_rate' => 'bpm',
+        'oxygen_saturation' => '%',
     ];
 
     public const GLUCOSE_CONTEXTS = [

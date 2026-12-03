@@ -69,6 +69,10 @@
     ];
     $isGlucose = $measurementType === 'blood_glucose';
     $isPressure = $measurementType === 'blood_pressure';
+    $isNewHeartRate = $measurementType === 'heart_rate' && $measurement === null;
+    $primaryPrefill = $measurementType === 'oxygen_saturation' && $measurement
+        ? (int) $measurement->value_primary
+        : ($measurement?->value_primary ?? $pulsePrefill);
     $isActivityContext = in_array($measurementType, ['blood_pressure', 'heart_rate'], true);
     $storedLocalTime = \App\Support\DisplayTime::localInput($measurement?->measured_at);
     $measuredDate = old('measured_date', $datePrefill ?? ($storedLocalTime ? substr($storedLocalTime, 0, 10) : ''));
@@ -103,8 +107,6 @@
     .bp-ocr-file { display: grid; gap: .4rem; font-weight: 650; }
     .bp-ocr-file input { width: 100%; min-height: 2.75rem; color: var(--cp-text); }
     .bp-ocr-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-    .bp-ocr-status { margin: 0; color: var(--cp-muted); }
-    .bp-ocr-status { white-space: pre-line; }
     .bp-ocr-preview { max-width: 100%; max-height: 18rem; object-fit: contain; justify-self: start; border-radius: .5rem; }
     .bp-ocr-preview[hidden] { display: none; }
     .bp-ocr-panel :focus-visible { outline: 3px solid var(--cp-primary); outline-offset: 3px; }
@@ -130,7 +132,7 @@
 @if (! $measurementType && ! $measurement)
     <h3>Choose a measurement</h3>
     <div class="health-update-selection" @if ($embedded) data-border-spotlight="measurement" data-spotlight-intensity="1" @endif>
-        @foreach (\App\Models\HealthMeasurement::LABELS as $type => $label)
+        @foreach (array_intersect_key(\App\Models\HealthMeasurement::LABELS, array_flip(\App\Models\HealthMeasurement::TYPES)) as $type => $label)
             @php
                 $selectionUrl = $embedded
                     ? route('my-health', array_filter(['month' => request('month'), 'date' => request('date'), 'type' => $type, 'add' => 1])) . '#add-update'
@@ -151,18 +153,18 @@
         <section class="bp-ocr-panel" aria-labelledby="bp-ocr-heading" data-bp-ocr data-ocr-url="{{ route('my-health.blood-pressure-ocr') }}">
             <h4 id="bp-ocr-heading">Scan blood pressure monitor</h4>
             <p class="health-update-help">OCR reads the values displayed by your monitor. It does not verify whether the blood pressure measurement itself was taken correctly.</p>
-            <label class="bp-ocr-file" for="bp-ocr-image">Take a photo or choose an image
-                <input id="bp-ocr-image" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-bp-ocr-file>
-            </label>
-            <img class="bp-ocr-preview" alt="Selected blood pressure monitor photo" hidden data-bp-ocr-preview>
-            <p class="health-update-help">Use a sharp, upright photo tightly framed around the full display, with minimal glare. JPEG, PNG or WEBP, up to 2 MB. Review and edit the scanned readings in the form below before saving.</p>
+            <x-measurement-image-upload id="bp-ocr-image" label="Upload blood-pressure image" kind="blood-pressure" />
+            <p class="health-update-help">Use a sharp, upright photo tightly framed around the full display, with minimal glare. Review and edit the scanned readings in the form below before saving.</p>
             <div class="bp-ocr-actions">
                 <button class="button secondary" type="button" data-bp-ocr-scan>Scan blood pressure monitor</button>
             </div>
-            <p class="bp-ocr-status" role="status" aria-live="polite" data-bp-ocr-status></p>
         </section>
     @endif
-    <form method="POST" action="{{ $measurement ? route('health-measurements.update', $measurement) : route('health-records.store') }}">
+    @if ($isNewHeartRate)
+        <x-oximeter-scanner />
+    @endif
+
+    <form method="POST" action="{{ $measurement ? route('health-measurements.update', $measurement) : route('health-records.store') }}" data-guide-protect-unsaved @if ($isPressure) data-blood-pressure-form="true" novalidate @endif>
         @csrf
         @if ($measurement)
             @method('PUT')
@@ -172,21 +174,37 @@
         @endif
         <input type="hidden" name="measurement_type" value="{{ $measurementType }}">
 
+        @if ($isPressure)
+            <x-blood-pressure-high-guidance :hidden="true" />
+        @endif
+
         <div class="health-update-form-grid">
             @if ($isPressure)
                 <div class="bp-reading-fields health-update-field-wide">
             @endif
             <div class="health-update-field">
                 <label for="value_primary">{{ $isPressure ? 'Systolic' : \App\Models\HealthMeasurement::LABELS[$measurementType] }} <span class="muted">({{ \App\Models\HealthMeasurement::UNITS[$measurementType] }})</span></label>
-                <input id="value_primary" name="value_primary" type="number" inputmode="decimal" step="0.01" min="0" value="{{ old('value_primary', $measurement?->value_primary ?? $pulsePrefill) }}" required>
-                @error('value_primary') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                <input id="value_primary" name="value_primary" type="number" inputmode="{{ $measurementType === 'oxygen_saturation' ? 'numeric' : 'decimal' }}" step="{{ $measurementType === 'oxygen_saturation' ? '1' : '0.01' }}" min="{{ $isPressure ? '60' : ($measurementType === 'oxygen_saturation' ? '1' : '0') }}" @if ($isPressure) max="260" aria-describedby="systolic-reading-error" @elseif ($measurementType === 'oxygen_saturation') max="100" @endif @if ($isPressure && $errors->has('value_primary')) aria-invalid="true" @endif value="{{ old('value_primary', $primaryPrefill) }}" required>
+                @if ($isPressure)
+                    <p id="systolic-reading-error" class="health-update-error" role="alert" data-bp-systolic-error>@error('value_primary'){{ $message }}@enderror</p>
+                @else
+                    @error('value_primary') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                @endif
             </div>
+
+            @if ($isNewHeartRate)
+                <div class="health-update-field">
+                    <label for="oxygen_saturation">Oxygen saturation <span class="muted">(%, optional)</span></label>
+                    <input id="oxygen_saturation" type="text" inputmode="numeric" autocomplete="off" aria-describedby="oxygen-save-help">
+                    <p id="oxygen-save-help" class="health-update-help">SpO₂ is shown for review only. It is not submitted or saved. Save measurement records Heart Rate only.</p>
+                </div>
+            @endif
 
             @if ($isPressure)
                 <div class="health-update-field">
                     <label for="value_secondary">Diastolic <span class="muted">(mmHg)</span></label>
-                    <input id="value_secondary" name="value_secondary" type="number" inputmode="decimal" step="0.01" min="0" value="{{ old('value_secondary', $measurement?->value_secondary) }}" required>
-                    @error('value_secondary') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                    <input id="value_secondary" name="value_secondary" type="number" inputmode="decimal" step="0.01" min="40" max="215" aria-describedby="diastolic-reading-error" @if ($errors->has('value_secondary')) aria-invalid="true" @endif value="{{ old('value_secondary', $measurement?->value_secondary) }}" required>
+                    <p id="diastolic-reading-error" class="health-update-error" role="alert" data-bp-diastolic-error>@error('value_secondary'){{ $message }}@enderror</p>
                 </div>
                 <div class="health-update-field">
                     <label for="bp_ocr_pulse">Pulse <span class="muted">(bpm, optional)</span></label>
@@ -222,9 +240,14 @@
             </div>
             <div class="health-update-field">
                 <label for="measured_time">Time measured <span class="muted">(Malaysia time)</span></label>
-                <input id="measured_time" name="measured_time" type="time" value="{{ $measuredTime }}" required>
-                @error('measured_time') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
-                @error('measured_at') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                <x-time-wheel label="Measurement time" :minute-step="1">
+                    <input id="measured_time" name="measured_time" type="time" value="{{ $measuredTime }}" required
+                        aria-describedby="measured-time-errors" @if ($errors->has('measured_time') || $errors->has('measured_at')) aria-invalid="true" @endif>
+                </x-time-wheel>
+                <div id="measured-time-errors">
+                    @error('measured_time') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                    @error('measured_at') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                </div>
             </div>
 
             @if ($isGlucose || $isActivityContext)

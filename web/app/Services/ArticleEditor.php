@@ -64,7 +64,7 @@ class ArticleEditor
         $groups = EducationalArticle::preferenceGroups();
         $required = $publishing ? 'required' : 'nullable';
         $rules = [
-            'intent' => ['sometimes', Rule::in(['draft', 'publish'])],
+            'intent' => ['sometimes', Rule::in(['draft', 'publish', 'schedule'])],
             'title' => [$required, 'string', 'max:180'],
             'summary' => [$required, 'string', 'max:500'],
             'body' => [$required, 'string', 'max:50000'],

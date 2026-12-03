@@ -11,8 +11,6 @@
         ? $latestCdcAssessment : null;
     $assessmentRecord = $latestAssessment?->healthRecord ?? ($latestRecord?->isCdc() ? $latestRecord : null);
     $assessmentDate = $latestAssessment?->assessment_date ?? $assessmentRecord?->measured_at ?? $assessmentRecord?->assessment_date;
-    $measurementIcons = ['blood_glucose' => 'droplet', 'blood_pressure' => 'pulse', 'weight' => 'scale', 'heart_rate' => 'heart'];
-    $measurementTones = ['blood_glucose' => 'tone-blue', 'blood_pressure' => 'tone-lavender', 'weight' => 'tone-teal', 'heart_rate' => 'tone-gold'];
 @endphp
 <div class="user-dashboard">
     <header class="dashboard-welcome">
@@ -27,31 +25,44 @@
         </div>
     </header>
 
-    <section class="dashboard-measurements" aria-labelledby="dashboard-health-heading">
+    <section class="dashboard-education" aria-labelledby="dashboard-education-heading">
         <div class="dashboard-section-heading">
             <div>
-                <h2 id="dashboard-health-heading">Latest health measurements</h2>
-                <p>Most recent entries, recorded separately from your assessments.</p>
+                <h2 id="dashboard-education-heading">Selected for your interests</h2>
+                <p>Explore health articles matched to your saved preferences.</p>
             </div>
-            <a class="text-action" href="{{ route('my-health', ['add' => 1]) }}#add-update"><x-icon name="plus" size="18" /> Add a health measurement</a>
+            <a class="text-action" href="{{ route('education.index') }}">View all articles <x-icon name="arrow" size="18" /></a>
         </div>
-        <div class="dashboard-measurement-grid">
-            @foreach (\App\Models\HealthMeasurement::TYPES as $type)
-                @php($measurement = $latestHealthMeasurements[$type])
-                <article class="dashboard-measurement">
-                    <div class="dashboard-measurement-heading">
-                        <span class="icon-tile {{ $measurementTones[$type] }}"><x-icon :name="$measurementIcons[$type]" size="22" /></span>
-                        <h3>{{ \App\Models\HealthMeasurement::LABELS[$type] }}</h3>
-                    </div>
-                    @if ($measurement)
-                        <p class="dashboard-measurement-value">{{ $measurement->displayValue() }} <span>{{ $measurement->unit }}</span></p>
-                        <time datetime="{{ $measurement->measured_at->format('c') }}">{{ \App\Support\DisplayTime::format($measurement->measured_at, 'j M Y, g:i a') }} MYT</time>
-                    @else
-                        <p class="dashboard-measurement-missing">No measurement recorded</p>
-                    @endif
-                </article>
-            @endforeach
-        </div>
+        @if (! $educationPreview['has_preferences'])
+            <div class="dashboard-education-empty">
+                <span class="icon-tile tone-blue"><x-icon name="book" size="22" /></span>
+                <div><p>Save a food pattern or activity interest to personalise this section.</p><a class="text-action" href="{{ route('profile.preferences.edit') }}">Set your preferences <x-icon name="arrow" size="16" /></a></div>
+            </div>
+        @elseif ($educationPreview['cards']->isEmpty())
+            <div class="dashboard-education-empty">
+                <span class="icon-tile tone-blue"><x-icon name="book" size="22" /></span>
+                <div><p>No matching articles are available yet.</p><a class="text-action" href="{{ route('education.index') }}">Browse health education <x-icon name="arrow" size="16" /></a></div>
+            </div>
+        @else
+            <div class="dashboard-education-grid">
+                @foreach ($educationPreview['cards'] as $card)
+                    <article class="dashboard-education-card">
+                        <div class="dashboard-education-card-top">
+                            <x-icon name="book" size="20" />
+                            <span>{{ implode(' / ', array_column($card['matches'], 'category')) }}</span>
+                        </div>
+                        <h3>{{ $card['article']->title }}</h3>
+                        <div class="dashboard-education-matches">
+                            @foreach ($card['matches'] as $match)
+                                <p>{{ $match['label'] }}</p>
+                            @endforeach
+                        </div>
+                        <a class="text-action" href="{{ route('education.show', $card['article']) }}">Read article<span class="sr-only">: {{ $card['article']->title }}</span> <x-icon name="arrow" size="16" /></a>
+                    </article>
+                @endforeach
+            </div>
+            <p class="dashboard-education-note">As in the article library, dietary restrictions do not affect these matches.</p>
+        @endif
     </section>
 
     <div class="dashboard-assessment-grid">
@@ -69,7 +80,7 @@
                     <time datetime="{{ $assessmentDate->format('c') }}">{{ \App\Support\DisplayTime::format($assessmentDate, 'j M Y, g:i a') }} MYT</time>
                 </p>
                 <h3 class="dashboard-summary-heading">Assessment summary</h3>
-                <x-dashboard-assessment-summary :result="$latestAssessment" class="dashboard-summary" />
+                <x-dashboard-assessment-summary :result="$latestAssessment" class="dashboard-summary" data-guide-target="dashboard-assessment" />
                 <div class="dashboard-inputs-heading">
                     <h3>Measurements from your latest assessment</h3>
                     <p>Saved with this assessment on {{ \App\Support\DisplayTime::format($assessmentDate, 'j M Y') }}.</p>
@@ -86,7 +97,7 @@
                     <a class="text-action dashboard-detail-link" href="{{ route('prediction.show', $latestAssessment->id) }}">View assessment and explanation <x-icon name="arrow" size="18" /></a>
                 @endif
             @else
-                <div class="dashboard-empty-assessment">
+                <div class="dashboard-empty-assessment" data-guide-target="dashboard-assessment" data-guide-state="empty">
                     <span class="icon-tile tone-blue"><x-icon name="records" size="24" /></span>
                     <h3>No saved assessments yet</h3>
                     <p>Start an assessment using the button above. Your summary and recorded inputs will appear here.</p>
@@ -94,7 +105,7 @@
             @endif
         </section>
 
-        <aside class="dashboard-panel dashboard-quick-actions" aria-labelledby="quick-actions-heading">
+        <aside class="dashboard-panel dashboard-quick-actions" aria-labelledby="quick-actions-heading" data-guide-target="dashboard-quick-actions">
             <p class="eyebrow">Keep everything together</p>
             <h2 id="quick-actions-heading">Quick actions</h2>
             <p>Find the details you need, whenever you need them.</p>
@@ -132,7 +143,8 @@
             </div>
             <span class="dashboard-history-count">{{ $assessmentHistory->count() }} {{ $assessmentHistory->count() === 1 ? 'assessment' : 'assessments' }} in this period</span>
         </div>
-        <form class="dashboard-filter" method="GET" action="{{ route('dashboard') }}#assessment-history">
+        <p id="dashboard-history-filter-help" class="dashboard-timezone">Filter assessment history only. Your selected articles and latest assessment above are shown independently of this date range.</p>
+        <form class="dashboard-filter" method="GET" action="{{ route('dashboard') }}#assessment-history" aria-label="Filter assessment history" aria-describedby="dashboard-history-filter-help dashboard-timezone">
             <div>
                 <label for="dashboard-start-date">From date</label>
                 <input id="dashboard-start-date" type="date" name="start_date" value="{{ $filters['start_date'] ?? '' }}" aria-describedby="dashboard-timezone @error('start_date') dashboard-start-error @enderror" @error('start_date') aria-invalid="true" @enderror>
@@ -144,7 +156,7 @@
                 @error('end_date')<span id="dashboard-end-error" class="dashboard-error" role="alert">{{ $message }}</span>@enderror
             </div>
             <div class="dashboard-filter-actions">
-                <button type="submit">Apply filters</button>
+                <button type="submit">Filter assessment history</button>
                 <a class="text-action" href="{{ route('dashboard') }}#assessment-history">Reset</a>
             </div>
         </form>

@@ -2,13 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Mail\RoutineNotificationMail;
 use App\Models\EducationalArticle;
 use App\Models\HealthRecord;
 use App\Models\PredictionResult;
 use App\Models\User;
+use App\Services\CdcAssessment;
+use App\Services\CdcLifestyleAssessment;
 use App\Services\NotificationDeliveryService;
 use App\Services\RoutineNotificationGenerator;
-use App\Services\CdcLifestyleAssessment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +32,8 @@ class RoutineNotificationGenerationTest extends TestCase
     private RoutineNotificationGenerator $generator;
 
     private User $user;
+
+    private bool $mailAllowed = false;
 
     protected function setUp(): void
     {
@@ -60,7 +64,9 @@ class RoutineNotificationGenerationTest extends TestCase
     protected function tearDown(): void
     {
         try {
-            Mail::assertNothingOutgoing();
+            if (! $this->mailAllowed) {
+                Mail::assertNothingOutgoing();
+            }
             Notification::assertNothingSent();
             Http::assertNothingSent();
             $this->assertSame([], $this->app['db']->getConnections());
@@ -181,9 +187,8 @@ class RoutineNotificationGenerationTest extends TestCase
         $delivery = $this->generator->monthly($this->user)[0];
         $notice = $this->notice($delivery);
         $this->assertSame('month:2026-10', $delivery->deduplication_key);
-        $this->assertStringContainsString('2 saved health record(s) and 1 assessment result(s)', $notice->message);
-        $this->assertStringContainsString('Some measurements are missing', $notice->message);
-        $this->assertStringContainsString('do not confirm improvement or deterioration', $notice->message);
+        $this->assertStringContainsString('Take a moment to review your saved health information for October 2026.', $notice->message);
+        $this->assertStringContainsString('Open CarePulse to see your available records and trends.', $notice->message);
         $this->assertSame(route('health-reports.index', ['start_date' => '2026-10-01', 'end_date' => '2026-10-31']), $notice->action_url);
         $this->assertSame($delivery->id, $this->generator->monthly($this->user)[0]->id);
         $this->assertCount(1, $this->store->notifications);
@@ -193,12 +198,12 @@ class RoutineNotificationGenerationTest extends TestCase
     {
         $this->enable();
         $empty = $this->generator->monthly($this->user)[0];
-        $this->assertStringContainsString('No saved information was available', $this->notice($empty)->message);
+        $this->assertStringContainsString('Take a moment to review your saved health information for October 2026.', $this->notice($empty)->message);
         $this->travelTo(CarbonImmutable::parse('2026-12-01 00:00:00', 'UTC'));
         $this->record(1, 1, '2026-11-15 00:00:00');
         $single = $this->generator->monthly($this->user)[0];
         $this->assertNotSame($empty->id, $single->id);
-        $this->assertStringContainsString('not enough history', $this->notice($single)->message);
+        $this->assertStringContainsString('Take a moment to review your saved health information for November 2026.', $this->notice($single)->message);
     }
 
     public function test_monthly_requires_a_full_month_of_consent_and_handles_year_rollover(): void
@@ -241,29 +246,32 @@ class RoutineNotificationGenerationTest extends TestCase
             ]);
         }
         $notice = $this->notice($this->generator->monthly($this->user)[0]);
-        $this->assertStringNotContainsString('missing', $notice->message);
-        $this->assertStringContainsString('do not confirm improvement or deterioration', $notice->message);
+        $this->assertStringContainsString('Take a moment to review your saved health information for October 2026.', $notice->message);
         $this->assertStringNotContainsString('90', $notice->message);
     }
 
-    public function test_follow_up_uses_the_stored_alert_after_seven_days_once_and_is_always_in_app_only(): void
+    public function test_follow_up_uses_saved_current_model_output_after_seven_days_without_an_alert_notice(): void
     {
         $this->enable();
         $this->record(1, 1, '2026-10-25 00:30:00');
         $prediction = $this->prediction(1, 1, 1, '2026-10-25 00:30:00');
         $prediction->probability_of_outcome_1 = 0.01; // No threshold calculation in generation.
-        $this->store->alerts[1] = true;
+        $prediction->model_name = CdcAssessment::MODEL;
         $this->travel(-1)->second();
         $this->assertSame([], $this->generator->followUps($this->user));
         $this->travel(1)->second();
         $delivery = $this->generator->followUps($this->user)[0];
         $this->assertSame('prediction:1:follow-up', $delivery->deduplication_key);
         $this->assertNull($this->notice($delivery)->prediction_result_id);
-        $this->assertSame('in_app_only', $delivery->email_state);
-        config(['notifications.routine_email_enabled' => true]);
-        $this->assertSame('in_app_only', $this->delivery->sendEmail($this->user, $delivery->id));
+        $this->assertSame('pending', $delivery->email_state);
+        $delivery->email_state = 'in_app_only';
+        $this->store->save($delivery);
+        $this->mailAllowed = true;
+        $this->assertSame('sent', $this->sendFakeEmail($delivery));
+        Mail::assertSent(RoutineNotificationMail::class);
+        $this->assertSame('sent', $this->store->deliveries[$delivery->id]->email_state);
         $this->assertSame($delivery->id, $this->generator->followUps($this->user)[0]->id);
-        $this->assertStringContainsString('not a diagnosis', $this->notice($delivery)->message);
+        $this->assertStringContainsString('scheduled CarePulse check-in', $this->notice($delivery)->message);
         $this->assertSame(route('health-reports.index', ['start_date' => '2026-10-25', 'end_date' => '2026-10-25']), $this->notice($delivery)->action_url);
     }
 
@@ -273,12 +281,9 @@ class RoutineNotificationGenerationTest extends TestCase
         $this->enable();
         $record = $this->record(1, 1, '2026-10-25 00:30:00');
         $prediction = $this->prediction(1, 1, 1, '2026-10-25 00:30:00');
-        $this->store->alerts[1] = true;
         match ($condition) {
-            'no_alert' => $this->store->alerts = [],
-            'false_alert' => $this->store->alerts[1] = false,
-            'string_alert' => $this->store->alerts[1] = 'true',
             'lower_outcome' => $prediction->predicted_outcome = 0,
+            'unsupported_model' => $prediction->model_name = 'legacy_pima',
             'unowned_prediction' => $prediction->user_id = 2,
             'unowned_record' => $record->user_id = 2,
             'missing_record' => $this->store->records = [],
@@ -291,21 +296,20 @@ class RoutineNotificationGenerationTest extends TestCase
         $this->assertCount(0, $this->store->notifications);
     }
 
-    public function test_cdc_assessment_without_a_stored_higher_likelihood_alert_is_not_followed_up(): void
+    public function test_cdc_assessment_is_followed_up_without_alert_presentation_state(): void
     {
         $this->enable();
         $this->record(1, 1, '2026-10-25 00:30:00');
         $prediction = $this->prediction(1, 1, 1, '2026-10-25 00:30:00');
         $prediction->model_name = CdcLifestyleAssessment::MODEL;
-        $this->store->alerts[1] = false;
 
-        $this->assertSame([], $this->generator->followUps($this->user));
-        $this->assertCount(0, $this->store->notifications);
+        $this->assertCount(1, $this->generator->followUps($this->user));
+        $this->assertCount(1, $this->store->notifications);
     }
 
     public static function ineligibleFollowUps(): array
     {
-        return array_map(fn ($condition) => [$condition], ['no_alert', 'false_alert', 'string_alert', 'lower_outcome',
+        return array_map(fn ($condition) => [$condition], ['lower_outcome', 'unsupported_model',
             'unowned_prediction', 'unowned_record', 'missing_record', 'missing_prediction', 'before_consent', 'demo', 'too_old']);
     }
 
@@ -340,6 +344,36 @@ class RoutineNotificationGenerationTest extends TestCase
         $this->assertCount(1, $this->generator->education($this->user));
     }
 
+    public function test_education_uses_preference_groups_and_does_not_treat_restrictions_as_positive_matches(): void
+    {
+        $this->enable();
+        $matchingFood = $this->article(1, null, null, now()->subHour(), ['food_pattern' => ['vegetarian']]);
+        $this->article(2, null, null, now()->subHour(), ['movement_interest' => ['walking']]);
+        $this->article(3, null, null, now()->subHour(), ['dietary_restrictions' => ['vegetarian']]);
+        $this->article(4, null, null, now()->subHour(), ['food_pattern' => ['vegan']]);
+
+        $deliveries = $this->generator->education($this->user);
+
+        $this->assertCount(2, $deliveries);
+        $this->assertSame([1, 2], array_map(fn ($delivery) => $delivery->source_id, $deliveries));
+        $this->assertSame(route('education.show', ['article' => 1]), $this->notice($deliveries[0])->action_url);
+        $this->assertNotNull($matchingFood);
+    }
+
+    public function test_education_publication_cutoff_excludes_older_events(): void
+    {
+        $this->enable();
+        $cutoff = now()->subMinute();
+        config(['notifications.education_delivery_not_before' => $cutoff->toIso8601String()]);
+        $this->article(1, 'diet', null, $cutoff->copy()->subSecond());
+        $this->article(2, 'diet', null, $cutoff->copy()->addSecond());
+
+        $deliveries = $this->generator->education($this->user);
+
+        $this->assertCount(1, $deliveries);
+        $this->assertSame('article:2:published:'.$cutoff->copy()->addSecond()->utc()->format('YmdHis_u'), $deliveries[0]->deduplication_key);
+    }
+
     #[DataProvider('educationRemoval')]
     public function test_education_eligibility_is_rechecked_before_email_without_sending(string $change): void
     {
@@ -363,7 +397,10 @@ class RoutineNotificationGenerationTest extends TestCase
     private function enable(): void
     {
         // In-process test configuration only. The committed activation flags remain false.
-        config(['notifications.routine_delivery_enabled' => true]);
+        config([
+            'notifications.routine_delivery_enabled' => true,
+            'notifications.education_delivery_not_before' => now()->subDays(30)->toIso8601String(),
+        ]);
     }
 
     private function sendFakeEmail($delivery): string
@@ -393,17 +430,21 @@ class RoutineNotificationGenerationTest extends TestCase
         $prediction = new PredictionResult;
         $prediction->setDateFormat('Y-m-d H:i:s');
         $prediction->forceFill(['id' => $id, 'user_id' => $userId, 'health_record_id' => $recordId,
-            'assessment_date' => $date, 'predicted_outcome' => 1, 'model_version' => 'v1']);
+            'assessment_date' => $date, 'model_name' => CdcAssessment::MODEL,
+            'predicted_outcome' => 1, 'model_version' => 'v1']);
         $this->store->predictions[$id] = $prediction;
 
         return $prediction;
     }
 
-    private function article(int $id, string $category, ?string $preference, $publishedAt): EducationalArticle
+    private function article(int $id, ?string $category, ?string $preference, $publishedAt, ?array $articlePreferences = null): EducationalArticle
     {
         $article = new EducationalArticle;
         $article->setDateFormat('Y-m-d H:i:s');
-        $article->forceFill(['id' => $id, 'category' => $category, 'target_preference' => $preference, 'published_at' => $publishedAt]);
+        $article->forceFill([
+            'id' => $id, 'category' => $category, 'target_preference' => $preference, 'published_at' => $publishedAt,
+            'article_preferences' => $articlePreferences,
+        ]);
         $this->store->articles[$id] = $article;
 
         return $article;

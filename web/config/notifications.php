@@ -1,9 +1,11 @@
 <?php
 
 return [
-    // Deliberately inactive. No routes, commands or schedules invoke this service.
-    'routine_delivery_enabled' => false,
+    // Both routine gates remain off until separately approved in deployment config.
+    'routine_delivery_enabled' => env('NOTIFICATIONS_ROUTINE_DELIVERY_ENABLED', false),
 
-    // Keep off until the legacy health-update daily-limit bridge is reviewed and implemented.
-    'routine_email_enabled' => false,
+    'routine_email_enabled' => env('NOTIFICATIONS_ROUTINE_EMAIL_ENABLED', false),
+
+    // Set to an ISO-8601 timestamp when enabling education email to avoid historical replay.
+    'education_delivery_not_before' => env('NOTIFICATIONS_EDUCATION_DELIVERY_NOT_BEFORE'),
 ];

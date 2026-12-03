@@ -1,0 +1,117 @@
+/* From Uiverse.io by 0xnihilism - https://uiverse.io/0xnihilism/nasty-husky-13
+MIT License, Copyright (c) 0xnihilism (0xNihilist ) */
+/* Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions: The above copyright notice and this permission
+notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+
+.related-article-card {
+    --related-article-card-shadow: color-mix(in srgb, var(--cp-primary) 65%, var(--cp-text));
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    min-width: 0;
+    padding: 1.25rem;
+    border: 3px solid var(--cp-primary);
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-page);
+    color: var(--cp-text);
+    box-shadow: 6px 6px 0 var(--related-article-card-shadow);
+    overflow-wrap: anywhere;
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.related-article-card:is(:hover, :focus-within) {
+    transform: translate(-5px, -5px);
+    box-shadow: 11px 11px 0 var(--related-article-card-shadow);
+}
+
+.related-article-card__badges { width: 100%; margin-bottom: 1rem; }
+.related-article-card__badges .cp-education-category { max-width: 100%; }
+
+.related-article-card .related-article-card__title {
+    position: relative;
+    width: 100%;
+    margin: 0 0 .75rem;
+    padding-bottom: .6rem;
+    overflow: hidden;
+    font-size: 1.125rem !important;
+    line-height: 1.45 !important;
+    font-weight: 750;
+    white-space: normal;
+}
+
+.related-article-card__title::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--cp-primary);
+    transform: translateX(-101%);
+    transition: transform .25s ease;
+}
+
+.related-article-card:is(:hover, :focus-within) .related-article-card__title::after { transform: translateX(0); }
+.related-article-card .related-article-card__excerpt { margin: 0 0 1.5rem; color: var(--cp-muted); font-size: .9375rem; line-height: 1.7; }
+
+.related-article-card .related-article-card__link {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    min-height: 3rem;
+    margin-top: auto;
+    padding: .65rem .75rem;
+    overflow: hidden;
+    border: 2px solid var(--cp-primary);
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-selected);
+    color: var(--cp-text) !important;
+    box-shadow: 3px 3px 0 var(--related-article-card-shadow);
+    font-size: .875rem;
+    font-weight: 750;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.related-article-card__link-label { transition: opacity .15s ease; }
+.related-article-card__link-overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: .65rem .75rem;
+    background: var(--cp-primary);
+    color: var(--cp-on-primary);
+    transform: translateY(101%);
+    transition: transform .25s ease;
+    pointer-events: none;
+}
+
+.related-article-card__link:is(:hover, :focus-visible) .related-article-card__link-overlay { transform: translateY(0); }
+.related-article-card__link:is(:hover, :focus-visible) .related-article-card__link-label { opacity: 0; }
+.related-article-card .related-article-card__link:focus-visible { outline: 3px solid var(--cp-focus) !important; outline-offset: 5px !important; }
+.related-article-card .related-article-card__link:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--related-article-card-shadow); }
+
+@media (max-width: 40rem) { .related-article-card { padding: 1rem; } }
+@media (prefers-reduced-motion: reduce) {
+    .related-article-card,
+    .related-article-card__title::after,
+    .related-article-card .related-article-card__link,
+    .related-article-card__link-label,
+    .related-article-card__link-overlay { transition: none; }
+    .related-article-card:is(:hover, :focus-within) { transform: none; box-shadow: 6px 6px 0 var(--related-article-card-shadow); }
+    .related-article-card .related-article-card__link:active { transform: none; }
+}

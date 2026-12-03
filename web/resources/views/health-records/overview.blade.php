@@ -16,7 +16,7 @@
                 <p class="muted">Review your overview, calendar and health updates.</p>
                 <p class="muted">Measurements are stored for your personal history and do not diagnose conditions or change an assessment.</p>
             </div>
-            <a class="button" href="{{ route('my-health', array_filter(['month' => request('month'), 'date' => request('date'), 'add' => 1])) }}#add-update">+ Add Health Update</a>
+            <a class="button" href="{{ route('my-health', array_filter(['month' => request('month'), 'date' => request('date'), 'add' => 1])) }}#add-update" data-guide-target="health-update">+ Add Health Update</a>
         </header>
 
         <details id="add-update" class="panel add-update-panel" @if ($formOpen) open @else hidden @endif>
@@ -30,6 +30,9 @@
 
         @if (session('status'))
             <p class="flash" role="status">{{ session('status') }}</p>
+        @endif
+        @if (session('highBloodPressureReading'))
+            <x-blood-pressure-high-guidance />
         @endif
         @if (session('treeGrowth'))
             <p class="flash" role="status">Your Health Tree grew today. This is one check-in day, even if you record more measurements today.</p>
@@ -109,7 +112,7 @@
         <div class="calendar-timeline-layout">
             <section class="panel calendar-panel" id="health-calendar" aria-labelledby="health-calendar-heading">
                 <div class="section-header">
-                    <h2 id="health-calendar-heading">Health Calendar</h2>
+                    <h2 id="health-calendar-heading" data-guide-target="health-records" @if (! $hasAnyMeasurements) data-guide-state="empty" @endif>Health Calendar</h2>
                 </div>
                 <nav class="month-nav" aria-label="Calendar month navigation">
                     <a class="button secondary" href="{{ route('my-health', ['month' => $month->subMonth()->format('Y-m'), 'date' => $selectedDate->subMonthNoOverflow()->format('Y-m-d')]) }}" aria-label="Previous month">Previous</a>

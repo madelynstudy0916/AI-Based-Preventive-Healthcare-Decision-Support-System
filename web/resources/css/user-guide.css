@@ -1,0 +1,231 @@
+.cp-user-guide-trigger svg { width: 1.375rem; height: 1.375rem; }
+.cp-user-guide-active [data-guide-target] { scroll-margin-top: calc(var(--cp-header-height, 4rem) + 1rem); scroll-margin-bottom: 1.5rem; }
+.cp-navigation .cp-header .cp-user-guide-trigger:hover,
+.cp-navigation .cp-header .cp-user-guide-trigger[aria-expanded="true"] { color: var(--cp-nav-teal) !important; }
+.cp-user-guide-intro,
+.cp-user-guide-panel {
+    position: fixed;
+    z-index: 145;
+    right: max(1rem, calc((100vw - 90rem) / 2 + 2.5rem));
+    width: min(23rem, calc(100vw - 2rem));
+    border: 1px solid var(--cp-border);
+    border-radius: .875rem;
+    background: var(--cp-surface);
+    color: var(--cp-text);
+    box-shadow: var(--cp-nav-shadow);
+}
+.cp-user-guide-intro {
+    top: calc(var(--cp-header-height) + .5rem);
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .8rem 1rem;
+}
+.cp-user-guide-intro p { flex: 1; margin: 0; color: var(--cp-text); font-size: .875rem; line-height: 1.45; }
+.cp-navigation .cp-user-guide-intro button.cp-user-guide-close[data-guide-dismiss-intro],
+.cp-navigation .cp-user-guide-panel-heading button.cp-user-guide-close[data-guide-close-panel],
+.cp-navigation .cp-user-guide-overlay button.cp-user-guide-close[data-guide-close-tour] {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 2.5rem;
+    min-height: 2.75rem !important;
+    padding: 0 !important;
+    border: 1px solid var(--cp-border) !important;
+    border-radius: .5rem !important;
+    background: var(--cp-surface) !important;
+    color: var(--cp-muted) !important;
+    font-size: 1.25rem !important;
+}
+.cp-user-guide-panel {
+    top: calc(var(--cp-header-height) + .5rem);
+    max-height: min(38rem, calc(100dvh - var(--cp-header-height) - 1.5rem));
+    overflow-y: auto;
+    padding: .75rem;
+}
+.cp-user-guide-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .25rem .25rem .5rem; }
+.cp-navigation .cp-user-guide-panel h2 { margin: 0; color: var(--cp-text) !important; font-size: 1rem !important; font-weight: 800; }
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-start],
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-browse],
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-topic[data-guide-topic] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .8rem;
+    width: 100%;
+    min-height: 3.75rem;
+    padding: .7rem .75rem !important;
+    border: 1px solid var(--cp-border) !important;
+    border-radius: .625rem !important;
+    background: var(--cp-surface) !important;
+    color: var(--cp-text) !important;
+    font: inherit !important;
+    font-weight: 400 !important;
+    text-align: left !important;
+    box-shadow: none !important;
+}
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-start]:is(:hover, :focus-visible),
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-browse]:is(:hover, :focus-visible),
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-topic[data-guide-topic]:is(:hover, :focus-visible) {
+    border-color: var(--cp-primary) !important;
+    background: var(--cp-success-bg) !important;
+    color: var(--cp-text) !important;
+}
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-start]:active,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-browse]:active,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-topic[data-guide-topic]:active {
+    background: var(--cp-selected) !important;
+    color: var(--cp-text) !important;
+}
+.cp-user-guide-option > span:first-child { display: grid; gap: .2rem; }
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-start] > span:first-child > strong,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-browse] > span:first-child > strong,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-topic[data-guide-topic] > strong {
+    color: var(--cp-text) !important;
+    font-size: .875rem !important;
+    font-weight: 750 !important;
+}
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-start] small,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option[data-guide-browse] small,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-topic[data-guide-topic] > span {
+    color: var(--cp-muted) !important;
+    font-size: .75rem !important;
+    font-weight: 400 !important;
+    line-height: 1.4 !important;
+}
+.cp-user-guide-option > span:last-child { color: var(--cp-primary); font-size: 1.25rem; }
+.cp-user-guide-current-label { margin: .4rem .7rem .25rem; color: var(--cp-muted); font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.cp-user-guide-topics { display: grid; gap: .15rem; }
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-topic[data-guide-topic] { align-items: flex-start; flex-direction: column; justify-content: center; gap: .2rem; }
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-topic[data-guide-topic][aria-current="page"] {
+    border-left: .25rem solid var(--cp-primary) !important;
+    padding-left: .6rem !important;
+    background: var(--cp-success-bg) !important;
+    color: var(--cp-text) !important;
+}
+.cp-navigation .cp-user-guide-panel .cp-user-guide-current-indicator {
+    color: var(--cp-primary-hover) !important;
+    font-size: .6875rem !important;
+    font-weight: 750 !important;
+}
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-back[data-guide-back-to-home] {
+    min-height: 2.5rem !important;
+    padding: .4rem .6rem !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--cp-link) !important;
+    font-size: .8125rem !important;
+    font-weight: 650 !important;
+}
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-back[data-guide-back-to-home]:is(:hover, :focus-visible) {
+    background: var(--cp-success-bg) !important;
+    color: var(--cp-text) !important;
+}
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-topic[data-guide-topic]:focus-visible,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-option:focus-visible,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-back:focus-visible,
+.cp-navigation .cp-user-guide-panel button.cp-user-guide-close:focus-visible,
+.cp-navigation .cp-user-guide-intro button.cp-user-guide-close:focus-visible,
+.cp-navigation .cp-user-guide-overlay button.cp-user-guide-close:focus-visible {
+    outline: 3px solid var(--cp-focus) !important;
+    outline-offset: 2px !important;
+}
+.cp-user-guide-message,
+.cp-user-guide-status,
+.cp-user-guide-prerequisite {
+    margin: .5rem 0 0;
+    border-radius: .6rem;
+    padding: .75rem;
+    background: var(--cp-surface-alt);
+    color: var(--cp-muted);
+    font-size: .8125rem;
+    line-height: 1.5;
+}
+.cp-navigation .cp-user-guide-prerequisite h3 { margin: 0 0 .5rem; color: var(--cp-text) !important; font-size: .95rem !important; }
+.cp-user-guide-prerequisite p { margin: 0 0 .65rem; color: var(--cp-text) !important; }
+.cp-user-guide-prerequisite a { display: inline-flex; min-height: 2.5rem; align-items: center; border-radius: .5rem; padding: .55rem .75rem; background: var(--cp-primary); color: var(--cp-on-primary); font-size: .8125rem; font-weight: 700; text-decoration: none; }
+.cp-user-guide-prerequisite a:hover { background: var(--cp-primary-hover); }
+.cp-user-guide-overlay { position: fixed; z-index: 10000; inset: 0; pointer-events: none; }
+.cp-user-guide-overlay[data-guide-targetless="true"] [data-guide-spotlight],
+.cp-user-guide-overlay[data-guide-targetless="true"] [data-guide-target-blocker] { display: none !important; }
+.cp-user-guide-shade,
+.cp-user-guide-target-blocker,
+.cp-user-guide-spotlight { position: fixed; }
+.cp-user-guide-shade { background: rgb(18 32 36 / 68%); pointer-events: auto; }
+.cp-user-guide-target-blocker { z-index: 1; border-radius: .8rem; pointer-events: auto; }
+.cp-user-guide-spotlight { z-index: 2; border: 2px solid var(--cp-primary); border-radius: .8rem; box-shadow: 0 0 0 1px var(--cp-surface); pointer-events: none; transition: left .16s ease, top .16s ease, width .16s ease, height .16s ease; }
+.cp-user-guide-card {
+    position: fixed;
+    z-index: 3;
+    width: min(24rem, calc(100vw - 2rem));
+    max-height: min(22rem, calc(100dvh - 1.5rem));
+    overflow-y: auto;
+    border: 1px solid var(--cp-border);
+    border-top: .25rem solid var(--cp-primary);
+    border-radius: .9rem;
+    padding: 1.15rem 1.25rem 1rem;
+    background: var(--cp-surface);
+    color: var(--cp-text);
+    box-shadow: 0 .85rem 2.5rem rgb(0 0 0 / 24%);
+    pointer-events: auto;
+}
+.cp-user-guide-close {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    min-height: 2.25rem !important;
+    border: 1px solid var(--cp-border) !important;
+    border-radius: .55rem !important;
+    background: var(--cp-surface) !important;
+    color: var(--cp-muted) !important;
+    font-size: 1.3rem !important;
+}
+.cp-user-guide-tour-close { position: absolute; top: .65rem; right: .65rem; }
+.cp-user-guide-step-copy { padding-right: 2rem; }
+.cp-user-guide-progress { margin: 0 0 .55rem; color: var(--cp-primary); font-size: .75rem; font-weight: 800; }
+.cp-user-guide-card h2 { margin: 0 0 .5rem; color: var(--cp-text); font-size: 1.15rem; line-height: 1.3; }
+.cp-user-guide-card p:not(.cp-user-guide-progress) { margin: 0; color: var(--cp-muted); font-size: .9rem; line-height: 1.55; }
+.cp-user-guide-controls { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.cp-user-guide-button {
+    min-height: 2.75rem !important;
+    border: 1px solid var(--cp-primary) !important;
+    border-radius: .5rem !important;
+    padding: .55rem .9rem !important;
+    background: var(--cp-primary) !important;
+    color: var(--cp-on-primary) !important;
+    font-size: .875rem !important;
+    font-weight: 750 !important;
+}
+.cp-user-guide-button:hover { background: var(--cp-primary-hover) !important; }
+.cp-user-guide-button-secondary { background: var(--cp-surface) !important; color: var(--cp-primary) !important; }
+.cp-user-guide-button-secondary:hover { background: var(--cp-success-bg) !important; }
+.cp-user-guide-overlay :focus-visible,
+.cp-user-guide-panel :focus-visible,
+.cp-user-guide-intro :focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 3px; }
+.cp-navigation .cp-user-guide-overlay button.cp-user-guide-button:not(.secondary):is(:hover, :focus-visible, :active) {
+    border-color: var(--cp-primary-hover) !important;
+    background: var(--cp-primary-hover) !important;
+    color: var(--cp-on-primary) !important;
+}
+.cp-navigation .cp-user-guide-overlay button.cp-user-guide-button-secondary.secondary:is(:hover, :focus-visible, :active) {
+    border-color: var(--cp-primary) !important;
+    background: var(--cp-success-bg) !important;
+    color: var(--cp-primary-hover) !important;
+}
+@media (max-width: 900px) {
+    .cp-user-guide-intro,
+    .cp-user-guide-panel { right: 1rem; }
+}
+@media (max-width: 360px) {
+    .cp-user-guide-card { padding: 1rem; }
+    .cp-user-guide-button { padding-inline: .7rem !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cp-user-guide-spotlight { transition: none; }
+}
+@media print {
+    .cp-user-guide-trigger,
+    .cp-user-guide-intro,
+    .cp-user-guide-panel,
+    .cp-user-guide-overlay { display: none !important; }
+}

@@ -1,8 +1,13 @@
-A reminder from CarePulse
+A reminder to update your health information
 
-When convenient, review your saved health information and add any updates available to you. You do not need to obtain new tests to respond to this reminder.
+Your selected health-update reminder is due. Add any new measurements or notes to keep your CarePulse records current.
 
-Review or update health information:
+Add health update:
 {{ $recordEntryUrl }}
+
+@if ($preferenceUrl)
+Manage notification preferences:
+{{ $preferenceUrl }}
+@endif
 
 This message relates to your CarePulse account. It does not replace advice from a qualified healthcare professional.

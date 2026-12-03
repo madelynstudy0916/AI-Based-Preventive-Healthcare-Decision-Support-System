@@ -5,6 +5,30 @@ click Scan. SYS and DIA fill `value_primary` and `value_secondary` directly.
 Review/edit both fields and use the existing Save measurement button. Scanning
 does not submit the form or save a record. Failed scans preserve entered values.
 
+## Blood-pressure entry policy and high-reading guidance
+
+All new or updated blood-pressure records require systolic 60–260 mmHg and
+diastolic 40–215 mmHg, inclusive, with no more than two decimal places and
+systolic strictly greater than diastolic. These are device-derived CarePulse
+entry limits based on the OMRON HEM-7360-E specification, not universal
+physiological limits, clinical normal ranges or evidence that a reading is
+healthy. The backend enforces the policy independently of JavaScript. Existing
+historical readings are not changed unless an update is submitted.
+
+For values above 180 systolic or above 120 diastolic, the form shows separate
+guidance even when an entry-range error is also present. The reading can be
+saved if it meets the entry rules, and the same guidance remains visible after
+saving. Users with concerning symptoms are told to seek emergency help now;
+otherwise the guidance recommends waiting at least one minute, measuring
+again, and promptly contacting a healthcare professional if it remains very
+high. This is informational guidance, not a diagnosis.
+The symptom and remeasurement guidance follows the
+[American Heart Association emergency guidance (2025)](https://www.heart.org/en/health-topics/high-blood-pressure/understanding-blood-pressure-readings/when-to-call-911-for-high-blood-pressure).
+
+The revision points are `App\Support\BloodPressureEntryPolicy` and
+`resources/js/blood-pressure-policy.js`. Device source:
+[OMRON HEM-7360-E instruction manual (2022)](https://www.omron-healthcare.com/storage/im-hem-7360-e-en-06-01-2022.pdf).
+
 ## Pulse extraction and general recognition update — 22 November 2026
 
 The missing-pulse issue was reproduced on real `reading_018.jpg` (126/78/96).

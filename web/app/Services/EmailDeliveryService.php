@@ -74,7 +74,10 @@ class EmailDeliveryService
     public function healthUpdateReminder(User $user): void
     {
         Mail::to($user->email)->send(
-            new HealthUpdateReminderMail(route('health-records.create'))
+            new HealthUpdateReminderMail(
+                route('health-records.create'),
+                route('profile.preferences.edit'),
+            )
         );
     }
 }

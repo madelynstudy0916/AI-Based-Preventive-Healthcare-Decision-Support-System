@@ -11,3 +11,9 @@ ML/models/cdc-10/pipeline.joblib
 ML/debug/
 ML/data/bp-monitor-seven-segment/
 ML/tests/blood_pressure_ocr/local/
+ML/tests/oximeter/local/
+
+/.env
+/.env.txt
+/web/.env
+/web/.env.txt

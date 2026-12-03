@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\AdminArticleCalendarController;
 use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminManagementController;
+use App\Http\Controllers\ArticleReadingActivityController;
 use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CdcModelEvaluationController;
@@ -19,11 +21,12 @@ use App\Http\Controllers\MyHealthController;
 use App\Http\Controllers\NewPasswordController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordResetLinkController;
+use App\Http\Controllers\PrivateArticleFeedbackController;
 use App\Http\Controllers\ProfilePreferenceController;
 use App\Http\Controllers\ProfileSettingsController;
-use App\Http\Controllers\PrivateArticleFeedbackController;
 use App\Http\Controllers\RecommendationController;
 use App\Http\Controllers\RecommendationMethodologyController;
+use App\Http\Controllers\UserChecklistController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -83,6 +86,12 @@ Route::middleware('auth')->post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(function () {
+    // Serialize concurrent checklist/reading requests so session saves retain active progress.
+    Route::get('/my/checklist', [UserChecklistController::class, 'show'])->block()->name('checklist.show');
+
+    Route::post('/health-education/{article}/reading-activity', [ArticleReadingActivityController::class, 'store'])
+        ->whereNumber('article')->middleware('throttle:90,1')->block()->name('education.reading-activity');
+
     Route::get('/home', [HomeController::class, 'index'])->name('home');
 
     Route::get('/dashboard', [DashboardController::class, 'index'])
@@ -96,6 +105,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
 
     Route::post('/my-health/blood-pressure-ocr', [HealthMeasurementController::class, 'scanBloodPressure'])
         ->name('my-health.blood-pressure-ocr');
+
+    Route::post('/my-health/oximeter-ocr', [HealthMeasurementController::class, 'scanOximeter'])
+        ->middleware('throttle:10,1')->name('my-health.oximeter-ocr');
 
     Route::get('/health-calendar', fn () => redirect()->route('my-health', request()->query()))
         ->name('health-calendar');
@@ -213,6 +225,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsNotAdmin::class])->group(func
     Route::get('/health-education/{article}', [EducationalArticleController::class, 'show'])
         ->name('education.show');
 
+    Route::get('/health-education/{article}/pdf', [EducationalArticleController::class, 'download'])
+        ->whereNumber('article')->name('education.pdf');
+
     Route::post('/health-education/{article}/feedback', [EducationalArticleReviewController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('education.reviews.store');
@@ -274,6 +289,9 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
     Route::get('/admin/education/{article}', [EducationalArticleController::class, 'show'])
         ->name('admin.education.show');
 
+    Route::get('/admin/education/{article}/pdf', [EducationalArticleController::class, 'download'])
+        ->whereNumber('article')->name('admin.education.pdf');
+
     Route::prefix('admin/articles')
         ->name('admin.articles.')
         ->controller(EducationalArticleController::class)
@@ -284,8 +302,18 @@ Route::middleware(['auth', 'verified', EnsureUserIsAdmin::class])->group(functio
             Route::post('/', 'store')->name('store');
             Route::get('/{article}/edit', 'edit')->name('edit');
             Route::put('/{article}', 'update')->name('update');
+            Route::delete('/{article}', 'destroy')->whereNumber('article')->name('destroy');
             Route::patch('/{article}/publish', 'publish')->name('publish');
             Route::patch('/{article}/unpublish', 'unpublish')->name('unpublish');
+            Route::patch('/{article}/schedule/cancel', 'cancelSchedule')->name('schedule.cancel');
+        });
+
+    Route::prefix('admin/articles')
+        ->name('admin.articles.')
+        ->controller(AdminArticleCalendarController::class)
+        ->group(function () {
+            Route::get('/calendar', 'index')->middleware('cache.headers:private;no_store;max_age=0')->name('calendar');
+            Route::get('/calendar/events', 'events')->middleware('cache.headers:private;no_store;max_age=0')->name('calendar.events');
         });
 
     Route::get('/admin/article-feedback', [EducationalArticleReviewController::class, 'index'])

@@ -339,7 +339,7 @@ class HealthUpdateReminderTest extends TestCase
 
                 return $mail->hasTo($user->email)
                     && $mail->recordEntryUrl === route('health-records.create')
-                    && str_contains($content, 'do not need to obtain new tests')
+                    && str_contains($content, 'Add any new measurements or notes')
                     && ! str_contains($content, 'probability')
                     && ! str_contains($content, 'classification');
             });

@@ -1,0 +1,165 @@
+{
+  "evaluation_scope": "Four supplied product photographs used for development acceptance; not held-out or real-world accuracy validation.",
+  "reference_images": 4,
+  "complete_correct_before": 0,
+  "complete_correct_after": 4,
+  "source_sha256": "c29146eecefa66fd7c7bd90907037b4c9d321d5778301b4bc4e206f1ba510cb5",
+  "photos": [
+    {
+      "image": "1_61wjDvbIGDL_desktop.webp",
+      "sha256": "dcf293cd0c3dbecb7244b97d232efd3b48a465faf14e432528af20565ffa7499",
+      "before": {
+        "http_status": 422,
+        "json": {
+          "message": "Could not read the labelled display. Try a sharp, tightly cropped photo with both labels visible, or enter the values manually.",
+          "success": false
+        },
+        "flask_received": true,
+        "decoded": true,
+        "screen_crop_found": false,
+        "raw_first_pass_text": [
+          "bpm",
+          "SpOz%",
+          "96",
+          "PR",
+          "73",
+          "PI%",
+          "10.5",
+          "Rechargeable ",
+          "@%\"",
+          "Alkaline Batfery",
+          "Sv",
+          "AAA ,"
+        ]
+      },
+      "after": {
+        "http_status": 200,
+        "json": {
+          "needs_review": true,
+          "oxygen_saturation": 96,
+          "pulse_rate": 73,
+          "success": true
+        },
+        "laravel_real_http_forwarding_verified": true,
+        "browser_live_flask_autofill_and_edits_verified": true,
+        "scan_saved_records": 0,
+        "save_persisted_types": [
+          "heart_rate"
+        ]
+      }
+    },
+    {
+      "image": "s-l1600.webp",
+      "sha256": "0c8f0594a00ffe516290b807e7e85ba73b42630ae462ebe9f047cc0470c16580",
+      "before": {
+        "http_status": 422,
+        "json": {
+          "message": "Could not read the labelled display. Try a sharp, tightly cropped photo with both labels visible, or enter the values manually.",
+          "success": false
+        },
+        "flask_received": true,
+        "decoded": true,
+        "screen_crop_found": false,
+        "raw_first_pass_text": [
+          "OXIMETER",
+          "%SpOz",
+          "97",
+          "77",
+          "PI%",
+          "3.0",
+          "PRbpm"
+        ]
+      },
+      "after": {
+        "http_status": 200,
+        "json": {
+          "needs_review": true,
+          "oxygen_saturation": 97,
+          "pulse_rate": 77,
+          "success": true
+        },
+        "laravel_real_http_forwarding_verified": true,
+        "browser_live_flask_autofill_and_edits_verified": true,
+        "scan_saved_records": 0,
+        "save_persisted_types": [
+          "heart_rate"
+        ]
+      }
+    },
+    {
+      "image": "images (3).jpg",
+      "sha256": "c4a2c97dab51e393d584c7cb01b2481205a21c6331d2557b79d5dfd6f5399947",
+      "before": {
+        "http_status": 422,
+        "json": {
+          "message": "Could not read the labelled display. Try a sharp, tightly cropped photo with both labels visible, or enter the values manually.",
+          "success": false
+        },
+        "flask_received": true,
+        "decoded": true,
+        "screen_crop_found": false,
+        "raw_first_pass_text": [
+          "PR",
+          "SpOz",
+          "98",
+          "bpm",
+          "86"
+        ]
+      },
+      "after": {
+        "http_status": 200,
+        "json": {
+          "needs_review": true,
+          "oxygen_saturation": 98,
+          "pulse_rate": 86,
+          "success": true
+        },
+        "laravel_real_http_forwarding_verified": true,
+        "browser_live_flask_autofill_and_edits_verified": true,
+        "scan_saved_records": 0,
+        "save_persisted_types": [
+          "heart_rate"
+        ]
+      }
+    },
+    {
+      "image": "2685477353_max.jpg",
+      "sha256": "525c9d5e94bb4023760826c2648e9b359d452f105a7a7ce39e12c9ced1d34308",
+      "before": {
+        "http_status": 422,
+        "json": {
+          "message": "Could not read the labelled display. Try a sharp, tightly cropped photo with both labels visible, or enter the values manually.",
+          "success": false
+        },
+        "flask_received": true,
+        "decoded": true,
+        "screen_crop_found": false,
+        "raw_first_pass_text": [
+          "0",
+          "Hscia",
+          "#SpOz",
+          "618",
+          "PULSE",
+          "Prbpm",
+          "P",
+          "OXIMETER"
+        ]
+      },
+      "after": {
+        "http_status": 200,
+        "json": {
+          "needs_review": true,
+          "oxygen_saturation": 98,
+          "pulse_rate": 75,
+          "success": true
+        },
+        "laravel_real_http_forwarding_verified": true,
+        "browser_live_flask_autofill_and_edits_verified": true,
+        "scan_saved_records": 0,
+        "save_persisted_types": [
+          "heart_rate"
+        ]
+      }
+    }
+  ]
+}

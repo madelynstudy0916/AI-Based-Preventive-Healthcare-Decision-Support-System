@@ -81,7 +81,7 @@ For safe local development, leave `MAIL_MAILER=log` in place; messages are writt
 
 ## Health-update reminders
 
-Users enable health-update reminders and separately choose a 7-, 14-, or 30-day interval in **Settings**. The daily scheduler checks the latest health-record submission time, not login, refresh, or prediction activity. It skips users without a record, users who have not enabled reminders, and users whose email is unverified. A reminder creates one in-app item and sends generic mail linking to the record-only update form; partial information is accepted without a prediction or new tests. A new record cancels the old overdue cycle. The routine-email rule allows at most one reminder email per user per local day.
+Users enable health-update reminders and separately choose a 7-, 14-, or 30-day interval in **Settings**. The daily scheduler checks the latest health-record submission time, not login, refresh, or prediction activity. It skips users without a record, users who have not enabled reminders, and users whose email is unverified. A reminder creates one in-app item and sends generic mail linking to the record-only update form; partial information is accepted without a prediction or new tests. A new record cancels the old overdue cycle. Health-reminder cycles retain their own per-user, Malaysia-local-day duplicate guard; this does not block distinct routine notification emails.
 
 After you manually apply the pending migration, use these commands from the `web` directory:
 
@@ -92,11 +92,36 @@ php artisan schedule:run
 php artisan schedule:work
 ```
 
-The dry-run only lists due user/record IDs, interval, cycle, and due time; with `--user`, it lists only that account. `schedule:run` performs one scheduler tick; the scheduled delivery is at 08:00 `Asia/Kuala_Lumpur`. `schedule:work` keeps checking the schedule. The delivery command is synchronous and does not need a queue worker. Health-update reminders are the only routine reminder email type at this stage and take the one-email-per-user-per-Malaysia-day slot; future routine reminder types must follow that priority/limit. A manually invoked `php artisan health-reminders:send` sends real messages to due users; use the dry-run first. To limit a deliberate manual send to just your verified account, use `php artisan health-reminders:send --user=YOUR_USER_ID`.
+The dry-run only lists due user/record IDs, interval, cycle, and due time; with `--user`, it lists only that account. `schedule:run` performs one scheduler tick; the health-reminder delivery is at 08:00 `Asia/Kuala_Lumpur`. `schedule:work` keeps checking the schedule. Scheduled delivery uses direct synchronous mail and does not need a queue worker. A manually invoked `php artisan health-reminders:send` sends real messages to due users; use the dry-run first. To limit a deliberate manual send to just your verified account, use `php artisan health-reminders:send --user=YOUR_USER_ID`.
 
 The pending migration adds a per-user interval column defaulting to 30 (without changing the existing enabled/disabled setting), adds and backfills a health-information submission timestamp from existing record creation times, makes measurement fields and measurement time nullable so record-only partial updates can be stored, and creates per-cycle channel-attempt tracking. Existing measurements and prediction rows are not rewritten. Reversing the migration is blocked while any record has nullable/missing measurements or a missing measurement time.
 
 To test delivery to your own account, first verify the account's email, opt into reminders, select an interval, and save at least one health record. After it becomes due (or use an already-due record), find your ID in the signed-in account/database, then run `php artisan health-reminders:dry-run --user=YOUR_USER_ID`. Confirm it lists only your account and record before deliberately running `php artisan health-reminders:send --user=YOUR_USER_ID`. The app uses the existing Laravel mail transport: no reminder-specific mail settings are needed. If configuring SMTP locally, use the standard `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SCHEME`, and `MAIL_FROM_ADDRESS` settings; never add credentials to tracked files.
+
+## Routine notification email
+
+Daily activity reminders, monthly monitoring summaries, assessment follow-ups, and relevant article updates use the routine delivery ledger. Users must be active, verified, and opted into the corresponding preference; schedule and source eligibility are rechecked before delivery. Article matching follows the education module's `food_pattern` and `movement_interest` rules; dietary restrictions do not independently create an article match. Distinct event keys have separate delivery opportunities, and routine messages use authenticated CarePulse links without prediction details.
+
+Live routine delivery remains off by default. Configure these environment values only after reviewing and applying the additive migrations:
+
+```text
+NOTIFICATIONS_ROUTINE_DELIVERY_ENABLED=true
+NOTIFICATIONS_ROUTINE_EMAIL_ENABLED=true
+NOTIFICATIONS_EDUCATION_DELIVERY_NOT_BEFORE=2026-11-23T00:00:00+08:00
+```
+
+The first flag enables routine in-app generation; email delivery requires both flags. The education cutoff is mandatory for article updates and should be set to the activation time in ISO-8601 form. Articles published before the cutoff are not replayed. A routine event's email expires after 24 hours; any already-pending event that is still within that window can be sent after email activation if its user preference, consent, recipient, and source remain eligible. Monthly summaries may create the most recently completed month when its preference was already active for that month.
+
+The scheduler must run every minute for routine generation, delivery, and safe article-reply retry processing. Existing health reminders remain scheduled daily at 08:00 Malaysia time. Article-feedback replies are sent synchronously when an administrator replies; their scheduled command only retries failures known to have occurred before transport, while ambiguous transport outcomes are never resent automatically. These paths send directly through Laravel Mail, so a database queue setting alone does not require a queue worker.
+
+Apply and review these migrations before activating routine delivery:
+
+```powershell
+php artisan migrate --force --path=database/migrations/2026_11_23_000001_allow_multiple_notification_emails_per_user_per_day.php
+php artisan migrate --force --path=database/migrations/2026_11_23_000002_create_article_feedback_reply_deliveries_table.php
+```
+
+After setting deployment environment values, rebuild Laravel's config cache using the normal deployment process. Do not run `schedule:run`, `schedule:work`, `notifications:generate`, `notifications:deliver`, or `article-feedback:deliver-replies` as an exploratory check in production: these commands can deliver real messages. Use the documented dry-run command only for legacy health reminders before any deliberate live send.
 
 ## License
 

@@ -18,7 +18,7 @@ class AssessmentReadyMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your CarePulse assessment report is ready');
+        return new Envelope(subject: 'Your CarePulse assessment is ready');
     }
 
     public function content(): Content

@@ -56,15 +56,14 @@ class RoutineNotificationGenerator
         }
         if (($type === null || $type === 'assessment_follow_up') && RoutineNotificationPolicy::optedIn($user, 'assessment_followups_enabled', $at)) {
             foreach ($this->store->followUpPredictions((int) $user->id, $at) as $prediction) {
-                if (RoutineNotificationPolicy::followUpDue($user, $prediction, $at) && $this->store->recordedHigherLikelihood((int) $user->id, $prediction)) {
+                if (RoutineNotificationPolicy::followUpDue($user, $prediction, $at)) {
                     $events[] = ['type' => 'assessment_follow_up', 'key' => 'prediction:'.$prediction->id.':follow-up', 'sourceType' => 'prediction_result', 'sourceId' => (int) $prediction->id];
                 }
             }
         }
         if (($type === null || $type === 'education_update') && RoutineNotificationPolicy::optedIn($user, 'education_notifications_enabled', $at)) {
             foreach ($this->store->articles((int) $user->id) as $article) {
-                if ($article->published_at->gte($user->education_notifications_enabled_at) && $article->published_at->lte($at)
-                    && $article->published_at->gt($at->subDays(RoutineNotificationPolicy::EVENT_WINDOW_DAYS))) {
+                if (RoutineNotificationPolicy::educationPublicationIsEligible($user, $article, $at)) {
                     $events[] = ['type' => 'education_update', 'key' => RoutineNotificationPolicy::publicationKey($article), 'sourceType' => 'educational_article', 'sourceId' => (int) $article->id];
                 }
             }

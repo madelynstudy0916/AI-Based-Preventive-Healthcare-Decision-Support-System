@@ -38,6 +38,12 @@ abstract class DatabaseFreeNotificationTestCase extends TestCase
 
     protected function tearDown(): void
     {
+        if ($this->app === null) {
+            parent::tearDown();
+
+            return;
+        }
+
         try {
             Http::assertNothingSent();
             Notification::assertNothingSent();

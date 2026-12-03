@@ -5,6 +5,7 @@
     $selections = session()->hasOldInput() ? old('article_preferences', []) : ($article?->article_preferences ?? []);
     $references = old('references', $article?->referenceEntries() ?? []);
     $references = is_array($references) && count($references) ? $references : [['url' => '', 'label' => '']];
+    $scheduledAt = old('scheduled_at', \App\Support\DisplayTime::localInput($article?->scheduled_at));
     $text = static fn ($value) => is_string($value) ? $value : '';
 @endphp
 <form class="article-editor-form ae-form" method="POST" action="{{ $action }}" novalidate data-article-editor data-errors="{{ json_encode($errors->keys()) }}" data-youtube-title-endpoint="{{ route('admin.articles.youtube-title') }}">
@@ -155,7 +156,32 @@
                 <div class="ae-preview" data-preview></div>
                 <aside class="ae-note">General education only, not a diagnosis or personal medical treatment. Relevance tags do not establish medical suitability. Consult a qualified health professional for personal concerns.</aside>
                 <p class="ae-help">Save draft keeps this article private. Publish saves the entered version and makes it visible to readers. References do not imply a medical review.</p>
-                <button type="submit" name="intent" value="publish" data-publish>Publish article</button>
+                @if (! $article?->isPublished())
+                    <details class="ae-schedule-details" @if ($article?->isScheduled()) open @endif>
+                        <summary>Schedule publication</summary>
+                        <fieldset class="ae-schedule-fields">
+                            <legend>Malaysia time (Asia/Kuala_Lumpur)</legend>
+                            <label for="scheduled_at">Date and time</label>
+                            <x-time-wheel label="Publish time" :minute-step="5">
+                                <input id="scheduled_at" name="scheduled_at" type="datetime-local" step="60" value="{{ $scheduledAt }}" aria-describedby="scheduled-at-help error-scheduled_at" @if ($errors->has('scheduled_at')) aria-invalid="true" @endif>
+                            </x-time-wheel>
+                            <p class="ae-help" id="scheduled-at-help">Choose a future time. CarePulse publishes the article automatically when it is due.</p>
+                            @include('admin.articles.field-errors', ['field' => 'scheduled_at'])
+                            <button type="submit" class="secondary" name="intent" value="schedule" data-schedule>
+                                {{ $article?->isScheduled() ? 'Update schedule' : 'Schedule article' }}
+                            </button>
+                        </fieldset>
+                    </details>
+                @else
+                    <p class="ae-help">This article is already published. Saving published updates keeps it visible and preserves its original publication time. Future revisions cannot be scheduled.</p>
+                @endif
+                @if ($article?->isScheduled())
+                    <button type="submit" name="intent" value="publish" data-publish>Publish now</button>
+                @elseif ($article?->isPublished())
+                    <button type="submit" name="intent" value="publish" data-publish>Save published updates</button>
+                @else
+                    <button type="submit" name="intent" value="publish" data-publish>Publish now</button>
+                @endif
             </section>
             <div class="ae-actions">
                 <button type="submit" class="secondary" name="intent" value="draft">Save draft</button>
@@ -164,4 +190,19 @@
             <p class="ae-help" data-save-status role="status" hidden></p>
         </div>
     </div>
+    <dialog class="cp-dialog ae-schedule-confirm-dialog" data-schedule-confirmation aria-labelledby="schedule-confirmation-title" aria-describedby="schedule-confirmation-message">
+        <div class="confirmation-dialog-content">
+            <h2 id="schedule-confirmation-title">Confirm article schedule</h2>
+            <p id="schedule-confirmation-message" data-schedule-confirmation-message>Review these details before scheduling the article.</p>
+            <dl class="ae-schedule-confirm-details">
+                <div><dt>Article</dt><dd data-schedule-confirmation-title-value></dd></div>
+                <div><dt>Publication date</dt><dd data-schedule-confirmation-date></dd></div>
+                <div><dt>Malaysia time</dt><dd data-schedule-confirmation-time></dd></div>
+            </dl>
+            <div class="confirmation-dialog-actions">
+                <button type="button" class="secondary" data-schedule-confirm-cancel autofocus>Go back</button>
+                <button type="button" class="button" data-schedule-confirm-submit>Schedule article</button>
+            </div>
+        </div>
+    </dialog>
 </form>

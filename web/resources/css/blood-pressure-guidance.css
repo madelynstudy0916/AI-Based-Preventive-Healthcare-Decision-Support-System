@@ -1,0 +1,32 @@
+.blood-pressure-high-guidance {
+    margin: 1rem 0;
+    padding: 1rem 1.125rem;
+    border: 2px solid var(--cp-warning, #9a5b00);
+    border-left-width: .5rem;
+    border-radius: .75rem;
+    background: var(--cp-warning-bg, #fff4d6);
+    color: var(--cp-text);
+}
+
+.blood-pressure-high-guidance[hidden] {
+    display: none;
+}
+
+.blood-pressure-high-guidance h4 {
+    margin: 0 0 .45rem;
+    color: var(--cp-text);
+    font-size: 1rem;
+}
+
+.blood-pressure-high-guidance p {
+    margin: .45rem 0 0;
+    line-height: 1.55;
+}
+
+.blood-pressure-high-guidance strong {
+    color: var(--cp-danger, #a12622);
+}
+
+.health-update-error:empty {
+    display: none;
+}

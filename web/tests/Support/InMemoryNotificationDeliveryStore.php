@@ -71,8 +71,6 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
 
     public array $articles = [];
 
-    public array $alerts = [];
-
     public int $operations = 0;
 
     public int $transactions = 0;
@@ -156,7 +154,8 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
         if ($sourceType === 'prediction_result') {
             $prediction = $this->prediction((int) $user->id, (int) $sourceId);
 
-            return $prediction !== null && $this->recordedHigherLikelihood((int) $user->id, $prediction);
+            return $prediction !== null && $prediction->healthRecord !== null
+                && (int) $prediction->healthRecord->user_id === (int) $user->id;
         }
         if ($sourceType === 'educational_article' && isset($this->articles[$sourceId])) {
             return $this->article((int) $user->id, (int) $sourceId) !== null;
@@ -199,19 +198,13 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
             ->map(fn ($prediction) => $this->prediction($userId, (int) $prediction->id))->values();
     }
 
-    public function recordedHigherLikelihood(int $userId, PredictionResult $prediction): bool
-    {
-        return (int) $prediction->user_id === $userId && $prediction->healthRecord !== null
-            && (int) $prediction->healthRecord->user_id === $userId && ($this->alerts[$prediction->id] ?? null) === true;
-    }
-
     public function articles(int $userId): Collection
     {
         $user = $this->users[$userId];
 
         return collect($this->articles)->filter(fn ($article) => $article->isPublished()
-            && in_array($article->category, ['diet', 'activity'], true)
-            && ($article->target_preference === null || $article->target_preference === ($article->category === 'diet' ? $user->food_pattern : $user->movement_interest)))->values();
+            && ($this->matchesPreference($article, $user, 'food_pattern', 'diet', $user->food_pattern)
+                || $this->matchesPreference($article, $user, 'movement_interest', 'activity', $user->movement_interest)))->values();
     }
 
     public function article(int $userId, int $articleId): ?EducationalArticle
@@ -221,12 +214,6 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
 
     public function emailSlotTaken(User $user, string $localDate, ?int $exceptLegacyDelivery = null): bool
     {
-        foreach ($this->deliveries as $delivery) {
-            if ($delivery->user_id === $user->id && $delivery->email_slot_date?->format('Y-m-d') === $localDate) {
-                return true;
-            }
-        }
-
         foreach ($this->legacyDeliveries as $row) {
             if ((int) $row->user_id !== (int) $user->id || (int) $row->id === $exceptLegacyDelivery) {
                 continue;
@@ -241,5 +228,24 @@ class InMemoryNotificationDeliveryStore extends NotificationDeliveryStore
         }
 
         return in_array($user->id.':'.$localDate, $this->legacyEmailDates, true);
+    }
+
+    private function matchesPreference(
+        EducationalArticle $article,
+        User $user,
+        string $group,
+        string $legacyCategory,
+        ?string $preference,
+    ): bool {
+        $articlePreferences = $article->article_preferences;
+        if (is_array($articlePreferences) && array_key_exists($group, $articlePreferences)) {
+            return $preference !== null
+                && is_array($articlePreferences[$group])
+                && in_array($preference, $articlePreferences[$group], true);
+        }
+
+        return $article->category === $legacyCategory
+            && ($article->target_preference === null
+                || ($preference !== null && $article->target_preference === $preference));
     }
 }

@@ -79,6 +79,64 @@ class AdminDashboardTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_lifetime_summary_cards_link_to_existing_management_routes_while_today_cards_remain_static(): void
+    {
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk();
+        $document = new \DOMDocument;
+        $previousErrors = libxml_use_internal_errors(true);
+        $document->loadHTML($response->getContent());
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousErrors);
+        $xpath = new \DOMXPath($document);
+
+        $userCard = $xpath->query('//a[contains(concat(" ", normalize-space(@class), " "), " admin-stat-link ")][.//h2[normalize-space()="Total Registered Users"]]')->item(0);
+        $articleCard = $xpath->query('//a[contains(concat(" ", normalize-space(@class), " "), " admin-stat-link ")][.//h2[normalize-space()="Total Articles"]]')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $userCard);
+        $this->assertInstanceOf(\DOMElement::class, $articleCard);
+        $this->assertSame(route('admin.users.index'), $userCard->getAttribute('href'));
+        $this->assertSame(route('admin.articles.index'), $articleCard->getAttribute('href'));
+        $this->assertStringContainsString('View all users', $userCard->textContent);
+        $this->assertStringContainsString('Manage articles', $articleCard->textContent);
+        $this->assertSame(0, $xpath->query('.//a|.//button', $userCard)->length);
+        $this->assertSame(0, $xpath->query('.//a|.//button', $articleCard)->length);
+
+        foreach (['New Users Today', 'Published Today'] as $staticLabel) {
+            $this->assertSame(1, $xpath->query('//article[contains(concat(" ", normalize-space(@class), " "), " admin-stat ")][.//h2[normalize-space()="' . $staticLabel . '"]]')->length);
+            $this->assertSame(0, $xpath->query('//a[contains(concat(" ", normalize-space(@class), " "), " admin-stat-link ")][.//h2[normalize-space()="' . $staticLabel . '"]]')->length);
+        }
+    }
+
+    public function test_activity_panels_use_independent_columns_and_recent_articles_follow_both_columns(): void
+    {
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk();
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+
+        $left = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " admin-activity-columns ")]/div[contains(concat(" ", normalize-space(@class), " "), " admin-dashboard-column--left ")]')->item(0);
+        $right = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " admin-activity-columns ")]/div[contains(concat(" ", normalize-space(@class), " "), " admin-dashboard-column--right ")]')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $left);
+        $this->assertInstanceOf(\DOMElement::class, $right);
+        $this->assertSame(['User Registration Trend', 'User Engagement Overview', 'Attention Centre', 'Article Feedback'], array_map(
+            static fn (\DOMElement $heading): string => trim($heading->textContent),
+            iterator_to_array($xpath->query('.//h2', $left)),
+        ));
+        $this->assertSame(['Educational Content Distribution', 'Article Content Maintenance'], array_map(
+            static fn (\DOMElement $heading): string => trim($heading->textContent),
+            iterator_to_array($xpath->query('.//h2', $right)),
+        ));
+
+        $activityColumns = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " admin-activity-columns ")]')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $activityColumns);
+        $dashboardSections = $xpath->query('//main[@id="main-content"]/*[self::div[contains(@class, "admin-activity-columns")] or self::section[contains(@class, "admin-recent")]]');
+        $this->assertCount(2, iterator_to_array($dashboardSections));
+        $this->assertStringContainsString('admin-activity-columns', $dashboardSections->item(0)->getAttribute('class'));
+        $this->assertStringContainsString('admin-recent', $dashboardSections->item(1)->getAttribute('class'));
+        $feedback = $xpath->query('.//section[contains(@class, "admin-feedback")]', $left)->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $feedback);
+        $this->assertSame(1, $xpath->query('//section[contains(@class, "admin-feedback")]')->length);
+    }
+
     public function test_periods_include_zero_days_and_do_not_change_lifetime_totals(): void
     {
         $admin = $this->admin();
@@ -118,6 +176,49 @@ class AdminDashboardTest extends TestCase
             ->assertViewHas('recentArticles', fn ($articles) => $articles->count() === 5 && $articles->first()->title === 'Missing publication details' && ! $articles->contains('id', $old->id))
             ->assertSee('Review suggested')->assertSee('Missing required text or publication details')
             ->assertSee('1 Apr 2026')->assertDontSee('Everything is up to date. No outstanding content tasks.');
+    }
+
+    public function test_recent_article_categories_use_current_preference_groups_and_legacy_fallback(): void
+    {
+        $diet = $this->article([
+            'title' => 'Diet preference article', 'category' => null,
+            'article_preferences' => ['food_pattern' => ['vegan']], 'updated_at' => now()->subMinutes(1),
+        ]);
+        $activity = $this->article([
+            'title' => 'Activity preference article', 'category' => null,
+            'article_preferences' => ['movement_interest' => ['cycling']], 'updated_at' => now()->subMinutes(2),
+        ]);
+        $both = $this->article([
+            'title' => 'Multiple preference categories', 'category' => null,
+            'article_preferences' => [
+                'dietary_restrictions' => ['gluten_free'],
+                'movement_interest' => ['walking'],
+            ], 'updated_at' => now()->subMinutes(3),
+        ]);
+        $legacy = $this->article([
+            'title' => 'Legacy activity article', 'category' => 'activity', 'target_preference' => 'walking',
+            'updated_at' => now()->subMinutes(4),
+        ]);
+        $uncategorised = $this->article([
+            'title' => 'No valid assignment', 'category' => null,
+            'article_preferences' => ['retired_group' => ['unknown_value']], 'updated_at' => now()->subMinutes(5),
+        ]);
+
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk();
+        $labels = $response->viewData('recentArticleCategories');
+        $this->assertSame(['Diet education'], $labels[$diet->id]);
+        $this->assertSame(['Activity education'], $labels[$activity->id]);
+        $this->assertSame(['Diet education', 'Activity education'], $labels[$both->id]);
+        $this->assertSame(['Activity education'], $labels[$legacy->id]);
+        $this->assertSame([], $labels[$uncategorised->id]);
+
+        $response->assertSee('Diet education, Activity education')->assertSee('Uncategorised');
+        $dom = new \DOMDocument;
+        $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($dom);
+        $uncategorisedRow = $xpath->query('//tr[th[.//a[normalize-space()="No valid assignment"]]]')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $uncategorisedRow);
+        $this->assertSame('Uncategorised', trim($xpath->query('./td[1]', $uncategorisedRow)->item(0)->textContent));
     }
 
     public function test_assessments_count_successful_owned_records_once_even_with_multiple_models(): void
@@ -205,12 +306,17 @@ class AdminDashboardTest extends TestCase
     {
         $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()
             ->assertSee('Educational Content Distribution')->assertDontSee('Articles by Category')
-            ->assertDontSee('View category data')->assertSee('Existing categories and editor selections are shown with zero counts.')
+            ->assertDontSee('View category data')->assertSee('Expand a category and show empty selections to inspect all available matches.')
             ->assertViewHas('distributionMax', 1);
         $categories = $response->viewData('contentDistribution');
         $this->assertSame(['Diet education', 'Activity education'], array_column($categories, 'label'));
         $this->assertSame([0, 0], array_column($categories, 'count'));
-        $this->assertSame(['All users with any preference', ...array_values(User::FOOD_PATTERNS)], array_column($categories[0]['selections'], 'label'));
+        $this->assertSame([
+            'All users with any preference', ...array_values(User::FOOD_PATTERNS),
+            'Dietary restrictions · Lactose-free', 'Dietary restrictions · Gluten-free',
+            'Dietary restrictions · Nut avoidance', 'Dietary restrictions · Seafood avoidance',
+            'Dietary restrictions · Other',
+        ], array_column($categories[0]['selections'], 'label'));
         $this->assertSame(['All users with any preference', ...array_values(User::MOVEMENT_INTERESTS)], array_column($categories[1]['selections'], 'label'));
         foreach ($categories as $category) {
             $this->assertSame([0], array_values(array_unique(array_column($category['selections'], 'count'))));
@@ -219,10 +325,16 @@ class AdminDashboardTest extends TestCase
         $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($dom);
         $this->assertSame(2, $xpath->query('//details[@data-content-category]/summary')->length);
-        $this->assertSame(1, $xpath->query('//details[@data-content-category and @open]')->length);
-        $this->assertSame(13, $xpath->query('//details[@data-content-category]//li')->length);
+        $response->assertSee('11 selections')->assertSee('7 selections');
+        $this->assertSame(0, $xpath->query('//details[@data-content-category and @open]')->length);
+        $this->assertSame(18, $xpath->query('//details[@data-content-category]//li')->length);
+        $this->assertSame(18, $xpath->query('//details[@data-content-category]//li[@hidden]')->length);
+        $this->assertSame(0, $xpath->query('//button[@data-empty-selection-toggle and @aria-expanded="true"]')->length);
+        $this->assertSame(2, $xpath->query('//button[@data-empty-selection-toggle][@aria-expanded="false"]')->length);
+        $response->assertSee('Show 11 empty selections')->assertSee('Show 7 empty selections')
+            ->assertSee('Every selection currently has zero published articles.');
         $this->assertSame(0, $xpath->query('//section[@aria-labelledby="category-heading"]//table')->length);
-        $this->assertSame(13, $xpath->query('//details[@data-content-category]//span[@style="width: 0%"]')->length);
+        $this->assertSame(18, $xpath->query('//details[@data-content-category]//span[@style="width: 0%"]')->length);
     }
 
     public function test_content_distribution_counts_publications_once_and_uses_one_scale_for_all_categories(): void
@@ -255,11 +367,78 @@ class AdminDashboardTest extends TestCase
         $dom = new \DOMDocument;
         $dom->loadHTML($response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($dom);
+        $this->assertSame(0, $xpath->query('//details[@data-content-category and @open]')->length);
+        foreach (['Diet education' => $diet, 'Activity education' => $activity] as $label => $category) {
+            $categoryDetails = $xpath->query('//details[@data-content-category][summary[contains(., "'.$label.'")]]')->item(0);
+            $this->assertNotNull($categoryDetails);
+            $emptyCount = count(array_filter($category['selections'], static fn (array $selection): bool => $selection['count'] === 0));
+            $button = $xpath->query('.//button[@data-empty-selection-toggle]', $categoryDetails)->item(0);
+            $this->assertNotNull($button);
+            $this->assertSame($emptyCount, (int) preg_replace('/\D+/', '', $button->textContent));
+            $this->assertSame($emptyCount, $xpath->query('.//li[@hidden]', $categoryDetails)->length);
+            $this->assertSame(count($category['selections']) - $emptyCount, $xpath->query('.//li[not(@hidden)]', $categoryDetails)->length);
+        }
         foreach (['Vegetarian' => '75%', 'Vegan' => '25%', 'Walking' => '100%', 'Cycling' => '0%'] as $label => $width) {
             $bar = $xpath->query('//li[div/span[text()="'.$label.'"]]/div[@aria-hidden="true"]/span')->item(0);
             $this->assertNotNull($bar);
             $this->assertSame('width: '.$width, $bar->getAttribute('style'));
         }
+    }
+
+    public function test_distribution_uses_current_editor_tags_and_deduplicates_categories_and_selections(): void
+    {
+        $this->article([
+            'category' => 'diet', // retained legacy classification is not counted twice
+            'article_preferences' => ['food_pattern' => ['vegan', 'vegetarian', 'vegan']],
+            'published_at' => now(),
+        ]);
+        $this->article([
+            'category' => 'diet',
+            'article_preferences' => [
+                'food_pattern' => ['vegan'],
+                'dietary_restrictions' => ['gluten_free'],
+                'movement_interest' => ['walking', 'walking'],
+            ],
+            'published_at' => now(),
+        ]);
+        $this->article([
+            'category' => null,
+            'article_preferences' => ['movement_interest' => ['cycling']],
+            'published_at' => now(),
+        ]);
+        $this->article([
+            'category' => 'retired_category',
+            'article_preferences' => ['unknown_group' => ['unknown_value']],
+            'published_at' => now(),
+        ]);
+        $this->article([
+            'category' => 'activity',
+            'article_preferences' => ['movement_interest' => ['swimming']],
+            // A draft must never contribute to the distribution.
+        ]);
+
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()
+            ->assertViewHas('publishedArticles', 4)->assertViewHas('distributionMax', 2);
+        $categories = collect($response->viewData('contentDistribution'))->keyBy('label');
+        $diet = collect($categories['Diet education']['selections'])->keyBy('key');
+        $activity = collect($categories['Activity education']['selections'])->keyBy('key');
+
+        $this->assertSame(2, $categories['Diet education']['count']);
+        $this->assertSame(2, $categories['Activity education']['count']);
+        $this->assertSame(1, $categories['Uncategorised']['count']);
+        $this->assertSame(2, $diet['vegan']['count']);
+        $this->assertSame(1, $diet['vegetarian']['count']);
+        $this->assertSame(1, $diet['dietary_restrictions:gluten_free']['count']);
+        $this->assertSame(1, $activity['walking']['count']);
+        $this->assertSame(1, $activity['cycling']['count']);
+        $this->assertSame(1, $categories['Uncategorised']['selections'][0]['count']);
+
+        $updated = EducationalArticle::query()->where('category', 'diet')->firstOrFail();
+        $updated->forceFill(['article_preferences' => ['movement_interest' => ['dancing']]])->save();
+        $refreshed = $this->get(route('admin.dashboard'))->assertOk()->viewData('contentDistribution');
+        $refreshed = collect($refreshed)->keyBy('label');
+        $this->assertSame(3, $refreshed['Activity education']['count']);
+        $this->assertSame(1, collect($refreshed['Activity education']['selections'])->firstWhere('key', 'dancing')['count']);
     }
 
     public function test_distribution_retains_stored_legacy_classifications_without_losing_counts(): void
@@ -269,11 +448,10 @@ class AdminDashboardTest extends TestCase
         $this->article(['category' => 'diet', 'target_preference' => 'old_food_choice', 'published_at' => now()]);
         $this->article(['category' => 'diet', 'target_preference' => '', 'published_at' => now()]);
         $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()
-            ->assertSee('archived_category')->assertSee('retired_selection')->assertSee('Uncategorised');
+            ->assertDontSee('archived_category')->assertDontSee('retired_selection')->assertSee('Uncategorised');
         $categories = collect($response->viewData('contentDistribution'))->keyBy('label');
         $this->assertSame(3, $categories->sum('count'));
-        $this->assertSame(0, $categories['archived_category']['count']);
-        $this->assertSame(0, $categories['archived_category']['selections'][1]['count']);
+        $this->assertSame(1, $categories['Uncategorised']['count']);
         $diet = collect($categories['Diet education']['selections'])->keyBy('label');
         $this->assertSame(1, $diet['old_food_choice']['count']);
         $this->assertSame(1, $diet['Unspecified selection (empty value)']['count']);

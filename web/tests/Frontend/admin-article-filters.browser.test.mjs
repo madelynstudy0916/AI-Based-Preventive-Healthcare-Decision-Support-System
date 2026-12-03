@@ -23,6 +23,7 @@ test('changing the article category clears stale preferences and limits availabl
         }
 
         response.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        response.setHeader('Access-Control-Allow-Origin', '*');
         response.end(await readFile(modulePath));
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

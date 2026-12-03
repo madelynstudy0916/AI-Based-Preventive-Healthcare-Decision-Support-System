@@ -107,8 +107,13 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->assertDatabaseCount('health_records', 1);
         $this->assertDatabaseHas('in_app_notifications', ['prediction_result_id' => $saved->id, 'type' => 'assessment_completed']);
         $response = $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('CDC Detailed Lifestyle Random Forest')
-            ->assertSee('Not a clinical probability')->assertSee('cannot rule out diabetes')->assertSee('90 min/week')
-            ->assertSee('1.64 times/day')->assertDontSee('Strongest upward contributions');
+            ->assertSee('Not a clinical probability')->assertSee('cannot rule out diabetes')->assertSee('90.00 moderate-equivalent min/week')
+            ->assertSee('1.64 times/day')->assertDontSee('Strongest upward contributions')
+            ->assertSee('data-guide-page="results"', false)
+            ->assertSee('data-guide-target="assessment-result-summary"', false)
+            ->assertSee('data-guide-target="assessment-explanation"', false)
+            ->assertSee('data-guide-target="assessment-recommendations"', false)
+            ->assertSee('data-guide-topic-url="'.route('prediction.show', $saved->id).'"', false);
         $this->preview('result', $response->getContent());
         $this->get(route('dashboard'))->assertOk()->assertSee('Latest health assessment')->assertDontSee('CDC Detailed Lifestyle Random Forest')->assertSee('Fruit frequency (including pure juice)')->assertSee('1.64')
             ->assertViewHas('latestCdcAssessment', fn ($item) => $item->id === $saved->id)
@@ -316,7 +321,7 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->assertSame(CdcLifestyleAssessment::VERSION, $saved->model_version);
         $this->assertSame(CdcLifestyleAssessment::ARTIFACT, $saved->artifact_id);
         $this->assertSame(CdcLifestyleAssessment::THRESHOLD, $saved->classification_threshold);
-        $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('Your answers at a glance');
+        $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('Review your saved lifestyle answers');
     }
 
     public function test_saved_result_attention_labels_normalize_answers_and_use_unrounded_snapshot_measurements(): void
@@ -333,6 +338,7 @@ class CdcLifestyleAssessmentTest extends TestCase
         $inputs['HighChol'] = 'unknown';
         $inputs['Smoker'] = 1;
         $inputs['age_years'] = 19;
+        $inputs['pregnant'] = 'no';
         $inputs['height_cm'] = 170;
         $inputs['weight_kg'] = 66.46;
         $saved->update(['predicted_outcome' => 0, 'input_snapshot' => $inputs, 'feature_snapshot' => [
@@ -344,8 +350,8 @@ class CdcLifestyleAssessmentTest extends TestCase
             ->assertSee('Diabetes not predicted')
             ->assertSee('Smoking history reported')
             ->assertSee('This does not establish whether you currently smoke.')
-            ->assertSee('Low recorded activity')
-            ->assertSee('Low fruit/juice frequency')
+            ->assertSee('Non-work physical activity')
+            ->assertSee('Less than once a day recorded.')
             ->assertSee('23.0 kg/m²')
             ->assertDontSee('High blood pressure reported')
             ->assertDontSee('High cholesterol reported')
@@ -354,7 +360,7 @@ class CdcLifestyleAssessmentTest extends TestCase
 
         $inputs['weight_kg'] = 66.47;
         $saved->update(['input_snapshot' => $inputs]);
-        $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('High BMI');
+        $this->get(route('prediction.show', $saved->id))->assertOk()->assertSee('Your calculated BMI meets or exceeds the adult review reference.');
 
         $features = $saved->feature_snapshot;
         $features['ActivityMinutes'] = 0;
@@ -363,7 +369,7 @@ class CdcLifestyleAssessmentTest extends TestCase
         $saved->update(['feature_snapshot' => $features]);
         $this->get(route('prediction.show', $saved->id))->assertOk()
             ->assertSee('No activity recorded')->assertSee('No fruit/juice consumption recorded.')
-            ->assertSee('No vegetable consumption recorded.')->assertSee('0 min/week');
+            ->assertSee('No vegetable consumption recorded.')->assertSee('0.00 moderate-equivalent min/week');
 
         unset($features['ActivityMinutes']);
         $saved->update(['feature_snapshot' => $features]);
@@ -387,21 +393,21 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->assertDatabaseCount('prediction_results', 2);
         $first = $user->predictionResults()->oldest('id')->firstOrFail();
         $latest = $user->predictionResults()->latest('id')->firstOrFail();
-        $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('view the previous result');
+        $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('Saved assessment comparison');
         $original = $first->input_snapshot;
         foreach (['calibration_status' => 'other-calibration', 'encoder_signature' => str_repeat('a', 64),
             'encoder_version' => 'other-encoder', 'schema_version' => 'other-schema'] as $field => $value) {
             $changed = $original;
             $changed['_provenance'][$field] = $value;
             $first->update(['input_snapshot' => $changed]);
-            $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('No previous compatible detailed assessment')->assertDontSee('view the previous result');
+            $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('No previous compatible detailed assessment')->assertDontSee('Saved assessment comparison');
         }
         $first->update(['input_snapshot' => $original]);
         $first->update(['classification_threshold' => sprintf('%.17g', CdcLifestyleAssessment::THRESHOLD + 1e-8)]);
         $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('No previous compatible detailed assessment');
         $first->update(['classification_threshold' => sprintf('%.17g', CdcLifestyleAssessment::THRESHOLD)]);
         config(['cdc_assessment.driver' => 'legacy_lr']);
-        $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('view the previous result');
+        $this->get(route('prediction.show', $latest->id))->assertOk()->assertSee('Saved assessment comparison');
     }
 
     public function test_history_compares_the_stored_threshold_without_a_float_round_trip(): void
@@ -427,13 +433,13 @@ class CdcLifestyleAssessmentTest extends TestCase
             DB::table('prediction_results')->where('id', $current->id)->value('classification_threshold')
         );
         $this->get(route('prediction.show', $current->id))->assertOk()
-            ->assertSee('view the previous result')
+            ->assertSee('Saved assessment comparison')
             ->assertDontSee('No previous compatible detailed assessment');
 
         $previous->update(['classification_threshold' => 0.3427416]);
         $this->get(route('prediction.show', $current->id))->assertOk()
             ->assertSee('No previous compatible detailed assessment')
-            ->assertDontSee('view the previous result');
+            ->assertDontSee('Saved assessment comparison');
     }
 
     public function test_recorded_lifestyle_profile_uses_attention_rules_and_preserves_unknown_states(): void
@@ -446,7 +452,7 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
         $saved = $user->predictionResults()->firstOrFail();
         $baseInputs = array_replace($saved->input_snapshot, ['age_years' => 30, 'height_cm' => 165, 'weight_kg' => 70,
-            'activity_any' => 'yes', 'HighBP' => 0, 'HighChol' => 0, 'Smoker' => 0]);
+            'pregnant' => 'no', 'activity_any' => 'yes', 'HighBP' => 0, 'HighChol' => 0, 'Smoker' => 0]);
         $baseFeatures = array_replace($saved->feature_snapshot, ['ActivityMinutes' => 0, 'FruitFrequency' => .14, 'VegetableFrequency' => 1.72]);
         $cases = [
             'reference example' => [[], [], [1, 1, 1, 0]],
@@ -454,6 +460,7 @@ class CdcLifestyleAssessmentTest extends TestCase
             'all true' => [[], ['ActivityMinutes' => 149, 'FruitFrequency' => .99, 'VegetableFrequency' => .99], [1, 1, 1, 1]],
             'BMI inapplicable at eighteen' => [['age_years' => 18], [], [null, 1, 1, 0]],
             'BMI inapplicable during pregnancy' => [['pregnant' => 'yes'], [], [null, 1, 1, 0]],
+            'missing pregnancy status' => [['pregnant' => null], [], [null, 1, 1, 0]],
             'missing age' => [['age_years' => null], [], [null, 1, 1, 0]],
             'missing height' => [['height_cm' => null], [], [null, 1, 1, 0]],
             'missing dietary snapshot' => [['diet' => []], [], [1, 1, 1, 0]],
@@ -473,29 +480,28 @@ class CdcLifestyleAssessmentTest extends TestCase
             $response = $this->get(route('prediction.show', $saved->id))->assertOk();
             $data = $response->viewData('resultData');
             $this->assertSame($expected, array_column($data['flags'], 'value'), $case);
-            $titles = array_column($data['labels'], 'title');
-            foreach ([0 => ['High BMI'], 1 => ['No activity recorded', 'Low recorded activity'], 2 => ['Low fruit/juice frequency'], 3 => ['Low vegetable frequency']] as $index => $attention) {
-                $this->assertSame($expected[$index] === 1, count(array_intersect($attention, $titles)) > 0, $case);
+            foreach ($data['flags'] as $index => $flag) {
+                $this->assertSame($expected[$index] === 1, $flag['status'] === 'Review suggested', $case);
             }
-            $known = count(array_filter($expected, fn ($value) => $value !== null));
-            if ($known < 3) {
-                $response->assertSee('Too few available dimensions')->assertDontSee('data-profile-segment', false);
-            } elseif ($known === 4) {
-                $response->assertSee('data-profile-fill', false);
-            } else {
-                $response->assertDontSee('data-profile-fill', false);
-                // Only adjacent known axes connect; the missing axis is never bridged.
-                $this->assertSame(2, substr_count($response->getContent(), 'data-profile-segment'), $case);
+            $response->assertDontSee('data-profile-fill', false);
+            foreach ($data['flags'] as $flag) {
+                $this->assertContains($flag['value'], [0, 1, null], true);
+            }
+            if ($expected[0] === null) {
+                $response->assertDontSee('data-flag="bmi"', false);
+            }
+            if ($expected === [null, null, null, null]) {
+                $response->assertDontSee('data-profile-segment', false);
             }
             if ($expected === [0, 0, 0, 0]) {
-                $this->assertSame(4, substr_count($response->getContent(), 'cx="300" cy="185"'));
+                $this->assertSame(4, substr_count($response->getContent(), 'cx="210" cy="170"'));
             }
             $this->assertSame($saved->predicted_outcome, $data['class'], $case);
         }
         Http::assertSentCount(2);
     }
 
-    public function test_exact_value_charts_map_saved_dates_and_values_without_fabricating_activity(): void
+    public function test_comparison_maps_saved_dates_and_snapshot_values_without_fabricating_activity(): void
     {
         Mail::fake();
         $this->fakeService();
@@ -513,22 +519,15 @@ class CdcLifestyleAssessmentTest extends TestCase
             $records[] = $saved;
         }
         $response = $this->get(route('prediction.show', $saved->id))->assertOk()
-            ->assertSee('Recorded change: +3.7 kg/m²')->assertSee('No recorded change.')
             ->assertSee('13 Nov 2026, 5:11 PM')->assertSee('14 Nov 2026, 12:03 PM')
-            ->assertSee('Two-assessment comparison')->assertSee('0.14 times/day')->assertSee('1.72 times/day')
-            ->assertDontSee('High blood pressure reported')->assertDontSee('High cholesterol reported')->assertDontSee('Smoking history reported');
-        $this->assertSame([22.0, 25.7], array_column($response->viewData('chartRecords'), 'bmi'));
-        $this->assertSame([1, 1, 1, 0], array_column($response->viewData('resultData')['flags'], 'value'));
-        $html = $response->getContent();
-        $this->assertSame(2, substr_count($html, 'data-zero-marker'));
-        preg_match_all('/data-bar-value="0"[^>]*width="([^"]+)"/', $html, $zeros);
-        $this->assertSame(['0', '0'], $zeros[1]);
-        preg_match_all('/data-bar-value="(0.14|1.72)"[^>]*width="([^"]+)"/', $html, $food);
-        $this->assertEqualsWithDelta(.14 / 1.72, (float) $food[2][0] / (float) $food[2][1], .00001);
-        $this->assertStringContainsString('from 0 to 2', $html);
-        $this->preview('charts-follow-up', $html);
-
-        $single = $this->get(route('prediction.show', $records[0]->id))->assertOk()->assertDontSee('Recorded change:')
+            ->assertSee('0.14 times/day')->assertSee('1.72 times/day');
+        // Linked records are intentionally inconsistent: the immutable input snapshot wins.
+        $this->assertEqualsWithDelta(60 / (1.65 ** 2), $response->viewData('chartRecords')[0]['bmi'], .00001);
+        $this->assertEqualsWithDelta(70 / (1.65 ** 2), $response->viewData('chartRecords')[1]['bmi'], .00001);
+        $this->assertSame([null, 1, 1, 0], array_column($response->viewData('resultData')['flags'], 'value'));
+        $this->assertSame('0.00 min/week', $response->viewData('comparison')[4]['current']);
+        $this->preview('charts-follow-up', $response->getContent());
+        $single = $this->get(route('prediction.show', $records[0]->id))->assertOk()
             ->assertSee('A second compatible assessment will enable comparison.');
         $this->assertCount(1, $single->viewData('chartRecords'));
 
@@ -540,7 +539,7 @@ class CdcLifestyleAssessmentTest extends TestCase
         $this->assertSame([$records[0]->id, $records[1]->id, $third->id], array_column($multiple->viewData('chartRecords'), 'id'));
 
         $records[0]->update(['classification_threshold' => .9]);
-        $filtered = $this->get(route('prediction.show', $third->id))->assertOk()->assertSee('Other historical assessments (not compared)');
+        $filtered = $this->get(route('prediction.show', $third->id))->assertOk()->assertDontSee('Other historical assessments (not compared)');
         $this->assertSame([$records[1]->id, $third->id], array_column($filtered->viewData('chartRecords'), 'id'));
         $records[1]->update(['assessment_date' => DisplayTime::localToUtc('2026-11-16T10:00')]);
         $this->assertCount(1, $this->get(route('prediction.show', $third->id))->assertOk()->viewData('chartRecords'));
@@ -559,12 +558,88 @@ class CdcLifestyleAssessmentTest extends TestCase
         $saved->update(['input_snapshot' => array_replace($saved->input_snapshot, ['pregnant' => true, 'HighBP' => 1, 'HighChol' => 1, 'Smoker' => 1]),
             'feature_snapshot' => array_replace($saved->feature_snapshot, ['VegetableFrequency' => 0])]);
         $response = $this->get(route('prediction.show', $saved->id))->assertOk()->assertDontSee('High BMI')
-            ->assertSee('No comparable saved adult BMI values')->assertDontSee('data-bmi-record', false);
+            ->assertSee('Pregnancy was recorded; this adult BMI reference is not applicable during pregnancy.')->assertDontSee('data-flag="bmi"', false);
         $icons = array_column($response->viewData('resultData')['labels'], 'icon', 'title');
         $this->assertSame('heart-pulse', $icons['High blood pressure reported']);
         $this->assertSame('droplet', $icons['High cholesterol reported']);
         $this->assertSame('cigarette', $icons['Smoking history reported']);
-        $this->assertSame('leaf', $icons['Low vegetable frequency']);
+        $this->assertSame('leaf', $response->viewData('resultData')['flags'][3]['icon']);
+    }
+
+    public function test_result_explains_bmi_eligibility_and_has_one_history_link_inside_comparison(): void
+    {
+        Mail::fake();
+        $this->fakeService();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $token = $this->review();
+        $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+        $saved = $user->predictionResults()->firstOrFail();
+        $original = $saved->input_snapshot;
+        $originalFeatures = $saved->feature_snapshot;
+        $saved->healthRecord->update(['bmi' => 88, 'age' => 60]);
+        $response = $this->get(route('prediction.show', $saved->id))->assertOk()
+            ->assertSee('25.00 kg/m²')->assertSee('Pregnancy status was not recorded.')
+            ->assertDontSee('Labels are rule-based summaries of recorded answers')
+            ->assertDontSee('Other historical assessments (not compared)')
+            ->assertDontSee('view the previous result');
+        $this->assertNull($response->viewData('resultData')['flags'][0]['value']);
+        $this->assertSame($original, $saved->fresh()->input_snapshot);
+        $this->assertSame($originalFeatures, $saved->fresh()->feature_snapshot);
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query('//a[contains(@href, "#assessment-history")]')->length);
+        $this->assertSame(1, $xpath->query('//section[@aria-labelledby="changes-heading"]//a[contains(@href, "#assessment-history")]')->length);
+        $this->assertSame(4, $xpath->query('//article[@data-review-state]//details/summary')->length);
+        $this->assertSame(4, $xpath->query('//article[@data-review-state]//summary[@aria-controls]')->length);
+        $this->assertSame(4, $xpath->query('//article[@data-review-state]//div[@role="region" and @aria-labelledby]')->length);
+        $this->preview('result', $response->getContent());
+        foreach ([['age_years' => null, 'pregnant' => 'no'], ['age_years' => 18, 'pregnant' => 'no'], ['pregnant' => 'yes']] as $changes) {
+            $saved->update(['input_snapshot' => array_replace($original, $changes)]);
+            $data = $this->get(route('prediction.show', $saved->id))->assertOk()->viewData('resultData');
+            $this->assertEqualsWithDelta(25.0, $data['bmi'], .000001);
+            $this->assertNull($data['flags'][0]['value']);
+            $this->assertNotEmpty($data['flags'][0]['explanation']);
+        }
+    }
+
+    public function test_comparison_uses_dates_instead_of_insertion_order_and_rejects_missing_contracts(): void
+    {
+        Mail::fake();
+        $this->fakeService();
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $records = [];
+        foreach (['2026-11-20T12:00', '2026-11-19T12:00', '2026-11-18T12:00', '2026-11-21T12:00'] as $date) {
+            $token = $this->review();
+            $this->post(route('prediction.store'), ['assessment_token' => $token, 'confirmed' => 1])->assertRedirect();
+            $saved = $user->predictionResults()->latest('id')->firstOrFail();
+            $saved->update(['assessment_date' => DisplayTime::localToUtc($date)]);
+            $records[] = $saved;
+        }
+        [$current, $nearest, $older, $future] = $records;
+        $nearest->update(['predicted_outcome' => 1]);
+        $response = $this->get(route('prediction.show', $current->id))->assertOk();
+        $this->assertSame($nearest->id, $response->viewData('previous')->id);
+        $this->assertSame('Changed', $response->viewData('comparison')[0]['difference']);
+        $this->assertNotContains($future->id, array_column($response->viewData('chartRecords'), 'id'));
+        $this->preview('comparison', $response->getContent());
+        $original = $nearest->input_snapshot;
+        foreach (['schema_version', 'encoder_version', 'encoder_signature', 'recall_period', 'calibration_status'] as $field) {
+            $inputs = $original;
+            unset($inputs['_provenance'][$field]);
+            $nearest->update(['input_snapshot' => $inputs]);
+            $this->assertSame($older->id, $this->get(route('prediction.show', $current->id))->assertOk()->viewData('previous')->id);
+        }
+        $nearest->update(['input_snapshot' => $original, 'feature_snapshot' => ['ActivityMinutes' => 90]]);
+        $this->assertSame($older->id, $this->get(route('prediction.show', $current->id))->assertOk()->viewData('previous')->id);
+        $inputs = $current->input_snapshot;
+        unset($inputs['_provenance']['schema_version']);
+        $current->update(['input_snapshot' => $inputs]);
+        $this->get(route('prediction.show', $current->id))->assertOk()->assertViewHas('previous', null);
+        $this->assertDatabaseCount('prediction_results', 4);
+        $this->actingAs(User::factory()->create())->get(route('prediction.show', $current->id))->assertNotFound();
     }
 
     public function test_admin_preserves_original_experiments_and_loads_bounded_results_without_prediction(): void

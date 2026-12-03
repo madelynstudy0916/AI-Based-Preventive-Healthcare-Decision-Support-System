@@ -1,0 +1,64 @@
+/* From Uiverse.io by doniaskima - https://uiverse.io/doniaskima/swift-newt-52
+MIT License, Copyright (c) doniaskima (doniaskima) */
+/* From Uiverse.io by kyle1dev - https://uiverse.io/kyle1dev/afraid-wasp-94
+MIT License, Copyright (c) kyle1dev (Kyle) */
+/* MIT: Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the
+Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions: The above copyright notice and this permission
+notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+
+.cp-checklist-widget { --cp-checklist-lift: 0px; position: fixed; z-index: 75; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--cp-checklist-lift)); color: var(--cp-text); }
+.cp-checklist-widget [hidden] { display: none !important; }
+.cp-checklist-controls { display: grid; gap: .75rem; justify-items: end; }
+.cp-checklist-widget button.cp-checklist-fab { isolation: isolate; position: relative; display: grid; place-items: center; width: 3.125rem; height: 3.125rem; min-height: 3.125rem !important; margin: 0; padding: 0 !important; border: 0; border-radius: 50% !important; background: transparent !important; color: var(--cp-on-primary) !important; }
+.cp-checklist-fab::before, .cp-checklist-fab::after, .cp-checklist-fab-face { position: absolute; inset: 0; border: 1px solid var(--cp-primary); border-radius: 50%; transition: transform .25s ease; }
+.cp-checklist-fab::before { content: ''; z-index: -2; background: var(--cp-selected); transform: translate(2px, 3px); }
+.cp-checklist-fab::after { content: ''; z-index: -1; background: var(--cp-brand-pale-green); transform: translate(-1px, 1px); }
+.cp-checklist-fab-face { display: grid; place-items: center; background: var(--cp-primary); box-shadow: 0 .25rem .75rem rgb(0 31 63 / 15%); }
+.cp-checklist-fab:is(:hover, :focus-visible)::before { transform: rotate(14deg) translate(4px, 3px); }
+.cp-checklist-fab:is(:hover, :focus-visible)::after { transform: rotate(-12deg) translate(-3px, 1px); }
+.cp-checklist-fab:is(:hover, :focus-visible) .cp-checklist-fab-face { transform: rotate(-7deg) translateY(-2px); }
+.cp-checklist-fab:is(:hover, :focus-visible) svg { transform: rotate(7deg); }
+.cp-checklist-widget button:focus-visible, .cp-checklist-widget a:focus-visible { outline: 3px solid var(--cp-focus) !important; outline-offset: 4px !important; }
+.cp-checklist-panel { position: absolute; right: 0; bottom: calc(100% + 1rem); width: min(23rem, calc(100vw - max(1rem, env(safe-area-inset-right)) - max(1rem, env(safe-area-inset-left)))); max-height: min(42rem, calc(100dvh - var(--cp-header-height, 5rem) - 9rem - max(1rem, env(safe-area-inset-bottom)) - var(--cp-checklist-lift))); overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem; border: 1px solid var(--cp-border); border-radius: 1rem; background: var(--cp-surface); box-shadow: 0 .75rem 2.5rem rgb(0 31 63 / 18%); }
+.cp-checklist-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.cp-checklist-panel h2 { margin: 0; font-size: 1.25rem !important; }
+.carepulse-authenticated .cp-checklist-widget button.cp-checklist-close { flex-shrink: 0; width: 2.75rem; min-height: 2.75rem; margin: 0; padding: 0 !important; border: 1px solid var(--cp-border); border-radius: .5rem !important; background: var(--cp-surface-alt) !important; color: var(--cp-text) !important; font-size: 1.5rem !important; }
+.cp-checklist-panel p { margin: .5rem 0; line-height: 1.55; }
+.cp-checklist-intro, .cp-checklist-footnote, .cp-checklist-message, .cp-checklist-dates { color: var(--cp-muted); font-size: .75rem; }
+.cp-checklist-group { padding-block: 1rem; border-top: 1px solid var(--cp-border); margin-top: 1rem; }
+.cp-checklist-group h3 { margin: 0; font-size: 1rem !important; }
+.cp-checklist-group .cp-checklist-progress { margin-bottom: 1rem; font-size: .8125rem; font-weight: 650; }
+.cp-checklist-group ul { list-style: none; margin: 0; padding: 0; }
+.cp-checklist-group li { display: flex; align-items: start; gap: .75rem; padding-block: .75rem; }
+.cp-checklist-group li + li { border-top: 1px solid var(--cp-border); }
+.cp-checklist-group li > div { min-width: 0; }
+.cp-checklist-group strong { display: block; font-size: .875rem; font-weight: 650; overflow-wrap: anywhere; }
+.cp-checklist-group .cp-checklist-item-status { font-size: .75rem; color: var(--cp-muted); }
+.cp-checklist-group a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: .8125rem; font-weight: 650; }
+.cp-checklist-indicator { position: relative; display: block; flex: 0 0 1.5rem; height: 1.5rem; margin-top: .125rem; border: 2px solid var(--cp-input-border); border-radius: .4rem; }
+.cp-checklist-indicator > span { position: absolute; inset: -2px; border-radius: inherit; background: var(--cp-primary); transform: scale(0); }
+.cp-checklist-indicator svg { position: absolute; inset: 1px; width: 1.125rem; height: 1.125rem; fill: none; stroke: var(--cp-on-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.cp-checklist-indicator path { stroke-dasharray: 32; stroke-dashoffset: 32; }
+.cp-checklist-group [data-completed="true"] .cp-checklist-indicator { border-color: var(--cp-primary); }
+.cp-checklist-group [data-completed="true"] .cp-checklist-indicator > span { transform: scale(1); }
+.cp-checklist-group [data-completed="true"] .cp-checklist-indicator path { stroke-dashoffset: 0; }
+.cp-checklist-new-completion .cp-checklist-indicator { animation: cp-checklist-bounce .45s ease; }
+.cp-checklist-new-completion .cp-checklist-indicator > span { animation: cp-checklist-fill .25s ease; }
+.cp-checklist-new-completion .cp-checklist-indicator path { animation: cp-checklist-tick .35s ease .1s both; }
+.cp-article-reading-end { display: block; width: 1px; height: 1px; }
+body:has(.cp-checklist-widget) { padding-bottom: 9rem; }
+@keyframes cp-checklist-bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes cp-checklist-fill { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes cp-checklist-tick { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .cp-checklist-widget *, .cp-checklist-widget *::before, .cp-checklist-widget *::after { animation: none !important; transition: none !important; } }
+@media print { .cp-checklist-widget { display: none !important; } body:has(.cp-checklist-widget) { padding-bottom: 0; } }

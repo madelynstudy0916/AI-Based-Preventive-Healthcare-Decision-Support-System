@@ -8,6 +8,46 @@ if (dialog instanceof HTMLDialogElement) {
     let pendingForm = null;
     let pendingSubmitter = null;
     let returnFocus = null;
+    let scrollLock = null;
+
+    const rememberStyles = (element, properties) => properties.map(property => [
+        property,
+        element.style.getPropertyValue(property),
+        element.style.getPropertyPriority(property),
+    ]);
+    const restoreStyles = (element, styles) => styles.forEach(([property, value, priority]) => {
+        if (value) element.style.setProperty(property, value, priority);
+        else element.style.removeProperty(property);
+    });
+    const lockScroll = () => {
+        if (scrollLock) return;
+        const root = document.documentElement;
+        const body = document.body;
+        const scrollbarWidth = Math.max(0, window.innerWidth - root.clientWidth);
+        const bodyPadding = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+        scrollLock = {
+            x: window.scrollX,
+            y: window.scrollY,
+            root: rememberStyles(root, ['overflow']),
+            body: rememberStyles(body, ['overflow', 'position', 'top', 'left', 'right', 'width', 'padding-right']),
+        };
+        root.style.setProperty('overflow', 'hidden');
+        body.style.setProperty('overflow', 'hidden');
+        body.style.setProperty('position', 'fixed');
+        body.style.setProperty('top', `-${scrollLock.y}px`);
+        body.style.setProperty('left', '0');
+        body.style.setProperty('right', '0');
+        body.style.setProperty('width', '100%');
+        body.style.setProperty('padding-right', `${bodyPadding + scrollbarWidth}px`);
+    };
+    const unlockScroll = () => {
+        if (!scrollLock) return;
+        const previous = scrollLock;
+        scrollLock = null;
+        restoreStyles(document.documentElement, previous.root);
+        restoreStyles(document.body, previous.body);
+        window.scrollTo({ left: previous.x, top: previous.y, behavior: 'auto' });
+    };
 
     document.addEventListener('submit', (event) => {
         const form = event.target;
@@ -16,7 +56,11 @@ if (dialog instanceof HTMLDialogElement) {
             delete form.dataset.confirmed;
             return;
         }
-        if (typeof dialog.showModal !== 'function' || dialog.open) return;
+        if (dialog.open || form.dataset.submitting === 'true') {
+            event.preventDefault();
+            return;
+        }
+        if (typeof dialog.showModal !== 'function') return;
 
         event.preventDefault();
         pendingForm = form;
@@ -33,10 +77,27 @@ if (dialog instanceof HTMLDialogElement) {
             confirmButton.classList.toggle('danger', form.hasAttribute('data-confirm-danger'));
         }
         dialog.showModal();
-        cancelButton?.focus();
+        lockScroll();
+        cancelButton?.focus({ preventScroll: true });
     });
 
     cancelButton?.addEventListener('click', () => dialog.close('cancel'));
+
+    dialog.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            dialog.close('cancel');
+            return;
+        }
+        if (event.key !== 'Tab') return;
+        if (event.shiftKey && document.activeElement === cancelButton) {
+            event.preventDefault();
+            confirmButton?.focus();
+        } else if (!event.shiftKey && document.activeElement === confirmButton) {
+            event.preventDefault();
+            cancelButton?.focus({ preventScroll: true });
+        }
+    });
 
     confirmButton?.addEventListener('click', () => {
         if (!(pendingForm instanceof HTMLFormElement) || !pendingForm.isConnected) return;
@@ -89,8 +150,9 @@ if (dialog instanceof HTMLDialogElement) {
     });
 
     dialog.addEventListener('close', () => {
+        unlockScroll();
         if (dialog.returnValue !== 'confirm' && returnFocus instanceof HTMLElement && returnFocus.isConnected) {
-            returnFocus.focus();
+            returnFocus.focus({ preventScroll: true });
         }
         returnFocus = null;
         if (dialog.returnValue !== 'confirm') {

@@ -263,7 +263,7 @@
                     <p class="rec-prototype-note">CarePulse is a preventive-health research prototype. This guidance is not a diagnosis.</p>
                 </aside>
             @elseif (! $recommendation)
-                <section class="rec-panel rec-feature rec-empty-overview">
+                <section class="rec-panel rec-feature rec-empty-overview" data-guide-target="recommendation-cards" data-guide-state="no-result">
                     <span class="rec-kicker">Getting started</span>
                     <h2>No saved assessment yet</h2>
                     <p>Complete a health assessment first so CarePulse can use your saved result together with your preferences.</p>
@@ -271,7 +271,7 @@
                 </section>
                 <aside class="rec-panel rec-context"><h2>Your assessment</h2><p>Assessment details will appear here when a saved result is available.</p></aside>
             @else
-                <section class="rec-panel rec-feature rec-empty-overview">
+                <section class="rec-panel rec-feature rec-empty-overview" data-guide-target="recommendation-cards" data-guide-state="no-matches">
                     <span class="rec-kicker">A place to begin</span>
                     <h2>No matching guidance is available yet</h2>
                     <p>CarePulse could not find an active rule for this saved result and preference snapshot.</p>
@@ -321,7 +321,7 @@
                                         default => 'leaf',
                                     };
                             @endphp
-                            <article class="rec-card{{ $loop->first ? ' is-active' : '' }}" data-rec-index="{{ $loop->index }}" @if ($categoryKey !== '') data-category="{{ $categoryKey }}" @endif aria-current="{{ $loop->first ? 'true' : 'false' }}">
+                            <article class="rec-card{{ $loop->first ? ' is-active' : '' }}" @if ($loop->first) data-guide-target="recommendation-cards" @endif data-rec-index="{{ $loop->index }}" @if ($categoryKey !== '') data-category="{{ $categoryKey }}" @endif aria-current="{{ $loop->first ? 'true' : 'false' }}">
                                 <span class="rec-active-tab" aria-hidden="true">{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }} · {{ \Illuminate\Support\Str::upper($categoryLabel) }}</span>
                                 <div class="rec-card-header"><div class="rec-card-topline"><span class="rec-category-icon" aria-hidden="true"><x-icon name="{{ $categoryIcon }}" size="16" /></span><span class="rec-category-label">{{ $categoryLabel }}</span></div><span class="rec-card-number">REC {{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</span></div>
                                 <h3 tabindex="-1">{{ $item->title }}</h3>
@@ -375,7 +375,7 @@
                 </aside>
             </div>
         @elseif ($recommendation)
-            <section class="rec-panel rec-empty-recommendations" aria-label="No matching guidance"><h2>No matching guidance is available yet</h2><p>CarePulse could not find an active rule for this saved result and preference snapshot.</p></section>
+            <section class="rec-panel rec-empty-recommendations" aria-label="No matching guidance" data-guide-target="recommendation-cards" data-guide-state="no-matches"><h2>No matching guidance is available yet</h2><p>CarePulse could not find an active rule for this saved result and preference snapshot.</p></section>
         @endif
 
         <section class="rec-education" aria-labelledby="rec-education-heading">
@@ -539,6 +539,7 @@
             if (previousTimer) window.clearTimeout(previousTimer);
             if (previousCard) {
                 previousCard.classList.remove('is-active', 'is-entering', 'is-returning');
+                previousCard.removeAttribute('data-guide-target');
                 previousCard.setAttribute('aria-current', 'false');
                 previousCard.inert = true;
                 previousCard.setAttribute('aria-hidden', 'true');
@@ -561,6 +562,7 @@
             nextCard.removeAttribute('aria-hidden');
             nextCard.classList.remove('is-returning', 'is-entering');
             nextCard.classList.add('is-active');
+            nextCard.setAttribute('data-guide-target', 'recommendation-cards');
             nextCard.setAttribute('aria-current', 'true');
             if (focusActive) nextCard.querySelector('h3')?.focus({ preventScroll: true });
             if (animate && !reduceMotion.matches) {
@@ -697,6 +699,7 @@
                 activeCard.inert = true;
                 activeCard.setAttribute('aria-hidden', 'true');
                 activeCard.classList.remove('is-active');
+                activeCard.removeAttribute('data-guide-target');
                 activeCard.setAttribute('aria-current', 'false');
                 activeCard = null;
                 syncStack();

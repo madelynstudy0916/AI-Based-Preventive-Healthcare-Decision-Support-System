@@ -2,15 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 use Symfony\Component\Process\Process;
-use Throwable;
+use Tests\Support\SchedulerIsolationServiceProvider;
 use Tests\TestCase;
+use Throwable;
 
 class RoutineNotificationSchedulerTest extends TestCase
 {
@@ -135,6 +138,7 @@ class RoutineNotificationSchedulerTest extends TestCase
         $labels = $this->proofLabels();
         $this->assertNotContains('notifications:generate', $labels);
         $this->assertNotContains('notifications:deliver', $labels);
+        $this->assertContains('article-feedback:deliver-replies', $labels);
     }
 
     public function test_sch_02_delivery_enabled_without_email_generates_notices_without_attempting_mail(): void
@@ -186,8 +190,8 @@ class RoutineNotificationSchedulerTest extends TestCase
         $this->runScheduleOnce();
 
         $this->assertSame([
-            'notifications:generate', 'notifications:deliver',
-            'notifications:generate', 'notifications:deliver',
+            'notifications:generate', 'notifications:deliver', 'article-feedback:deliver-replies',
+            'notifications:generate', 'notifications:deliver', 'article-feedback:deliver-replies',
         ], $this->proofLabels());
         $this->assertDatabaseCount('notification_deliveries', 1);
         $this->assertDatabaseCount('in_app_notifications', 1);
@@ -198,7 +202,7 @@ class RoutineNotificationSchedulerTest extends TestCase
         ]);
     }
 
-    public function test_sch_05_legacy_reminder_keeps_daily_email_slot_ahead_of_routine_delivery(): void
+    public function test_sch_05_distinct_health_and_routine_reminders_both_deliver_without_duplicates(): void
     {
         $now = Carbon::parse('2026-11-21 00:00:00', 'UTC');
         $this->setSchedulerTime($now);
@@ -218,8 +222,8 @@ class RoutineNotificationSchedulerTest extends TestCase
         $this->runScheduleOnce();
 
         $this->assertSame([
-            'health-reminders:send', 'notifications:generate', 'notifications:deliver',
-            'health-reminders:send', 'notifications:generate', 'notifications:deliver',
+            'health-reminders:send', 'notifications:generate', 'notifications:deliver', 'article-feedback:deliver-replies',
+            'health-reminders:send', 'notifications:generate', 'notifications:deliver', 'article-feedback:deliver-replies',
         ], $this->proofLabels());
         $this->assertDatabaseCount('health_update_reminder_deliveries', 1);
         $this->assertDatabaseHas('health_update_reminder_deliveries', [
@@ -232,8 +236,8 @@ class RoutineNotificationSchedulerTest extends TestCase
         $this->assertDatabaseCount('notification_deliveries', 1);
         $this->assertDatabaseHas('notification_deliveries', [
             'user_id' => $userId,
-            'email_state' => 'pending',
-            'email_attempts' => 0,
+            'email_state' => 'sent',
+            'email_attempts' => 1,
         ]);
         $this->assertDatabaseCount('in_app_notifications', 2);
         $this->assertSame(1, DB::table('in_app_notifications')->where('type', 'health_update_reminder')->count());
@@ -254,8 +258,8 @@ class RoutineNotificationSchedulerTest extends TestCase
         ]);
 
         $providers = array_merge(
-            \Illuminate\Support\ServiceProvider::defaultProviders()->toArray(),
-            [\App\Providers\AppServiceProvider::class, \Tests\Support\SchedulerIsolationServiceProvider::class],
+            ServiceProvider::defaultProviders()->toArray(),
+            [AppServiceProvider::class, SchedulerIsolationServiceProvider::class],
         );
         $config = [
             'app' => [
@@ -279,7 +283,7 @@ class RoutineNotificationSchedulerTest extends TestCase
             'auth' => [
                 'defaults' => ['guard' => 'web', 'passwords' => 'users'],
                 'guards' => ['web' => ['driver' => 'session', 'provider' => 'users']],
-                'providers' => ['users' => ['driver' => 'eloquent', 'model' => \App\Models\User::class]],
+                'providers' => ['users' => ['driver' => 'eloquent', 'model' => User::class]],
                 'passwords' => ['users' => ['provider' => 'users', 'table' => 'password_reset_tokens', 'expire' => 60, 'throttle' => 60]],
                 'password_timeout' => 10800,
             ],
@@ -549,7 +553,23 @@ class RoutineNotificationSchedulerTest extends TestCase
             $table->date('email_slot_date')->nullable();
             $table->timestamps();
             $table->unique(['user_id', 'type', 'deduplication_key']);
-            $table->unique(['user_id', 'email_slot_date']);
+            $table->index(['user_id', 'email_slot_date']);
+        });
+
+        Schema::create('article_feedback_reply_deliveries', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('review_id')->unique();
+            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('email_state', 16)->default('pending');
+            $table->unsignedSmallInteger('email_attempts')->default(0);
+            $table->timestamp('email_last_attempt_at')->nullable();
+            $table->timestamp('next_attempt_at')->nullable();
+            $table->timestamp('email_sent_at')->nullable();
+            $table->timestamp('email_failed_at')->nullable();
+            $table->string('failure_code', 32)->nullable();
+            $table->timestamps();
+            $table->index(['email_state', 'next_attempt_at']);
+            $table->index(['email_state', 'email_last_attempt_at']);
         });
     }
 

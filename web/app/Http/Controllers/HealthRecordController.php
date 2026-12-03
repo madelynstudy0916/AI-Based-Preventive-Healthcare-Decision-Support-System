@@ -8,6 +8,7 @@ use App\Support\DisplayTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class HealthRecordController extends Controller
@@ -115,11 +116,16 @@ class HealthRecordController extends Controller
         // still have those records, so old assessment history remains reachable
         // without keeping a redundant My Health page in normal navigation.
         if (! $user->healthRecords()->exists()) {
-            return redirect()->route('my-health');
+            $redirect = redirect()->route('my-health');
+            if (session('highBloodPressureReading')) {
+                $redirect->with('highBloodPressureReading', true);
+            }
+
+            return $redirect;
         }
 
         $measurementType = $request->validate([
-            'measurement_type' => ['nullable', 'in:blood_glucose,blood_pressure,weight,heart_rate'],
+            'measurement_type' => ['nullable', Rule::in(array_keys(HealthMeasurement::LABELS))],
         ])['measurement_type'] ?? null;
 
         $measurementQuery = $user->healthMeasurements()->latest('measured_at')->latest('id');

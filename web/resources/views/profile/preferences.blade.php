@@ -24,7 +24,7 @@
         Dietary restrictions are user-declared preferences or restrictions. They are not treated as confirmed allergies or medical conditions. Exercise ability is self-reported.
     </aside>
 
-    <form class="profile-form panel" method="POST" action="{{ route('profile.preferences.update') }}">
+    <form class="profile-form panel" method="POST" action="{{ route('profile.preferences.update') }}" data-guide-protect-unsaved>
         @csrf
         @method('PUT')
 
@@ -33,23 +33,26 @@
             <p class="section-intro">Choose the options that best describe what you prefer today.</p>
 
             <div class="form-field">
-                <label for="health_goal">Primary health goal</label>
-                <select id="health_goal" name="health_goal" @if ($errors->has('health_goal')) aria-invalid="true" @endif>
-                    @foreach ($healthGoals as $value => $label)
-                        <option value="{{ $value }}" @selected(old('health_goal', $user->health_goal ?? 'no_preference') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-                @error('health_goal') <p class="field-error" id="health_goal-error">{{ $message }}</p> @enderror
+                @include('profile.partials.preference-select', [
+                    'name' => 'health_goal',
+                    'label' => 'Primary health goal',
+                    'options' => $healthGoals,
+                    'selected' => old('health_goal', $user->health_goal ?? 'no_preference'),
+                    'icons' => ['no_preference' => 'circle-minus', 'maintain_general_health' => 'heart-pulse', 'improve_eating_habits' => 'salad', 'increase_physical_activity' => 'activity', 'weight_management' => 'scale'],
+                    'error' => $errors->first('health_goal'),
+                ])
             </div>
 
             <div class="form-field">
-                <label for="food_pattern">Main food pattern</label>
-                <select id="food_pattern" name="food_pattern" @if ($errors->has('food_pattern')) aria-invalid="true" @endif>
-                    @foreach ($foodPatterns as $value => $label)
-                        <option value="{{ $value }}" @selected(old('food_pattern', $user->food_pattern ?? 'no_preference') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-                @error('food_pattern') <p class="field-error" id="food_pattern-error">{{ $message }}</p> @enderror
+                @include('profile.partials.preference-select', [
+                    'name' => 'food_pattern',
+                    'label' => 'Main food pattern',
+                    'options' => $foodPatterns,
+                    'selected' => old('food_pattern', $user->food_pattern ?? 'no_preference'),
+                    'icons' => ['no_preference' => 'circle', 'plant_forward' => 'leaf', 'vegetarian' => 'salad', 'vegan' => 'sprout', 'pescatarian' => 'fish'],
+                    'error' => $errors->first('food_pattern'),
+                    'infoGuide' => 'food',
+                ])
             </div>
 
             @php
@@ -58,7 +61,12 @@
                 $selectedOtherRestriction = in_array('other', $selectedDietaryRestrictions, true);
             @endphp
             <fieldset class="form-field checkbox-fieldset" data-dietary-restrictions @if ($errors->has('dietary_restrictions') || $errors->has('dietary_restrictions.*')) aria-invalid="true" @endif>
-                <legend>Dietary restrictions</legend>
+                <legend class="dietary-restrictions-legend">
+                    <span>Dietary restrictions</span>
+                    <button class="preference-info-button" type="button" aria-label="More information about dietary restrictions" aria-haspopup="dialog" aria-controls="dietary-restrictions-guide" data-preference-guide-open="restrictions">
+                        <x-icon name="info" size="16" />
+                    </button>
+                </legend>
                 <p class="field-help">Choose any that apply.</p>
                 <div class="checkbox-list">
                     <input type="hidden" name="dietary_restrictions[]" value="none">
@@ -96,27 +104,29 @@
             </fieldset>
 
             <div class="form-field">
-                <label for="movement_interest">Activity you prefer most</label>
-                <select id="movement_interest" name="movement_interest" @if ($errors->has('movement_interest')) aria-invalid="true" @endif>
-                    @foreach ($movementInterests as $value => $label)
-                        <option value="{{ $value }}" @selected(old('movement_interest', $user->movement_interest ?? 'no_preference') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-                @error('movement_interest') <p class="field-error" id="movement_interest-error">{{ $message }}</p> @enderror
+                @include('profile.partials.preference-select', [
+                    'name' => 'movement_interest',
+                    'label' => 'Activity you prefer most',
+                    'options' => $movementInterests,
+                    'selected' => old('movement_interest', $user->movement_interest ?? 'no_preference'),
+                    'icons' => ['no_preference' => 'circle', 'walking' => 'footprints', 'cycling' => 'bicycle', 'swimming' => 'waves', 'dancing' => 'music', 'gardening' => 'sprout'],
+                    'error' => $errors->first('movement_interest'),
+                ])
             </div>
 
             <div class="form-field">
-                <label for="exercise_ability">Exercise ability / activity level</label>
-                <select id="exercise_ability" name="exercise_ability" @if ($errors->has('exercise_ability')) aria-invalid="true" @endif>
-                    @foreach ($exerciseAbilities as $value => $label)
-                        <option value="{{ $value }}" @selected(old('exercise_ability', $user->exercise_ability ?? 'no_preference') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-                @error('exercise_ability') <p class="field-error" id="exercise_ability-error">{{ $message }}</p> @enderror
+                @include('profile.partials.preference-select', [
+                    'name' => 'exercise_ability',
+                    'label' => 'Exercise ability / activity level',
+                    'options' => $exerciseAbilities,
+                    'selected' => old('exercise_ability', $user->exercise_ability ?? 'no_preference'),
+                    'icons' => ['no_preference' => 'circle', 'light_activity_only' => 'leaf', 'moderate_activity' => 'activity', 'comfortable_with_more_active_exercise' => 'dumbbell'],
+                    'error' => $errors->first('exercise_ability'),
+                ])
             </div>
         </section>
 
-        <section class="profile-section" aria-labelledby="reminder-preferences-heading">
+        <section class="profile-section" aria-labelledby="reminder-preferences-heading" data-guide-target="reminder-settings">
             <h2 id="reminder-preferences-heading">Reminder Preferences</h2>
             <div class="reminder-option">
                 <input type="hidden" name="health_update_reminders_enabled" value="0">
@@ -154,11 +164,13 @@
 
             <div class="form-field">
                 <label for="daily_activity_reminder_time">Preferred daily reminder time (Malaysia time)</label>
-                <input id="daily_activity_reminder_time" name="daily_activity_reminder_time" type="time" step="60"
-                    value="{{ old('daily_activity_reminder_time', $user->daily_activity_reminder_time) }}"
-                    aria-describedby="daily_activity_reminder_time-help{{ $errors->has('daily_activity_reminder_time') ? ' daily_activity_reminder_time-error' : '' }}"
-                    @if ($errors->has('daily_activity_reminder_time')) aria-invalid="true" @endif>
-                <span class="field-help" id="daily_activity_reminder_time-help">Choose a time when enabling daily reminders. Use 24-hour time, such as 08:30 or 18:45.</span>
+                <x-time-wheel label="Notification time" :minute-step="5">
+                    <input id="daily_activity_reminder_time" name="daily_activity_reminder_time" type="time" step="60"
+                        value="{{ old('daily_activity_reminder_time', $user->daily_activity_reminder_time) }}"
+                        aria-describedby="daily_activity_reminder_time-help{{ $errors->has('daily_activity_reminder_time') ? ' daily_activity_reminder_time-error' : '' }}"
+                        @if ($errors->has('daily_activity_reminder_time')) aria-invalid="true" @endif>
+                </x-time-wheel>
+                <span class="field-help" id="daily_activity_reminder_time-help">Choose a time when enabling daily reminders. Times use Malaysia time.</span>
                 @error('daily_activity_reminder_time') <p class="field-error" id="daily_activity_reminder_time-error" role="alert">{{ $message }}</p> @enderror
             </div>
 
@@ -188,6 +200,8 @@
 
         <button type="submit">Save preferences</button>
     </form>
+
+    @include('profile.partials.dietary-guides')
 
 </main>
 <x-footer />

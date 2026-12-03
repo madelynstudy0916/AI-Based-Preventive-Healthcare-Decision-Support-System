@@ -1,5 +1,11 @@
-An update from CarePulse
+{{ $headingText }}
 
-You have an update in CarePulse. Sign in to review your notifications.
+{{ $bodyText }}
 
+{{ $buttonText }}:
 {{ $notificationUrl }}
+
+@if ($preferenceUrl)
+Manage notification preferences:
+{{ $preferenceUrl }}
+@endif

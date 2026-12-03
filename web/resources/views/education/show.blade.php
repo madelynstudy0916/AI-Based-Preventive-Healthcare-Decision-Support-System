@@ -5,12 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <x-page-title :title="$article->title" />
     @include('layouts.partials.assets')
+    @vite('resources/css/education.css')
     @vite('resources/css/article-detail.css')
     @vite('resources/css/article-feedback.css')
     @vite('resources/js/article-review.js')
+    @vite('resources/js/article-detail.js')
 </head>
 @php($isAdminPreview = request()->routeIs('admin.education.*'))
 @php($ratingDescriptions = [1 => 'Not helpful', 2 => 'Slightly helpful', 3 => 'Moderately helpful', 4 => 'Helpful', 5 => 'Very helpful'])
+@php($sections = $article->readingSections())
 <body class="carepulse-authenticated{{ $isAdminPreview ? ' carepulse-admin' : '' }}">
     @if ($isAdminPreview)
         <x-admin-navigation />
@@ -18,71 +21,46 @@
         <x-app-navigation />
     @endif
 <main class="cp-article-detail">
+    <a class="cp-article-back" href="{{ route($isAdminPreview ? 'admin.education.index' : 'education.index') }}"><span aria-hidden="true">&larr;</span> Health Education</a>
     <article>
         <header class="cp-article-header">
-            @php($categoryLabel = match ($article->category) { 'diet' => 'Nutrition Education', 'activity' => 'Activity Education', default => 'General Education' })
-            <div class="cp-article-header-meta"><span class="cp-education-category">{{ $categoryLabel }}</span><time datetime="{{ $article->published_at->toIso8601String() }}">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</time></div>
+            <div class="cp-article-header-meta">
+                <div class="cp-article-classifications">
+                    @forelse ($article->classificationEntries() as $classification)
+                        <span class="cp-education-category">{{ $classification['label'] }}</span>
+                    @empty
+                        <span class="cp-education-category">Health Education</span>
+                    @endforelse
+                </div>
+                <time datetime="{{ $article->published_at->toIso8601String() }}">Published {{ \App\Support\DisplayTime::format($article->published_at) }} Malaysia time (UTC+08:00)</time>
+            </div>
             <h1>{{ $article->title }}</h1>
             <p class="summary">{{ $article->summary }}</p>
             <div class="cp-article-stat-row"><span>{{ $article->estimatedReadingMinutes() }} min read</span><x-article-rating :article="$article" /></div>
         </header>
-        @foreach ($article->preferenceLabels() as $label => $options)
-            @if (count($options))<p class="article-tags"><strong>{{ $label }}:</strong> {{ implode(', ', $options) }}</p>@endif
-        @endforeach
-        <div class="body">{{ $article->body }}</div>
-        @if (! empty($article->takeaways))
-            <section class="detail-section" aria-labelledby="takeaways-heading">
-                <h2 id="takeaways-heading">Key takeaways</h2>
-                <ul>
-                    @foreach ($article->takeaways ?? [] as $takeaway)
-                        <li>{{ $takeaway }}</li>
-                    @endforeach
-                </ul>
-            </section>
-        @endif
-        @if ($article->practical_example)
-            <section class="detail-section">
-                <h2>A practical everyday example</h2>
-                <p>{{ $article->practical_example }}</p>
-            </section>
-        @endif
-        @if (! empty($article->youtube_urls))
-            <section class="detail-section" aria-labelledby="videos-heading">
-                <h2 id="videos-heading">Related videos</h2>
-                @foreach ($article->youtube_urls ?? [] as $index => $url)
-                    @php($videoId = $article->youtubeVideoId($url))
-                    @php($savedVideoTitle = is_array($article->youtube_titles) ? ($article->youtube_titles[$index] ?? null) : null)
-                    @php($videoTitle = is_string($savedVideoTitle) && filled($savedVideoTitle) ? trim($savedVideoTitle) : 'Related video '.($index + 1))
-                    @if ($videoId)
-                        <button class="video-thumbnail" type="button" data-video-url="https://www.youtube-nocookie.com/embed/{{ $videoId }}" data-video-title="{{ $videoTitle }}" aria-label="Play {{ $videoTitle }}" aria-haspopup="dialog" aria-controls="video-dialog">
-                            <img src="https://i.ytimg.com/vi/{{ $videoId }}/hqdefault.jpg" alt="YouTube thumbnail for {{ $videoTitle }}" loading="lazy">
-                            <span class="play-icon" aria-hidden="true">▶</span>
-                            <span class="video-label">{{ $videoTitle }}</span>
-                        </button>
-                    @endif
+        <div class="cp-article-reader" data-article-reader @unless ($isAdminPreview) data-reading-activity-url="{{ route('education.reading-activity', $article) }}" @endunless>
+            <nav class="cp-article-tabs" data-reader-tabs aria-label="Article sections" hidden>
+                @foreach ($sections as $key => $title)
+                    <a id="article-tab-{{ $key }}" class="cp-article-tab" href="#article-panel-{{ $key }}" data-reader-tab>{{ $title }}</a>
                 @endforeach
-            </section>
-        @endif
-        @php($references = $article->referenceEntries())
-        @if (count($references))
-            <section class="detail-section" aria-labelledby="references-heading">
-                <h2 id="references-heading">References</h2>
-                <ol class="article-references">
-                    @foreach ($references as $reference)
-                        @php($url = $reference['url'] ?? '')
-                        @if (is_string($url) && filter_var($url, FILTER_VALIDATE_URL) && in_array(strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true))
-                            <li><a href="{{ $url }}" target="_blank" rel="noopener noreferrer">{{ ($reference['label'] ?? '') ?: $url }} <span>(opens in a new tab)</span></a></li>
-                        @elseif (filled($reference['label'] ?? null))
-                            <li>{{ $reference['label'] }} — no reference link recorded</li>
-                        @endif
-                    @endforeach
-                </ol>
-            </section>
-        @endif
+            </nav>
+            <div class="cp-article-paper">
+                @foreach ($sections as $sectionKey => $sectionTitle)
+                    <section id="article-panel-{{ $sectionKey }}" class="detail-section" data-reader-panel aria-labelledby="{{ $sectionKey }}-heading">
+                        <h2 class="cp-article-section-heading" id="{{ $sectionKey }}-heading">{{ $sectionTitle }}</h2>
+                        @include('education.partials.section-content', ['sectionKey' => $sectionKey, 'pdf' => false])
+                        <span class="cp-article-reading-end" data-reading-end aria-hidden="true"></span>
+                    </section>
+                @endforeach
+            </div>
+        </div>
         @if ($article->reviewed_at)
             <p class="muted">Recorded content review date: <time datetime="{{ $article->reviewed_at->format('Y-m-d') }}">{{ $article->reviewed_at->format('M j, Y') }}</time>. This record does not establish a medical review.</p>
         @endif
     </article>
+    <div class="cp-article-download">
+        <a class="cp-education-read-action" href="{{ route($isAdminPreview ? 'admin.education.pdf' : 'education.pdf', $article) }}">Download Article PDF <span aria-hidden="true">&darr;</span></a>
+    </div>
     @unless ($isAdminPreview)
         <section class="cp-article-feedback" aria-labelledby="rating-heading">
             <header class="cp-feedback-header">
@@ -147,11 +125,23 @@
             @endif
         </section>
     @endunless
+    <section class="cp-related-articles" aria-labelledby="related-articles-heading">
+        <header><p class="eyebrow">Continue learning</p><h2 id="related-articles-heading">Related Articles</h2></header>
+        @if ($relatedArticles->isEmpty())
+            <p class="cp-related-empty">No other published articles in this category yet.</p>
+        @else
+            <div class="cp-related-grid">
+                @foreach ($relatedArticles as $relatedArticle)
+                    <x-related-article-card :article="$relatedArticle" :classifications="$article->sharedClassificationLabels($relatedArticle)" :url="route($isAdminPreview ? 'admin.education.show' : 'education.show', $relatedArticle)" />
+                @endforeach
+            </div>
+        @endif
+    </section>
     <section class="cp-explore-more" aria-labelledby="explore-more-heading">
         <div><p class="eyebrow">Continue learning</p><h2 id="explore-more-heading">Explore More Articles</h2><p>Browse the published Health Education library.</p></div>
         <a class="cp-education-read-action" href="{{ route($isAdminPreview ? 'admin.education.index' : 'education.index') }}">Back to Health Education <span aria-hidden="true">→</span></a>
     </section>
-    <aside class="notice">This article provides general education, not a diagnosis or personal medical treatment. Consult a qualified health professional for personal health concerns.</aside>
+    <aside class="notice">@include('education.partials.disclaimer')</aside>
 </main>
 @if (! $isAdminPreview && ! $myReview)
 <dialog class="cp-review-confirm-dialog" id="review-confirmation" data-review-confirmation aria-labelledby="review-confirm-title" aria-describedby="review-confirm-description">

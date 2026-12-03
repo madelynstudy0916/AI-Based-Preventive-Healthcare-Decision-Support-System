@@ -36,6 +36,25 @@ class AuthenticatedNavigationTest extends TestCase
             $this->assertSame(1, substr_count($html, 'data-carepulse-navigation'), $url);
             $this->assertLessThan(strpos($html, '<main'), strpos($html, 'data-carepulse-navigation'), $url);
             $response->assertSee('carepulse-authenticated')
+                ->assertSee('aria-label="User guide" title="User guide"', false)
+                ->assertSee('Need a hand? Open the user guide for a quick walkthrough.')
+                ->assertSee('Guide this page')
+                ->assertSee('Browse all guides')
+                ->assertSee('No walkthrough is available for this page yet.')
+                ->assertSee('data-guide-topic-needs-result="true"', false)
+                ->assertSee('data-guide-topic="home"', false)
+                ->assertSee('data-guide-topic="dashboard"', false)
+                ->assertSee('data-guide-topic="my-health"', false)
+                ->assertSee('data-guide-topic="assessment"', false)
+                ->assertSee('data-guide-topic="results"', false)
+                ->assertSee('data-guide-topic="recommendations"', false)
+                ->assertSee('data-guide-topic="education"', false)
+                ->assertSee('data-guide-topic="reminders"', false)
+                ->assertSee('data-guide-topic="daily-checklist"', false)
+                ->assertSee('data-guide-target="daily-checklist-toggle"', false)
+                ->assertSee('data-guide-topic-url=""', false)
+                ->assertSee('data-guide-prerequisite-title', false)
+                ->assertSee('saved result page shows the model’s classification and output')
                 ->assertSee('aria-label="Notifications, 0 unread"', false)
                 ->assertSee('Account menu for Alex Member')
                 ->assertSee('method="POST" action="'.route('logout').'"', false)
@@ -113,6 +132,7 @@ class AuthenticatedNavigationTest extends TestCase
         foreach (['latest-assessment-result', 'assessment-history'] as $id) {
             $response->assertSee('id="'.$id.'"', false);
         }
+
         $destination = route('dashboard').'#assessment-history';
         $response->assertSee('href="'.$destination.'"', false)
             ->assertSee('Assessment history')
@@ -143,6 +163,34 @@ class AuthenticatedNavigationTest extends TestCase
 
         $this->actingAs(User::factory()->create())->get(route('health-trends'))->assertOk()
             ->assertSee('id="health-indicator-trends"', false);
+    }
+
+    public function test_available_user_guides_match_the_current_page_and_existing_targets(): void
+    {
+        $user = User::factory()->create();
+        $pages = [
+            ['home', 'home', 'home-navigation'],
+            ['dashboard', 'dashboard', 'dashboard-assessment'],
+            ['my-health', 'my-health', 'health-update'],
+            ['prediction.create', 'assessment', 'assessment-questionnaire'],
+            ['recommendations.index', 'recommendations', 'recommendation-cards'],
+            ['education.index', 'education', 'education-library'],
+            ['profile.preferences.edit', 'reminders', 'reminder-settings'],
+        ];
+
+        foreach ($pages as [$route, $guide, $target]) {
+            $response = $this->actingAs($user)->get(route($route))->assertOk();
+            $response->assertSee('data-guide-page="'.$guide.'"', false)
+                ->assertSee('data-guide-target="'.$target.'"', false);
+        }
+
+        $this->actingAs($user)->get(route('home'))->assertOk()
+            ->assertSee('data-guide-target="home-shortcuts"', false);
+        $this->actingAs($user)->get(route('dashboard'))->assertOk()
+            ->assertSee('data-guide-target="dashboard-quick-actions"', false);
+        $this->actingAs($user)->get(route('education.index'))->assertOk()
+            ->assertSee('data-guide-target="education-article"', false)
+            ->assertSee('data-guide-state="empty"', false);
     }
 
     public function test_dashboard_category_has_route_aware_items_and_its_own_poster(): void

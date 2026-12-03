@@ -187,20 +187,20 @@ class NotificationDeliveryInfrastructureTest extends TestCase
         $this->assertStringNotContainsString('probability', (new RoutineNotificationMail(route('notifications.index')))->render());
     }
 
-    public function test_daily_slot_coordinates_new_types_and_checks_legacy_slots_without_consuming_attempts(): void
+    public function test_distinct_types_and_legacy_reminders_can_deliver_on_the_same_local_day(): void
     {
         $this->enable();
         $first = $this->create();
         $this->assertSame('sent', $this->service->sendEmail($this->user, $first->id));
         $second = $this->service->create($this->user, 'monthly_health_summary', 'month:2026-10');
-        $this->assertSame('rate_limited', $this->service->sendEmail($this->user, $second->id));
-        $this->assertSame(0, $this->store->deliveries[$second->id]->email_attempts);
+        $this->assertSame('sent', $this->service->sendEmail($this->user, $second->id));
+        $this->assertSame(1, $this->store->deliveries[$second->id]->email_attempts);
 
         $other = $this->user(2);
         $legacyBlocked = $this->service->create($other, 'education_update', 'article:1');
         $this->store->legacyEmailDates = ['2:2026-11-01'];
-        $this->assertSame('rate_limited', $this->service->sendEmail($other, $legacyBlocked->id));
-        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
+        $this->assertSame('sent', $this->service->sendEmail($other, $legacyBlocked->id));
+        Mail::assertSentTimes(RoutineNotificationMail::class, 3);
     }
 
     public function test_preparation_failures_have_backoff_and_a_hard_three_attempt_limit(): void
@@ -239,7 +239,7 @@ class NotificationDeliveryInfrastructureTest extends TestCase
         Mail::assertSentTimes(RoutineNotificationMail::class, 1);
     }
 
-    public function test_preparation_failure_releases_the_day_for_another_type(): void
+    public function test_preparation_failure_does_not_block_another_type_or_its_safe_retry(): void
     {
         $this->enable();
         $first = $this->create();
@@ -251,9 +251,9 @@ class NotificationDeliveryInfrastructureTest extends TestCase
         $second = $this->service->create($this->user, 'monthly_health_summary', 'month:2026-10');
         $this->assertSame('sent', $this->service->sendEmail($this->user, $second->id));
         $this->travel(5)->minutes();
-        $this->assertSame('rate_limited', $this->service->sendEmail($this->user, $first->id));
-        $this->assertSame(1, $this->store->deliveries[$first->id]->email_attempts);
-        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
+        $this->assertSame('sent', $this->service->sendEmail($this->user, $first->id));
+        $this->assertSame(2, $this->store->deliveries[$first->id]->email_attempts);
+        Mail::assertSentTimes(RoutineNotificationMail::class, 2);
     }
 
     #[DataProvider('abandonedStates')]
@@ -317,9 +317,10 @@ class NotificationDeliveryInfrastructureTest extends TestCase
         $this->assertSame('uncertain', $this->service->sendEmail($this->user, $delivery->id));
         $this->assertSame('uncertain', $this->service->sendEmail($this->user, $delivery->id));
         $this->assertSame(1, $this->store->deliveries[$delivery->id]->email_attempts);
+        $this->service->beforePreparation = null;
         $other = $this->service->create($this->user, 'monthly_health_summary', 'month:2026-10');
-        $this->assertSame('rate_limited', $this->service->sendEmail($this->user, $other->id));
-        Mail::assertNothingOutgoing();
+        $this->assertSame('sent', $this->service->sendEmail($this->user, $other->id));
+        Mail::assertSentTimes(RoutineNotificationMail::class, 1);
     }
 
     public function test_disabling_email_during_preparation_cancels_and_releases_the_slot(): void
@@ -339,7 +340,7 @@ class NotificationDeliveryInfrastructureTest extends TestCase
         $default = $this->service->create($this->user, 'daily_activity_reminder', 'event:default');
         $notice = $this->store->notifications['1:'.$default->inAppKey()];
         $this->assertSame(route('notifications.index'), $notice->action_url);
-        $this->assertSame('Daily activity reminder', $notice->title);
+        $this->assertSame('Your CarePulse activity reminder', $notice->title);
 
         // Demonstrate the extension point without implementing a future notification type.
         $this->service->content = new NotificationContent('Review CarePulse', 'Sign in to review your information.', route('health-reports.index'));

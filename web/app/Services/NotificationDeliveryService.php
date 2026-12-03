@@ -14,10 +14,10 @@ use Throwable;
 class NotificationDeliveryService
 {
     private const TYPES = [
-        'daily_activity_reminder' => ['daily_activity_reminders_enabled', 'Daily activity reminder'],
-        'monthly_health_summary' => ['monthly_summaries_enabled', 'Monthly health summary'],
-        'education_update' => ['education_notifications_enabled', 'Health education update'],
-        'assessment_follow_up' => ['assessment_followups_enabled', 'Review your saved assessment'],
+        'daily_activity_reminder' => ['daily_activity_reminders_enabled', 'Your CarePulse activity reminder'],
+        'monthly_health_summary' => ['monthly_summaries_enabled', 'Your CarePulse monthly review'],
+        'education_update' => ['education_notifications_enabled', 'New CarePulse article'],
+        'assessment_follow_up' => ['assessment_followups_enabled', 'Your CarePulse follow-up reminder'],
     ];
 
     public function __construct(private readonly NotificationDeliveryStore $store) {}
@@ -48,10 +48,6 @@ class NotificationDeliveryService
                 throw new InvalidArgumentException('A delivery event identifier cannot be reused for a different source.');
             }
             if ($delivery->in_app_state !== 'created') {
-                if ($type === 'assessment_follow_up') {
-                    // Dedicated consent permits in-app follow-ups only, regardless of email gates.
-                    $delivery->email_state = 'in_app_only';
-                }
                 $notification = $this->store->createInApp($freshUser, $delivery, $this->contentFor($delivery));
                 $delivery->fill([
                     'in_app_notification_id' => $notification->id,
@@ -76,9 +72,6 @@ class NotificationDeliveryService
 
         $reservation = $this->store->forUser((int) $user->id, function (User $freshUser) use ($deliveryId) {
             $delivery = $this->store->find($freshUser, $deliveryId);
-            if ($delivery->type === 'assessment_follow_up') {
-                return 'in_app_only';
-            }
             if ($delivery->email_state === 'sending') {
                 // A lost process may have reached SMTP. Never automatically reclaim its send.
                 if ($this->reservationExpired($delivery)) {
@@ -87,13 +80,17 @@ class NotificationDeliveryService
 
                 return $delivery->email_state;
             }
+            if ($delivery->type === 'assessment_follow_up' && $delivery->email_state === 'in_app_only') {
+                $delivery->email_state = 'pending';
+                $this->store->save($delivery);
+            }
             if (! in_array($delivery->email_state, ['pending', 'retryable'], true)) {
                 return $delivery->email_state;
             }
             if (! $this->eligible($freshUser, $delivery->type)) {
                 return $this->cancel($delivery);
             }
-            // Bound abandoned/rate-limited work without generating a stale-email backlog.
+            // Bound pending work without generating a stale-email backlog.
             if ($delivery->created_at === null || $delivery->created_at->lte(now()->subHours(NotificationDelivery::EMAIL_LIFETIME_HOURS))) {
                 $delivery->fill(['email_state' => 'expired', 'email_slot_date' => null, 'next_attempt_at' => null, 'failure_code' => 'event_expired']);
                 $this->store->save($delivery);
@@ -114,9 +111,6 @@ class NotificationDeliveryService
             }
 
             $date = now()->setTimezone(config('app.display_timezone'))->format('Y-m-d');
-            if ($this->store->emailSlotTaken($freshUser, $date)) {
-                return 'rate_limited';
-            }
             $delivery->fill([
                 'email_state' => 'sending',
                 'email_attempts' => $delivery->email_attempts + 1,
@@ -194,7 +188,15 @@ class NotificationDeliveryService
 
     protected function prepareEmail(NotificationDelivery $delivery): RoutineNotificationMail
     {
-        $mail = new RoutineNotificationMail($this->contentFor($delivery)->actionUrl);
+        $content = $this->contentFor($delivery);
+        $mail = new RoutineNotificationMail(
+            $content->actionUrl,
+            $content->subject ?? $content->title,
+            $content->title,
+            $content->message,
+            $content->actionLabel ?? 'Open CarePulse',
+            $content->preferenceUrl,
+        );
         $mail->render();
 
         return $mail;

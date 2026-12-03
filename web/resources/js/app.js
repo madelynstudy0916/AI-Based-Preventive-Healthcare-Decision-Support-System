@@ -1,18 +1,27 @@
 import './navigation';
+import './time-wheel.js';
+import './user-guide';
+import './user-checklist';
 import './admin-article-filters';
 import './assessment';
 import './lifestyle-assessment';
+import './lifestyle-result';
 import './admin-dashboard';
 import './recommendation-methodology';
 import './model-evaluation';
 import './developer-profiles';
 import './logout-confirmation';
 import './account-deletion';
+import './profile-preference-selects';
+import './dietary-preference-guides';
 import './confirmation-dialog';
-import { initializeGlobalSubmissionProtection } from './form-submission-protection';
+import { initializeGlobalSubmissionProtection } from './form-submission-protection.js';
+import { initializeConditionalLoadingOverlay } from './conditional-loading-overlay.js';
 import './measurement-guidance';
 import './blood-pressure-ocr';
 import './health-card-spotlight';
+import './blood-pressure-validation';
+import './oximeter-ocr';
 import { initializePasswordPolicies } from './password-validation';
 
 const supportedThemes = new Set(['light', 'dark']);
@@ -127,6 +136,7 @@ if (!motionPreference.matches && 'IntersectionObserver' in window && revealEleme
     }
 }
 
+initializeConditionalLoadingOverlay(document, window);
 initializeGlobalSubmissionProtection(document);
 
 const connectFormErrors = (root) => {
