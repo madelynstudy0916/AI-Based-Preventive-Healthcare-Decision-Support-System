@@ -11,12 +11,6 @@
 
 @section('content')
 <article class="experience-container recommendation-methodology" aria-labelledby="methodology-title" id="top">
-    <nav class="methodology-breadcrumb" aria-label="Breadcrumb">
-        <a href="{{ route('admin.dashboard') }}">Admin</a><span aria-hidden="true">›</span>
-        <a href="{{ route('about') }}">About CarePulse</a><span aria-hidden="true">›</span>
-        <span aria-current="page">Recommendation Methodology</span>
-    </nav>
-
     <header class="methodology-hero">
         <div class="methodology-hero-copy">
             <p class="methodology-chip"><span aria-hidden="true">✧</span> Recommendation methodology</p>

@@ -26,7 +26,18 @@ class RecommendationMethodologyTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']))
             ->get($url)->assertOk()->assertSee('Personalised Recommendation Methodology')
             ->assertSee('carepulse-authenticated', false)
+            ->assertDontSee('methodology-breadcrumb', false)
             ->assertSee('<header class="cp-header">', false);
+    }
+
+    public function test_methodology_outer_article_keeps_the_page_background_transparent(): void
+    {
+        $styles = file_get_contents(resource_path('css/app.css'));
+
+        $this->assertStringContainsString(
+            '.carepulse-authenticated .recommendation-methodology { background: transparent !important; }',
+            $styles,
+        );
     }
 
     public function test_page_reads_live_active_rules_and_never_creates_recommendations(): void

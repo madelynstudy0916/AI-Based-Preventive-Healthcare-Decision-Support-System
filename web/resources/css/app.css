@@ -13,11 +13,9 @@
 /* Page-specific views reuse CarePulse surfaces, controls and status tokens. */
 /* Methodology page refinement: all selectors stay scoped to this research view. */
 .recommendation-methodology { max-width: 78rem; padding-block: 1rem 4rem; scroll-behavior: smooth; }
+.carepulse-authenticated .recommendation-methodology { background: transparent !important; }
 .recommendation-methodology a { color: var(--cp-link); }
 .recommendation-methodology section[id] { scroll-margin-top: 6.5rem; }
-.methodology-breadcrumb { display: flex; align-items: center; gap: .55rem; margin: 0 0 1.25rem; color: var(--cp-muted); font-size: .8rem; }
-.methodology-breadcrumb a { text-decoration: none; }
-.methodology-breadcrumb [aria-current="page"] { color: var(--cp-primary); font-weight: 700; }
 .methodology-hero { display: grid; grid-template-columns: 1.08fr .92fr; min-height: 26rem; overflow: hidden; padding: 0; border: 1px solid var(--cp-border); border-radius: 1.5rem; background: var(--cp-surface); box-shadow: 0 .8rem 2.4rem rgb(32 48 46 / 6%); }
 .methodology-hero-copy { align-self: center; padding: clamp(2rem, 5vw, 3.5rem); }
 .methodology-chip { display: inline-flex; align-items: center; gap: .55rem; margin: 0 0 1.5rem; padding: .45rem .8rem; border-radius: 999px; background: color-mix(in srgb, var(--cp-warning-bg) 65%, var(--cp-selected)); color: var(--cp-primary); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
