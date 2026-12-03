@@ -35,7 +35,6 @@
         <div><strong>{{ $counts['active'] }}</strong><span>Active recommendation rules</span><small>of {{ $counts['total'] }} rules in the database</small></div>
         <div><strong>{{ $counts['categories']->count() }}</strong><span>Recommendation categories</span><small>Nutrition, activity &amp; more</small></div>
         <div><strong>{{ $counts['fallback'] }}</strong><span>General fallback rules</span><small>Active rules with no conditions</small></div>
-        <div><strong>{{ $counts['education'] }}</strong><span>Rule-linked education articles</span><small>{{ $counts['education'] ? 'Published linked articles' : 'No published links in current rules' }}</small></div>
     </div>
 
     <div class="methodology-content-grid">
@@ -62,7 +61,7 @@
                     <li><b>Step 03</b><strong>Reduce overlap</strong><span>Order matches by priority and suppress certain general or dominated rules.</span></li>
                     <li><b>Step 04</b><strong>Preserve the result</strong><span>Save selected rule outputs with an explanation and input/rule fingerprints.</span></li>
                 </ol>
-                <p class="methodology-explainer"><strong>Two different components:</strong> the prediction module estimates an outcome using a trained model; the recommendation module applies predefined rules to the saved result and preferences. A rule match is not a new disease-risk calculation.</p>
+                <p class="methodology-explainer"><strong>Three separate components:</strong> diabetes prediction uses an authorised Random Forest result when available, with logistic regression as fallback; personalised preventive guidance applies predefined rules to the saved prediction and user preferences; educational articles are discovered separately by matching saved preferences with article metadata. Article discovery does not select or change preventive guidance rules.</p>
             </section>
 
             <section class="methodology-demo-panel" id="live-demo" aria-labelledby="demo-title">
@@ -159,7 +158,7 @@
                 <div class="methodology-comparison-wrap"><table class="methodology-comparison-table"><thead><tr><th scope="col">Approach</th><th scope="col">What it uses</th><th scope="col">Fit for this prototype</th></tr></thead><tbody>
                     <tr class="is-current"><th scope="row">Rule-based / knowledge-based <span>Selected</span></th><td>Predefined conditions, authorised risk results and user preferences.</td><td>Traceable decisions and works without recommendation training histories. Rules require expert review and upkeep.</td></tr>
                     <tr><th scope="row">Collaborative filtering</th><td>Previous interactions or ratings from users with similar preferences.</td><td>Not selected: this project has not established a sufficient recommendation-feedback dataset.</td></tr>
-                    <tr><th scope="row">Content-based filtering</th><td>Attributes of content and a user's interest profile.</td><td>Possible extension for educational articles; it requires reliable article metadata and relevance criteria.</td></tr>
+                    <tr><th scope="row">Content-based filtering</th><td>Attributes of content and a user's interest profile.</td><td>Used separately for educational article discovery by matching saved preferences with article metadata.</td></tr>
                     <tr><th scope="row">Machine-learned personalisation</th><td>Suitable labelled or behavioural data and a training/evaluation process.</td><td>Future research option. This project has not validated a recommendation model.</td></tr>
                 </tbody></table></div>
             </section>
@@ -169,7 +168,7 @@
                 <p class="methodology-section-intro">Rule matching can be tested as software behaviour. It does not by itself prove that recommendations are medically safe or clinically effective.</p>
                 <div class="methodology-limit-grid">
                     <article><span aria-hidden="true">!</span><h3>Clinical content is not validated here</h3><p>Rule thresholds and recommendation text need appropriate evidence and review. This prototype offers preventive guidance, not diagnosis or treatment.</p></article>
-                    <article><span aria-hidden="true">↗</span><h3>{{ $counts['education'] ? 'Published article links are present' : 'Education article linking is pending' }}</h3><p>{{ $counts['education'] ? $counts['education'].' active rules link to a published education article.' : 'No active rule currently links to a published educational article.' }} The recommendation engine only attaches published linked articles.</p></article>
+                    <article><span aria-hidden="true">&#8599;</span><h3>Independent educational content discovery</h3><p>Educational articles are selected through a separate preference-based discovery mechanism using saved user preferences and article metadata.</p></article>
                     <article><span aria-hidden="true">≠</span><h3>No recommendation accuracy percentage</h3><p>Priority values order rules; they are not confidence scores. No rule-selection accuracy percentage has been measured or claimed.</p></article>
                     <article><span aria-hidden="true">✓</span><h3>Algorithm tests are not clinical validation</h3><p>Automated tests can check boundaries, specificity and repeatability. Clinical safety and usefulness need separate validation with appropriate expertise and evidence.</p></article>
                 </div>

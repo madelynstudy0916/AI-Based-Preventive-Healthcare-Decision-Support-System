@@ -48,6 +48,21 @@ class RecommendationMethodologyTest extends TestCase
         $this->assertDatabaseCount('recommendation_items', 0);
     }
 
+    public function test_page_explains_prediction_guidance_and_article_discovery_as_separate_components(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('research.recommendation-methodology'))
+            ->assertOk()
+            ->assertSee('Three separate components:')
+            ->assertSee('diabetes prediction uses an authorised Random Forest result when available, with logistic regression as fallback')
+            ->assertSee('personalised preventive guidance applies predefined rules')
+            ->assertSee('Independent educational content discovery')
+            ->assertSee('Educational articles are selected through a separate preference-based discovery mechanism using saved user preferences and article metadata.')
+            ->assertDontSee('Rule-linked education articles')
+            ->assertDontSee('Education article linking is pending')
+            ->assertDontSee('Possible extension for educational articles');
+    }
+
     public function test_synthetic_demo_matches_boolean_numeric_allowed_values_and_restriction_rules(): void
     {
         $rule = RecommendationRule::create([

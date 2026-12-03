@@ -133,12 +133,6 @@ class RecommendationMethodologyController extends Controller
                 'inactive' => RecommendationRule::query()->where('is_active', false)->count(),
                 'fallback' => $rules->filter(fn (RecommendationRule $rule): bool => ($rule->conditions ?? []) === [])->count(),
                 'categories' => $rules->groupBy('category')->map->count(),
-                'education' => RecommendationRule::query()
-                    ->where('is_active', true)
-                    ->whereHas('educationArticle', fn ($query) => $query->published())
-                    ->pluck('education_article_id')
-                    ->unique()
-                    ->count(),
             ],
             'inputs' => $inputs,
             'result' => $result,
