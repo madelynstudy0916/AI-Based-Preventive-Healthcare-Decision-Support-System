@@ -54,6 +54,34 @@ class HealthMeasurementTest extends TestCase
         $this->assertDatabaseCount('health_measurements', 0);
     }
 
+    public function test_my_health_context_selects_keep_native_options_and_restore_old_values(): void
+    {
+        $user = User::factory()->create();
+
+        $glucose = $this->actingAs($user)
+            ->withSession(['_old_input' => ['measurement_context' => 'after_meal', 'meal_context' => 'lunch']])
+            ->get(route('my-health', ['type' => 'blood_glucose', 'add' => 1]))
+            ->assertOk()
+            ->assertSee('data-health-context-select', false)
+            ->assertSee('name="measurement_context"', false)
+            ->assertSee('name="meal_context"', false)
+            ->assertSee('value="after_meal" data-option-icon="circle" selected', false)
+            ->assertSee('value="lunch" data-option-icon="circle" selected', false)
+            ->assertSee('hours after meal');
+
+        $this->assertSame(2, substr_count($glucose->getContent(), 'data-health-context-select'));
+
+        foreach (['blood_pressure', 'heart_rate'] as $type) {
+            $this->get(route('my-health', ['type' => $type, 'add' => 1]))
+                ->assertOk()
+                ->assertSee('data-health-context-select', false)
+                ->assertSee('name="measurement_context"', false)
+                ->assertSee('value="resting" data-option-icon="circle"')
+                ->assertSee('value="after_activity" data-option-icon="circle"')
+                ->assertSee('value="other" data-option-icon="circle"');
+        }
+    }
+
     public function test_authenticated_user_can_create_all_supported_measurements_without_triggering_prediction(): void
     {
         $user = User::factory()->create();

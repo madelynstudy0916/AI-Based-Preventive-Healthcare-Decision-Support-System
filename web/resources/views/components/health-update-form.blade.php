@@ -252,27 +252,27 @@
 
             @if ($isGlucose || $isActivityContext)
                 <div class="health-update-field">
-                    <label for="measurement_context">{{ $isGlucose ? 'Measurement context' : 'Context' }} <span class="muted">(optional)</span></label>
-                    <select id="measurement_context" name="measurement_context">
-                        <option value="">Not specified</option>
-                        @foreach ($isGlucose ? \App\Models\HealthMeasurement::GLUCOSE_CONTEXTS : \App\Models\HealthMeasurement::ACTIVITY_CONTEXTS as $value => $label)
-                            <option value="{{ $value }}" @selected(old('measurement_context', $measurement?->measurement_context) === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                    @error('measurement_context') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                    <x-health-context-select
+                        id="measurement_context"
+                        name="measurement_context"
+                        :label="$isGlucose ? 'Measurement context' : 'Context'"
+                        :options="$isGlucose ? \App\Models\HealthMeasurement::GLUCOSE_CONTEXTS : \App\Models\HealthMeasurement::ACTIVITY_CONTEXTS"
+                        :selected="old('measurement_context', $measurement?->measurement_context)"
+                        :error="$errors->first('measurement_context')"
+                    />
                 </div>
             @endif
 
             @if ($isGlucose)
                 <div class="health-update-field">
-                    <label for="meal_context">Meal context <span class="muted">(optional)</span></label>
-                    <select id="meal_context" name="meal_context">
-                        <option value="">Not specified</option>
-                        @foreach (\App\Models\HealthMeasurement::MEAL_CONTEXTS as $value => $label)
-                            <option value="{{ $value }}" @selected(old('meal_context', $measurement?->meal_context) === $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                    @error('meal_context') <p class="health-update-error" role="alert">{{ $message }}</p> @enderror
+                    <x-health-context-select
+                        id="meal_context"
+                        name="meal_context"
+                        label="Meal context"
+                        :options="\App\Models\HealthMeasurement::MEAL_CONTEXTS"
+                        :selected="old('meal_context', $measurement?->meal_context)"
+                        :error="$errors->first('meal_context')"
+                    />
                 </div>
             @endif
 

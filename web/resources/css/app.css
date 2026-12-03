@@ -1721,14 +1721,14 @@ p, li, dd, dt, td, th, label, small, summary {
 .page-header { margin-bottom: var(--cp-space-6); }
 .page-header p { color: var(--cp-muted); }
 .profile-preferences { max-width: 52rem !important; }
-.profile-preferences, .profile-preferences .profile-form { overflow: visible; }
-.profile-preferences .profile-preference-select {
+.profile-preferences, .profile-preferences .profile-form, .health-update-form-grid { overflow: visible; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select {
     position: relative;
     z-index: 1;
     min-width: 0;
 }
-.profile-preferences .profile-preference-select.is-open { z-index: 30; }
-.profile-preferences .profile-preference-select__trigger {
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select.is-open { z-index: 30; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__trigger {
     display: flex;
     align-items: center;
     gap: var(--cp-space-3);
@@ -1745,22 +1745,25 @@ p, li, dd, dt, td, th, label, small, summary {
     cursor: pointer;
     transition: border-color .15s ease, box-shadow .15s ease;
 }
-.profile-preferences .profile-preference-select__trigger:hover,
-.profile-preferences .profile-preference-select__trigger[aria-expanded="true"] {
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__trigger:hover,
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__trigger[aria-expanded="true"] {
     border-color: var(--cp-primary) !important;
     background: var(--cp-surface) !important;
 }
-.profile-preferences .profile-preference-select__trigger:focus-visible {
-    outline: 3px solid var(--cp-focus);
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__trigger:focus-visible {
+    border-color: var(--cp-primary) !important;
+    outline: 3px solid var(--cp-primary);
     outline-offset: 2px;
+    box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--cp-primary) 18%, transparent);
 }
-.profile-preferences .profile-preference-select__trigger[aria-invalid="true"] { border-color: var(--cp-danger) !important; }
-.profile-preferences .profile-preference-select__trigger > .cp-icon,
-.profile-preferences .profile-preference-select__option-icon { flex: 0 0 auto; color: var(--cp-primary); }
-.profile-preferences .profile-preference-select__value { flex: 1; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
-.profile-preferences .profile-preference-select__chevron { margin-left: auto; color: var(--cp-muted); transition: transform .16s ease; }
-.profile-preferences .profile-preference-select__trigger[aria-expanded="true"] .profile-preference-select__chevron { transform: rotate(180deg); }
-.profile-preferences .profile-preference-select__list {
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__trigger[aria-invalid="true"] { border-color: var(--cp-danger) !important; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__trigger > .cp-icon,
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__option-icon { flex: 0 0 auto; color: var(--cp-primary); }
+.health-update-form-grid [data-health-context-select] :is(.profile-preference-select__icon, .profile-preference-select__option-icon) { display: none; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__value { flex: 1; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__chevron { margin-left: auto; color: var(--cp-muted); transition: transform .16s ease; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__trigger[aria-expanded="true"] .profile-preference-select__chevron { transform: rotate(180deg); }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__list {
     position: absolute;
     z-index: 40;
     top: calc(100% + .375rem);
@@ -1778,8 +1781,8 @@ p, li, dd, dt, td, th, label, small, summary {
     box-shadow: 0 .5rem 1.5rem color-mix(in srgb, var(--cp-text) 14%, transparent);
     animation: preference-select-in .12s ease-out;
 }
-.profile-preferences .profile-preference-select__list[data-placement="above"] { top: auto; bottom: calc(100% + .375rem); }
-.profile-preferences .profile-preference-select__option {
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__list[data-placement="above"] { top: auto; bottom: calc(100% + .375rem); }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__option {
     display: flex;
     align-items: center;
     gap: var(--cp-space-3);
@@ -1791,19 +1794,23 @@ p, li, dd, dt, td, th, label, small, summary {
     line-height: 1.45;
     cursor: pointer;
 }
-.profile-preferences .profile-preference-select__option-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.profile-preferences .profile-preference-select__option[aria-selected="true"] { background: var(--cp-selected); font-weight: 650; }
-.profile-preferences .profile-preference-select__option[data-active],
-.profile-preferences .profile-preference-select__option:hover,
-.profile-preferences .profile-preference-select__option:focus-visible { background: var(--cp-surface-hover); outline: 1px solid var(--cp-primary); outline-offset: -1px; }
-.profile-preferences .profile-preference-select__check { display: grid; place-items: center; flex: 0 0 1.25rem; color: var(--cp-primary); }
-.profile-preferences .profile-preference-select__option[aria-selected="false"] .profile-preference-select__check { visibility: hidden; }
-.profile-preferences [data-profile-preference-select] [hidden] { display: none !important; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__option-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__option[aria-selected="true"] { background: var(--cp-selected); font-weight: 650; }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__option[data-active],
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__option:hover,
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__option:focus-visible { background: var(--cp-surface-hover); outline: 1px solid var(--cp-primary); outline-offset: -1px; }
+.health-update-form-grid .profile-preference-select__list { border-radius: .7rem; }
+.health-update-form-grid .profile-preference-select__option[data-active],
+.health-update-form-grid .profile-preference-select__option:hover,
+.health-update-form-grid .profile-preference-select__option:focus-visible { background: color-mix(in srgb, var(--cp-primary) 14%, var(--cp-surface)); }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__check { display: grid; place-items: center; flex: 0 0 1.25rem; color: var(--cp-primary); }
+:is(.profile-preferences, .health-update-form-grid) .profile-preference-select__option[aria-selected="false"] .profile-preference-select__check { visibility: hidden; }
+:is(.profile-preferences, .health-update-form-grid) [data-profile-preference-select] [hidden] { display: none !important; }
 @keyframes preference-select-in { from { opacity: 0; transform: translateY(-.2rem); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
-    .profile-preferences .profile-preference-select__chevron,
-    .profile-preferences .profile-preference-select__trigger { transition: none; }
-    .profile-preferences .profile-preference-select__list { animation: none; }
+    :is(.profile-preferences, .health-update-form-grid) .profile-preference-select__chevron,
+    :is(.profile-preferences, .health-update-form-grid) .profile-preference-select__trigger { transition: none; }
+    :is(.profile-preferences, .health-update-form-grid) .profile-preference-select__list { animation: none; }
 }
 .profile-section + .profile-section { margin-top: var(--cp-space-8); }
 .profile-section h2 { margin-top: 0; margin-bottom: var(--cp-space-4); }
