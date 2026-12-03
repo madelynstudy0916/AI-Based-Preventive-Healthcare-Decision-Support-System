@@ -260,6 +260,7 @@ class EducationalArticleReviewTest extends TestCase
             ->assertSee('data-rating-selection', false)
             ->assertSee('Please review your submission carefully.')
             ->assertSee('Cancel')->assertSee('Confirm Submission')
+            ->assertSee('class="cp-review-cancel secondary"', false)
             ->assertSee('data-review-confirmation', false)
             ->assertSee('Please do not include personal medical information in your feedback.');
     }
@@ -359,6 +360,7 @@ class EducationalArticleReviewTest extends TestCase
         $this->get(route('admin.article-feedback.show', $notReplied))->assertOk()
             ->assertSee('data-admin-reply-form', false)
             ->assertSee('data-reply-confirmation', false)
+            ->assertSee('class="cp-review-cancel secondary"', false)
             ->assertSee('safety_acknowledged');
     }
 

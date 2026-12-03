@@ -2,6 +2,7 @@
 
 @section('title', 'Personalised Recommendation Methodology | CarePulse')
 @section('body-class', 'carepulse-admin-research')
+@section('authenticated-navigation', 'true')
 @section('description', 'System-focused explanation of CarePulse recommendation rules and a synthetic, read-only rule explorer.')
 
 @section('navigation')

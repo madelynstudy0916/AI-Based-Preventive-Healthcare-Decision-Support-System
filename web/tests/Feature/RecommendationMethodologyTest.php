@@ -24,7 +24,9 @@ class RecommendationMethodologyTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin', 'is_active' => false]))
             ->get($url)->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'admin']))
-            ->get($url)->assertOk()->assertSee('Personalised Recommendation Methodology');
+            ->get($url)->assertOk()->assertSee('Personalised Recommendation Methodology')
+            ->assertSee('carepulse-authenticated', false)
+            ->assertSee('<header class="cp-header">', false);
     }
 
     public function test_page_reads_live_active_rules_and_never_creates_recommendations(): void

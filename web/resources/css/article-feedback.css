@@ -57,9 +57,8 @@
 .cp-review-confirm-content h2 { margin: .4rem 0 .75rem; font-size: 1.4rem; }
 .cp-review-confirm-content > p:not(.eyebrow) { color: var(--cp-muted); line-height: 1.65; }
 .cp-review-confirm-rating { border-radius: .5rem; padding: .7rem .85rem; background: var(--cp-warning-bg); color: var(--cp-text) !important; font-weight: 750; }
-.cp-review-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.5rem; }
-.cp-review-cancel { min-height: 2.75rem; border: 1px solid var(--cp-input-border); border-radius: .5rem; padding: .6rem 1rem; background: var(--cp-surface); color: var(--cp-text); font: inherit; font-weight: 700; cursor: pointer; }
-.cp-review-cancel:hover { background: var(--cp-surface-hover); }
+.cp-review-confirm-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem; margin-top: 1.5rem; }
+.cp-review-confirm-actions .cp-feedback-submit { margin-top: 0; }
 .cp-review-confirm-dialog :is(button, [href]):focus-visible { outline: 3px solid var(--cp-focus); outline-offset: 3px; }
 .cp-explore-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; padding: 1.25rem 1.5rem; border: 1px solid var(--cp-border); border-radius: var(--cp-radius-card); background: var(--cp-surface); }
 .cp-explore-more h2 { margin: .25rem 0; color: var(--cp-text); font-size: 1.25rem; }
@@ -236,4 +235,8 @@ html[data-theme="dark"] .cp-feedback-card-rating .cp-rating-stars { color: #DBE6
 }
 @media (max-width: 380px) {
     .cp-feedback-stats, .cp-feedback-card-meta, .cp-feedback-detail-meta { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 30rem) {
+    .cp-review-confirm-actions { align-items: stretch; flex-direction: column-reverse; }
+    .cp-review-confirm-actions > button { width: 100%; }
 }

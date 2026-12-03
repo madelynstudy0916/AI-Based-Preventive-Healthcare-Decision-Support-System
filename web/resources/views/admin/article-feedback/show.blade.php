@@ -87,7 +87,7 @@
             <h2 id="reply-confirm-title">Send this private response?</h2>
             <p id="reply-confirm-description">This is general educational information, not a diagnosis or personal treatment advice. After sending, the response cannot be changed or sent again. It will be visible to the review author and authorized administrators.</p>
             <div class="cp-review-confirm-actions">
-                <button class="cp-review-cancel" type="button" data-cancel-reply>Cancel</button>
+                <button class="cp-review-cancel secondary" type="button" data-cancel-reply>Cancel</button>
                 <button class="cp-feedback-submit" type="button" data-confirm-reply>Confirm and Send</button>
             </div>
         </div>

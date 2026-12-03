@@ -151,7 +151,7 @@
         <p id="review-confirm-description">This submission is irreversible. You can submit one rating and optional written feedback per article; after confirmation, it cannot be edited or submitted again.</p>
         <p class="cp-review-confirm-rating" data-confirm-rating>You have not selected a rating yet.</p>
         <div class="cp-review-confirm-actions">
-            <button type="button" class="cp-review-cancel" data-cancel-submission>Cancel</button>
+            <button type="button" class="cp-review-cancel secondary" data-cancel-submission>Cancel</button>
             <button type="button" class="cp-feedback-submit" data-confirm-submission>Confirm Submission</button>
         </div>
     </div>
