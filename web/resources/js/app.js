@@ -12,6 +12,7 @@ import './confirmation-dialog';
 import { initializeGlobalSubmissionProtection } from './form-submission-protection';
 import './measurement-guidance';
 import './blood-pressure-ocr';
+import './health-card-spotlight';
 import { initializePasswordPolicies } from './password-validation';
 
 const supportedThemes = new Set(['light', 'dark']);

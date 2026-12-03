@@ -25,6 +25,32 @@
 .my-health-page .section-header > .muted { font-size: .8125rem; }
 .my-health-page .latest-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--cp-space-4); margin-top: var(--cp-space-4); }
 .my-health-page .latest-item { padding: var(--cp-space-4); border: 1px solid var(--cp-border); border-radius: var(--cp-radius-control); background: var(--cp-surface); }
+.my-health-page [data-border-spotlight="measurement"] > .health-update-option,
+.my-health-page [data-border-spotlight="summary"] > .latest-item { position: relative; isolation: isolate; transition: transform 180ms ease, box-shadow 180ms ease; }
+.my-health-page [data-border-spotlight="measurement"] > .health-update-option::before,
+.my-health-page [data-border-spotlight="summary"] > .latest-item::before,
+.my-health-page [data-border-spotlight="measurement"] > .health-update-option::after,
+.my-health-page [data-border-spotlight="summary"] > .latest-item::after { position: absolute; inset: 0; border-radius: inherit; content: ""; opacity: var(--spotlight-strength, 0); pointer-events: none; transition: opacity 220ms ease; }
+.my-health-page [data-border-spotlight="measurement"] > .health-update-option::before,
+.my-health-page [data-border-spotlight="summary"] > .latest-item::before { z-index: 1; padding: 1px; background: radial-gradient(145px circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--cp-brand-teal) 64%, var(--cp-brand-blue)) 0%, color-mix(in srgb, var(--cp-brand-teal) 28%, transparent) 46%, transparent 76%); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; }
+.my-health-page [data-border-spotlight="measurement"] > .health-update-option::after,
+.my-health-page [data-border-spotlight="summary"] > .latest-item::after { z-index: 0; inset: 1px; background: radial-gradient(190px circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--cp-brand-teal) 9%, transparent), transparent 76%); }
+.my-health-page [data-border-spotlight="measurement"] > .health-update-option > *,
+.my-health-page [data-border-spotlight="summary"] > .latest-item > * { position: relative; z-index: 2; }
+.my-health-page [data-border-spotlight="measurement"] > .health-update-option { border-color: color-mix(in srgb, var(--cp-border) 88%, var(--cp-brand-teal)); }
+.my-health-page [data-border-spotlight="summary"] > .latest-item::before { background: radial-gradient(120px circle at var(--x, 50%) var(--y, 50%), color-mix(in srgb, var(--cp-brand-teal) 46%, var(--cp-brand-blue)) 0%, color-mix(in srgb, var(--cp-brand-teal) 20%, transparent) 46%, transparent 76%); }
+@media (hover: hover) and (pointer: fine) {
+    .my-health-page [data-border-spotlight="measurement"] > .health-update-option:hover { transform: translateY(-2px); box-shadow: 0 .35rem .9rem color-mix(in srgb, var(--cp-brand-teal) 10%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .my-health-page [data-border-spotlight="measurement"] > .health-update-option,
+    .my-health-page [data-border-spotlight="summary"] > .latest-item,
+    .my-health-page [data-border-spotlight="measurement"] > .health-update-option::before,
+    .my-health-page [data-border-spotlight="summary"] > .latest-item::before,
+    .my-health-page [data-border-spotlight="measurement"] > .health-update-option::after,
+    .my-health-page [data-border-spotlight="summary"] > .latest-item::after { transition: none; }
+    .my-health-page [data-border-spotlight="measurement"] > .health-update-option:hover { transform: none; }
+}
 .my-health-page .latest-item h3 { margin: 0 0 var(--cp-space-3); font-size: .875rem !important; }
 .my-health-page .latest-item p { margin: var(--cp-space-1) 0; }
 .my-health-page .latest-item strong { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

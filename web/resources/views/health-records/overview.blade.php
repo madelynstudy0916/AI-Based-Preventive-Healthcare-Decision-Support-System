@@ -88,7 +88,7 @@
                 <h2 id="latest-health-heading">Latest Health Summary</h2>
                 <a href="#health-calendar-heading">View Health Calendar</a>
             </div>
-            <div class="latest-list">
+            <div class="latest-list" data-border-spotlight="summary" data-spotlight-intensity="0.58">
                 @foreach (\App\Models\HealthMeasurement::TYPES as $type)
                     @php
                         $latest = $latestMeasurements[$type];

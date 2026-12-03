@@ -129,7 +129,7 @@
 
 @if (! $measurementType && ! $measurement)
     <h3>Choose a measurement</h3>
-    <div class="health-update-selection">
+    <div class="health-update-selection" @if ($embedded) data-border-spotlight="measurement" data-spotlight-intensity="1" @endif>
         @foreach (\App\Models\HealthMeasurement::LABELS as $type => $label)
             @php
                 $selectionUrl = $embedded
